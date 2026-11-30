@@ -24,9 +24,24 @@ const LIGHT_KEY = 'hj:transcribir:liviano';
 const newId = (p: string) => p + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const NOTE_PCS = [['Do', 0], ['Do♯', 1], ['Re', 2], ['Mi♭', 3], ['Mi', 4], ['Fa', 5], ['Fa♯', 6], ['Sol', 7], ['La♭', 8], ['La', 9], ['Si♭', 10], ['Si', 11]] as const;
 
+/** Pantalla grande (la misma condición que el CSS de `html.tr-pro`): los paneles son cajones sobre la onda y se abre uno solo a la vez. */
+const GRANDE = '(min-width: 1000px) and (min-height: 600px)';
+function useGrande() {
+  const [g, setG] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(GRANDE).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(GRANDE);
+    if (!m) return;
+    const f = () => setG(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return g;
+}
+
 function Panel({ title, children, open = false }: { title: string; children: ReactNode; open?: boolean }) {
+  const grande = useGrande();
   return (
-    <details className="panel" open={open}>
+    <details className="panel" open={open} name={grande ? 'tr-panel' : undefined}>
       <summary>{title}</summary>
       <div className="panelbody">{children}</div>
     </details>
@@ -596,7 +611,7 @@ function Loaded({
 
   return (
     <section className="card tp">
-      <div className="tp-main">
+      <div className="tp-top">
       <header>
         <h3>{meta.name}</h3>
         <button onClick={onClose}>Cerrar</button>
@@ -616,7 +631,9 @@ function Loaded({
         <button onClick={() => setView({ start: 0, dur: duration })} disabled={whole}>Todo</button>
         <button onClick={() => region && setView(fitRegion(region, duration))} disabled={!region}>Ver selección</button>
       </div>
+      </div>
 
+      <div className="tp-wave">
       <WaveView
         duration={duration}
         peaks={engine.peaks}
@@ -639,6 +656,10 @@ function Loaded({
       />
 
       {!engine.peaks && mode === 'wave' && <p className="muted small">Este audio es muy largo para dibujar la onda, pero podés marcar pasajes igual.</p>}
+      </div>
+
+      <div className="tp-bottom">
+      <div className="tp-dock">
       {/* queda pegado arriba al bajar a los paneles: reproducir y retroceder siempre a mano */}
       <div className="transport">
         <button onClick={() => seek(region && loopOn ? region.start : 0)} aria-label={region && loopOn ? 'Ir al inicio del loop' : 'Ir al inicio'}>⏮</button>
@@ -682,9 +703,6 @@ function Loaded({
         )}
       </div>
 
-      </div>
-
-      <div className="tp-side">
       <div className="rate">
         <div className="ratehead">
           <label htmlFor="tp-rate">
@@ -749,6 +767,9 @@ function Loaded({
         )}
       </div>
 
+      </div>
+
+      <div className="tp-panels">
       <Panel title="Entrenador de loops" open={trainer.on}>
         <label>
           <input type="checkbox" checked={trainer.on} onChange={(e) => setTrainer({ ...trainer, on: e.target.checked })} /> Subir la velocidad solo
@@ -1112,8 +1133,8 @@ function Loaded({
         <textarea value={text} rows={4} maxLength={5000} onChange={(e) => setText(e.target.value)} placeholder="Qué estás sacando, en qué compás estás, dudas…" style={{ width: '100%' }} aria-label="Apuntes" />
       </Panel>
 
-      <p className="muted small">
-        {engine.kind === 'buffer' ? 'Motor preciso: loops sin cortes, afinación y filtros.' : 'Reproductor simple del navegador: el loop se corta un instante; sin afinación ni filtros.'}{' '}
+      <p className="muted small enginep">
+        <span className="enginetxt">{engine.kind === 'buffer' ? 'Motor preciso: loops sin cortes, afinación y filtros.' : 'Reproductor simple del navegador: el loop se corta un instante; sin afinación ni filtros.'}</span>{' '}
         <label>
           <input type="checkbox" checked={simple} onChange={(e) => onSimple(e.target.checked)} /> Usar el reproductor simple
         </label>
@@ -1121,12 +1142,13 @@ function Loaded({
           <>
             {' '}
             <label>
-              <input type="checkbox" checked={light} onChange={(e) => setLight(e.target.checked)} /> Estiramiento liviano (si el audio lento se entrecorta en este aparato; suena menos limpio)
+              <input type="checkbox" checked={light} onChange={(e) => setLight(e.target.checked)} /> Estiramiento liviano <span className="lightnote">(si el audio lento se entrecorta en este aparato; suena menos limpio)</span>
             </label>
           </>
         )}
       </p>
       <p className="muted small keyhelp">Teclado: espacio = reproducir · [ ] = inicio y fin · L = loop · M = marcador · ← → = saltar 5 s (Mayús: 1 s) · ↑ ↓ = velocidad · + − = zoom.</p>
+      </div>
       </div>
     </section>
   );
