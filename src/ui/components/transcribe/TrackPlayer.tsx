@@ -109,6 +109,11 @@ function Loaded({
   onClose: () => void;
 }) {
   const duration = engine.duration;
+  // en pantallas grandes la pantalla entera es del reproductor (onda grande y controles al costado): ver `html.tr-pro` en styles.css
+  useEffect(() => {
+    document.documentElement.classList.add('tr-pro');
+    return () => document.documentElement.classList.remove('tr-pro');
+  }, []);
   const { view: reading } = useReading();
   const written = reading === 'Bb';
   const shift = written ? 2 : 0;
@@ -590,7 +595,8 @@ function Loaded({
   const refMidi = (refOct + 1) * 12 + refPc - shift;
 
   return (
-    <section className="card">
+    <section className="card tp">
+      <div className="tp-main">
       <header>
         <h3>{meta.name}</h3>
         <button onClick={onClose}>Cerrar</button>
@@ -676,6 +682,9 @@ function Loaded({
         )}
       </div>
 
+      </div>
+
+      <div className="tp-side">
       <div className="rate">
         <div className="ratehead">
           <label htmlFor="tp-rate">
@@ -1118,6 +1127,7 @@ function Loaded({
         )}
       </p>
       <p className="muted small keyhelp">Teclado: espacio = reproducir · [ ] = inicio y fin · L = loop · M = marcador · ← → = saltar 5 s (Mayús: 1 s) · ↑ ↓ = velocidad · + − = zoom.</p>
+      </div>
     </section>
   );
 }

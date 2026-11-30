@@ -92,6 +92,8 @@ export function WaveView(p: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  // alto real del lienzo (en pantallas grandes lo da el CSS, no una cifra fija): al cambiar se vuelve a dibujar
+  const [boxH, setBoxH] = useState(0);
   const waveCache = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null);
   const [spec, setSpec] = useState<{ img: SpectroImage; canvas: HTMLCanvasElement } | null>(null);
   const propsRef = useRef(p);
@@ -109,9 +111,14 @@ export function WaveView(p: Props) {
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(Math.round(el.clientWidth)));
+    const medir = () => {
+      setWidth(Math.round(el.clientWidth));
+      setBoxH(Math.round(canvasRef.current?.clientHeight ?? 0));
+    };
+    const ro = new ResizeObserver(medir);
     ro.observe(el);
-    setWidth(Math.round(el.clientWidth));
+    if (canvasRef.current) ro.observe(canvasRef.current);
+    medir();
     return () => ro.disconnect();
   }, []);
 
@@ -327,7 +334,7 @@ export function WaveView(p: Props) {
   // se redibuja al cambiar lo visible; mientras suena, en cada cuadro
   useEffect(() => {
     drawRef.current();
-  }, [p.view, p.region, p.loopOn, p.markers, p.saved, p.grid, p.notes, p.mode, p.peaks, gain, spec, width, height, p.written, p.duration]);
+  }, [p.view, p.region, p.loopOn, p.markers, p.saved, p.grid, p.notes, p.mode, p.peaks, gain, spec, width, height, boxH, p.written, p.duration]);
   useEffect(() => {
     if (!p.playing) return;
     let raf = 0;
@@ -439,7 +446,7 @@ export function WaveView(p: Props) {
       <canvas
         ref={canvasRef}
         className={'wave' + (p.mode === 'spec' ? ' spec' : '')}
-        style={{ height }}
+        style={{ '--wave-h': `${height}px` } as React.CSSProperties}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}

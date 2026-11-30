@@ -348,3 +348,54 @@ test('un pasaje se guarda con un toque y al otro día el audio se reabre solo co
   await expect(page.locator('canvas.wave')).toHaveCount(0);
   await expect(page.locator('.tracklist')).toContainText('2 pasajes');
 });
+
+test.describe('Transcribir en pantalla grande', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('la ventana entera es del reproductor: onda grande a la izquierda, controles a la derecha y sin desplazar la página', async ({ page }) => {
+    await openAudio(page, await makeWav());
+    const wave = (await page.locator('canvas.wave').boundingBox())!;
+    const side = (await page.locator('.tp-side').boundingBox())!;
+    // la onda ocupa el alto que sobra (antes 170 px) y casi todo el ancho disponible
+    expect(wave.height).toBeGreaterThan(380);
+    expect(wave.width).toBeGreaterThan(900);
+    // los controles van al costado, no debajo
+    expect(side.x).toBeGreaterThan(wave.x + wave.width);
+    // la página no se desplaza: todo entra en la ventana
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
+    // la onda se redibuja al tamaño real (no queda estirada): el lienzo tiene el alto que tiene en pantalla
+    const px = await page.locator('canvas.wave').evaluate((c: HTMLCanvasElement) => ({ h: c.height, css: c.clientHeight, dpr: window.devicePixelRatio }));
+    expect(Math.abs(px.h - px.css * px.dpr)).toBeLessThan(3);
+    // los paneles de la derecha se abren y se desplazan dentro de su columna, sin mover la onda
+    await panel(page, 'Entrenador de loops');
+    await panel(page, 'Afinación y filtros');
+    await panel(page, 'Compases y marcadores');
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
+    const wave2 = (await page.locator('canvas.wave').boundingBox())!;
+    expect(Math.abs(wave2.y - wave.y)).toBeLessThan(2);
+    // y reproducir, marcar y seleccionar siguen andando con la onda grande
+    await drag(page, 0.2, 0.5);
+    await expect(page.getByRole('button', { name: /Loop/ })).toBeEnabled();
+  });
+
+  test('el espectrograma también ocupa todo el alto, y al cerrar el audio la página vuelve a desplazarse', async ({ page }) => {
+    await openAudio(page, await makeWav());
+    await page.getByRole('button', { name: 'Espectrograma' }).click();
+    await expect.poll(async () => (await page.locator('canvas.wave').boundingBox())!.height, { timeout: 10_000 }).toBeGreaterThan(380);
+    await page.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.locator('canvas.wave')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.classList.contains('tr-pro'))).toBe(false);
+    await expect(page.locator('h2', { hasText: 'Transcribir' })).toBeVisible(); // vuelve la lista de audios
+  });
+});
+
+test.describe('Transcribir en el celular', () => {
+  test('en pantalla chica todo sigue apilado y la página se desplaza como antes', async ({ page }) => {
+    await openAudio(page, await makeWav());
+    const wave = (await page.locator('canvas.wave').boundingBox())!;
+    expect(wave.height).toBeLessThan(250); // el alto fijo de siempre (170 px)
+    const rate = (await page.locator('.rate').boundingBox())!;
+    expect(rate.y).toBeGreaterThan(wave.y + wave.height); // los controles quedan debajo
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
+  });
+});

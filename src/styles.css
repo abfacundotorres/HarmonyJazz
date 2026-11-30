@@ -554,7 +554,7 @@ select, input[type='range'], input[type='text'], input[type='number'], textarea 
 
 /* transcribir */
 .wavewrap { position: relative; margin: 10px 0; }
-.wave { width: 100%; height: 150px; display: block; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: crosshair; }
+.wave { width: 100%; height: var(--wave-h, 150px); display: block; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: crosshair; }
 .wavemsg { position: absolute; left: 10px; bottom: 6px; }
 .filebtn { display: inline-block; cursor: pointer; margin: 6px 0; }
 .tracklist { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
@@ -1137,3 +1137,30 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .focuspick-det > summary { cursor: pointer; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--surface-2); min-height: 44px; }
 .focuspick-det > summary .cambiar { color: var(--accent); font-weight: 700; }
 .focuspick-det[open] > summary .cambiar { display: none; }
+
+/* en pantallas chicas las dos mitades no existen: el transporte sigue pegado arriba al bajar a los paneles */
+.tp-main, .tp-side { display: contents; }
+
+/* Transcribir en pantalla grande (como una estación de trabajo): con un audio abierto la ventana entera es del reproductor.
+   A la izquierda la onda (o el espectrograma) ocupa todo el alto que sobra, con la vista general y el transporte debajo; a la
+   derecha, en una columna que se desplaza sola, velocidad, selección y paneles. En pantallas chicas todo sigue apilado como antes. */
+@media (min-width: 1000px) and (min-height: 600px) {
+  html.tr-pro, html.tr-pro body { overflow: hidden; }
+  html.tr-pro .app { max-width: none; height: 100dvh; display: flex; flex-direction: column; padding: 0 20px 14px; }
+  html.tr-pro .app > main { flex: 1; min-height: 0; }
+  html.tr-pro .page.transcribe { height: 100%; min-height: 0; display: block; }
+  /* con un audio abierto, la lista de audios queda detrás de «Cerrar» */
+  html.tr-pro .page.transcribe > .card:not(.tp) { display: none; }
+  html.tr-pro .card.tp { height: 100%; min-height: 0; margin: 0; padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 27vw, 440px); gap: 22px; }
+  .tp-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto; }
+  .tp-main > header { margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .tp-main > header h3 { margin: 0; font-size: 1.25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tp-main .wavewrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 8px 0; }
+  .tp-main .wavewrap > .wave { flex: 1; height: auto; min-height: 220px; }
+  .tp-main .overview { height: 56px; flex: none; }
+  .tp-main .transport { position: static; margin: 4px 0 0; padding: 8px 10px; }
+  .tp-main .transport .bigplay { min-width: 6em; font-size: 1.3em; }
+  .tp-main .timebox { font-size: 1.1em; }
+  .tp-main .livepitch { font-size: 1.15rem; min-height: 2em; }
+  .tp-side { display: block; overflow-y: auto; min-height: 0; padding-right: 6px; }
+}
