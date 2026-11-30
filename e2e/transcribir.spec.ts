@@ -348,3 +348,74 @@ test('un pasaje se guarda con un toque y al otro día el audio se reabre solo co
   await expect(page.locator('canvas.wave')).toHaveCount(0);
   await expect(page.locator('.tracklist')).toContainText('2 pasajes');
 });
+
+test.describe('Transcribir en pantalla grande', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('la onda ocupa todo el ancho y casi todo el alto; lo demás es una franja baja (~20 %) y la página no se desplaza', async ({ page }) => {
+    await openAudio(page, await makeWav());
+    const wave = (await page.locator('canvas.wave').boundingBox())!;
+    const dock = (await page.locator('.tp-bottom').boundingBox())!;
+    // la onda llega de borde a borde (antes ~1150 px de ancho y 170 de alto)
+    expect(wave.width).toBeGreaterThan(1400);
+    expect(wave.height).toBeGreaterThan(450);
+    // todo lo demás (transporte, velocidad, selección y paneles) es una franja de abajo de ~20 % del alto, debajo de la onda
+    expect(dock.y).toBeGreaterThan(wave.y + wave.height);
+    expect(dock.height).toBeLessThan(900 * 0.24);
+    // la página no se desplaza: todo entra en la ventana
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
+    // el lienzo tiene el tamaño real con que se ve (no queda estirado)
+    const px = await page.locator('canvas.wave').evaluate((c: HTMLCanvasElement) => ({ h: c.height, css: c.clientHeight, dpr: window.devicePixelRatio }));
+    expect(Math.abs(px.h - px.css * px.dpr)).toBeLessThan(3);
+    // reproducir, seleccionar y hacer loop siguen andando con la onda grande
+    await drag(page, 0.2, 0.5);
+    await expect(page.getByRole('button', { name: /Loop/ })).toBeEnabled();
+  });
+
+  test('los paneles largos se abren como cajones sobre la onda, de a uno, sin mover nada', async ({ page }) => {
+    await openAudio(page, await makeWav());
+    const wave0 = (await page.locator('canvas.wave').boundingBox())!;
+    const dock0 = (await page.locator('.tp-bottom').boundingBox())!;
+    await panel(page, 'Entrenador de loops');
+    const cuerpo = page.locator('details.panel[open] .panelbody');
+    await expect(cuerpo).toBeVisible();
+    const c = (await cuerpo.boundingBox())!;
+    expect(c.y + c.height).toBeLessThanOrEqual(dock0.y + 1); // se apoya sobre la franja, tapando parte de la onda
+    // abrir otro cierra el anterior
+    await panel(page, 'Afinación y filtros');
+    await expect(page.locator('details.panel[open]')).toHaveCount(1);
+    await expect(page.locator('details.panel[open] summary')).toContainText('Afinación y filtros');
+    // la onda y la franja no se movieron ni cambiaron de tamaño
+    const wave1 = (await page.locator('canvas.wave').boundingBox())!;
+    const dock1 = (await page.locator('.tp-bottom').boundingBox())!;
+    expect(Math.abs(wave1.height - wave0.height)).toBeLessThan(2);
+    expect(Math.abs(dock1.y - dock0.y)).toBeLessThan(2);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
+  });
+
+  test('el espectrograma también ocupa todo el ancho y el alto, y al cerrar el audio la página vuelve a desplazarse', async ({ page }) => {
+    await openAudio(page, await makeWav());
+    await page.getByRole('button', { name: 'Espectrograma' }).click();
+    await expect.poll(async () => (await page.locator('canvas.wave').boundingBox())!.height, { timeout: 10_000 }).toBeGreaterThan(450);
+    expect((await page.locator('canvas.wave').boundingBox())!.width).toBeGreaterThan(1400);
+    await page.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.locator('canvas.wave')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.classList.contains('tr-pro'))).toBe(false);
+    await expect(page.locator('h2', { hasText: 'Transcribir' })).toBeVisible(); // vuelve la lista de audios
+  });
+});
+
+test.describe('Transcribir en el celular', () => {
+  test('en pantalla chica todo sigue apilado y la página se desplaza como antes', async ({ page }) => {
+    await openAudio(page, await makeWav());
+    const wave = (await page.locator('canvas.wave').boundingBox())!;
+    expect(wave.height).toBeLessThan(250); // el alto fijo de siempre (170 px)
+    const rate = (await page.locator('.rate').boundingBox())!;
+    expect(rate.y).toBeGreaterThan(wave.y + wave.height); // los controles quedan debajo
+    // los paneles se abren como siempre, varios a la vez
+    await panel(page, 'Entrenador de loops');
+    await panel(page, 'Afinación y filtros');
+    await expect(page.locator('details.panel[open]')).toHaveCount(2);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
+  });
+});

@@ -554,7 +554,7 @@ select, input[type='range'], input[type='text'], input[type='number'], textarea 
 
 /* transcribir */
 .wavewrap { position: relative; margin: 10px 0; }
-.wave { width: 100%; height: 150px; display: block; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: crosshair; }
+.wave { width: 100%; height: var(--wave-h, 150px); display: block; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: crosshair; }
 .wavemsg { position: absolute; left: 10px; bottom: 6px; }
 .filebtn { display: inline-block; cursor: pointer; margin: 6px 0; }
 .tracklist { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
@@ -1137,3 +1137,62 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .focuspick-det > summary { cursor: pointer; display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 10px; background: var(--surface-2); min-height: 44px; }
 .focuspick-det > summary .cambiar { color: var(--accent); font-weight: 700; }
 .focuspick-det[open] > summary .cambiar { display: none; }
+
+/* Transcribir: en pantallas chicas los bloques no existen (todo apilado, el transporte pegado arriba al bajar a los paneles) */
+.tp-top, .tp-wave, .tp-bottom, .tp-dock, .tp-panels { display: contents; }
+
+/* Transcribir en pantalla grande (como la app Transcribe): con un audio abierto la ventana entera es del reproductor. La onda (o el
+   espectrograma) ocupa todo el ancho y todo el alto que sobra; abajo una franja baja (~20 %) con el transporte, la velocidad y la
+   selección, y los paneles largos (loops, afinación, notas…) se abren como cajones sobre la onda, uno a la vez. */
+@media (min-width: 1000px) and (min-height: 600px) {
+  html.tr-pro, html.tr-pro body { overflow: hidden; }
+  html.tr-pro .app { max-width: none; height: 100dvh; display: flex; flex-direction: column; padding: 0 8px 8px; }
+  html.tr-pro .app .top { padding: 4px 0; margin-bottom: 4px; }
+  html.tr-pro .app > main { flex: 1; min-height: 0; }
+  html.tr-pro .page.transcribe { height: 100%; min-height: 0; display: block; }
+  /* con un audio abierto, la lista de audios queda detrás de «Cerrar» */
+  html.tr-pro .page.transcribe > .card:not(.tp) { display: none; }
+  html.tr-pro .card.tp { height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; display: flex; flex-direction: column; gap: 6px; position: relative; }
+
+  .tp-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+  .tp-top > header { display: contents; }
+  .tp-top h3 { order: 0; margin: 0; font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
+  .tp-top .viewbar { order: 1; margin: 0 0 0 auto; }
+  .tp-top > header > button { order: 2; }
+  .tp-top > p { order: 3; flex-basis: 100%; margin: 0; }
+
+  .tp-wave { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .tp-wave .wavewrap { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; }
+  .tp-wave .wavewrap > .wave { flex: 1; height: auto; min-height: 200px; }
+  .tp-wave .overview { height: 44px; flex: none; }
+
+  /* la franja de abajo es una sola fila que se parte donde haga falta: transporte, velocidad, selección y los paneles como botones */
+  .tp-bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; flex: none; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; }
+  .tp-dock, .tp-panels { display: contents; }
+  .tp-bottom .transport { position: static; margin: 0; padding: 0; background: none; flex-wrap: nowrap; }
+  .tp-bottom .transport .bigplay { min-width: 4.6em; }
+  .tp-bottom .timebox { margin-left: 8px; font-size: 1.05em; }
+  /* la nota que suena, grande, flotando sobre el borde de abajo de la onda */
+  .tp-bottom .livepitch { position: absolute; right: 14px; bottom: calc(100% + 58px); margin: 0; min-height: 0; padding: 4px 12px; font-size: 1.15rem; background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--line); border-radius: 10px; max-width: 60%; }
+  .tp-bottom .savedchips { flex-basis: 100%; order: 9; }
+  .tp-bottom .rate { margin: 0; display: flex; align-items: center; gap: 8px; flex: 1 1 640px; min-width: 0; }
+  .tp-bottom .rate button { white-space: nowrap; flex: none; }
+  .tp-bottom .rate .ratehead { display: contents; }
+  .tp-bottom .rate .ratehead label, .tp-bottom .rate label { margin: 0; white-space: nowrap; flex-direction: row; gap: .35em; }
+  .tp-bottom .rate input[type='range'] { flex: 1; min-width: 80px; }
+  .tp-bottom .rate .ratepresets { margin: 0; flex: none; }
+  .tp-bottom .rate .ratepresets button { padding: .3em .55em; min-width: 0; }
+  .tp-bottom .selection { margin: 0; }
+  .tp-bottom .selection > .muted { display: none; }
+
+  .tp-panels .panel { margin: 0; border: 0; }
+  .tp-panels .panel > summary { list-style: none; border: 1px solid var(--line); border-radius: 999px; padding: .28em .85em; font-size: .9rem; white-space: nowrap; }
+  .tp-panels .panel > summary::-webkit-details-marker { display: none; }
+  .tp-panels .panel[open] > summary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .tp-panels .panel > .panelbody { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); max-height: min(62dvh, 600px); overflow: auto; z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 -10px 34px rgba(0, 0, 0, .28); padding: 14px 18px; }
+  .tp-panels .enginep { display: flex; align-items: center; gap: 12px; flex: 1 1 280px; min-width: 0; margin: 0; font-size: .75rem; }
+  .tp-panels .enginetxt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tp-panels .enginep label { flex: none; white-space: nowrap; }
+  .tp-panels .enginep .lightnote { display: none; }
+  .tp-panels > p.keyhelp { flex-basis: 100%; margin: 0; font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
