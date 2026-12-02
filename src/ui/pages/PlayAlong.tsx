@@ -415,14 +415,6 @@ export function PlayAlong() {
           controlRef={control}
           onPlayingChange={onPlaying}
         />
-        <p>
-          <button onClick={() => setAtril(true)}>🎼 Modo atril (pantalla grande)</button>
-        </p>
-        <p>
-          <button className={esEstudio ? 'on' : ''} aria-pressed={esEstudio} onClick={() => setTemaEstudio(() => (esEstudio ? {} : { id: selected.id }))}>
-            📌 {esEstudio ? 'Es tu tema en estudio · dejar de estudiarlo' : 'Estudiar este tema ahora'}
-          </button>
-        </p>
       </section>
 
       <section className="card tablero">
@@ -441,6 +433,12 @@ export function PlayAlong() {
         </div>
         <ChordBoard chart={chart} current={ci >= 0 ? ci + offset : -1} loop={loopValid} pending={pending} onBarClick={onBarClick} layout={layout} memory={nivel} flojos={flojosSet} />
         {selected.listen && <p className="muted small">Escuchá: {selected.listen.join(' · ')}</p>}
+        <div className="acciones">
+          <button onClick={() => setAtril(true)}>Modo atril (pantalla grande)</button>
+          <button className={esEstudio ? 'on' : ''} aria-pressed={esEstudio} onClick={() => setTemaEstudio(() => (esEstudio ? {} : { id: selected.id }))}>
+            {esEstudio ? 'Es tu tema en estudio · dejar de estudiarlo' : 'Estudiar este tema ahora'}
+          </button>
+        </div>
       </section>
 
       {selected.category === 'Mis temas' && (() => {
@@ -529,13 +527,13 @@ export function PlayAlong() {
           </h3>
         </summary>
         <div className="memoria" role="group" aria-label="Modo de memoria">
-          <span className="muted small">🧠 De memoria</span>
+          <span className="muted small">De memoria</span>
           <div className="seg">
             {MEMORIA_MODOS.map((m) => (
               <button key={m.id} className={memoModo === m.id ? 'on' : ''} aria-pressed={memoModo === m.id} onClick={() => setModo(m.id)}>{m.label}</button>
             ))}
           </div>
-          {memoModo !== 'off' && <button className={mirar ? 'on' : ''} aria-pressed={mirar} onClick={() => setMirar((v) => !v)}>👁 Mirar</button>}
+          {memoModo !== 'off' && <button className={mirar ? 'on' : ''} aria-pressed={mirar} onClick={() => setMirar((v) => !v)}>Mirar</button>}
         </div>
         {memoModo !== 'off' && <p className="muted small">{MEMORIA_MODOS.find((m) => m.id === memoModo)?.texto}</p>}
         <PracticaTramos
