@@ -10,8 +10,9 @@ las genera el motor de audio por interpolación.
    Licencia: Creative Commons Attribution 3.0 (CC BY 3.0)
    https://creativecommons.org/licenses/by/3.0/
    Fuente: https://archive.org/details/SalamanderGrandPianoV3
-   Cambios: se usa una selección de 13 notas de la capa de velocidad 8, en formato MP3
-   (conversión del paquete npm "@audio-samples/piano-mp3-velocity8"), con los archivos
+   Cambios: se usa una selección de 13 notas de tres capas de velocidad (4 = suave en piano-soft/, 8 = media en piano/ y 12 = fuerte
+   en piano-hard/), en formato MP3
+   (conversión de los paquetes npm "@audio-samples/piano-mp3-velocity4", "-velocity8" y "-velocity12"), con los archivos
    renombrados (por ejemplo D#3 -> Ds3).
 
 2) Contrabajo y trompeta (carpetas bass/ y trumpet/)

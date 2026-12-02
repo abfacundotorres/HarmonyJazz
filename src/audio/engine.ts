@@ -160,6 +160,59 @@ class DrumKit {
   }
 }
 
+/**
+ * Piano de tres capas de velocidad (Salamander: 4 = suave, 8 = media, 12 = fuerte). Un acorde tocado flojo suena
+ * apagado y uno fuerte suena brillante, en vez de ser siempre la misma muestra más o menos fuerte. Cada capa se
+ * iguala en volumen a la media (la suave se sube, la fuerte se baja) para que cambie el timbre y no el nivel.
+ * Las capas suave y fuerte cargan en segundo plano; mientras tanto (o si fallan) todo suena con la media.
+ */
+const LAYER_SOFT_BELOW = 0.5;
+const LAYER_HARD_FROM = 0.8;
+const LAYER_GAIN = { soft: 1.5, hard: 0.7 };
+class LayeredPiano implements Voice {
+  private soft: Tone.Sampler | null = null;
+  private hard: Tone.Sampler | null = null;
+  constructor(private mid: Tone.Sampler, private out: Tone.ToneAudioNode) {}
+
+  /** Carga las capas extra sin bloquear: si una falla, se queda sin ella. */
+  loadLayers(baseUrl: string): void {
+    const make = (dir: string, set: (s: Tone.Sampler) => void) => {
+      const s = new Tone.Sampler({
+        urls: PIANO_SAMPLES,
+        baseUrl: baseUrl + dir + '/',
+        release: 1.2,
+        onload: () => {
+          s.connect(this.out);
+          set(s);
+        },
+        onerror: () => s.dispose(),
+      });
+    };
+    make('piano-soft', (s) => (this.soft = s));
+    make('piano-hard', (s) => (this.hard = s));
+  }
+
+  triggerAttackRelease(notes: unknown, duration: unknown, time?: number, velocity = 0.8) {
+    let layer: Tone.Sampler = this.mid;
+    let v = velocity;
+    if (velocity < LAYER_SOFT_BELOW && this.soft) {
+      layer = this.soft;
+      v = Math.min(1, velocity * LAYER_GAIN.soft);
+    } else if (velocity >= LAYER_HARD_FROM && this.hard) {
+      layer = this.hard;
+      v = velocity * LAYER_GAIN.hard;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return layer.triggerAttackRelease(notes as any, duration as any, time, v);
+  }
+
+  releaseAll(time?: number) {
+    this.mid.releaseAll(time);
+    this.soft?.releaseAll(time);
+    this.hard?.releaseAll(time);
+  }
+}
+
 class Instruments {
   /** Los tres instrumentos que pasan a ser reales cuando cargan las muestras. */
   piano: Voice;
@@ -360,7 +413,9 @@ class Instruments {
     this.bassBase = BUS_DB.real.bass;
     this.applyBassLevel();
     this.hornBus.volume.value = BUS_DB.real.horn;
-    this.piano = piano;
+    const layered = new LayeredPiano(piano, this.pianoBus);
+    this.piano = layered;
+    layered.loadLayers(baseUrl);
     this.bass = bass;
     this.horn = horn;
     this.synths.piano.dispose();
