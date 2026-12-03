@@ -25,6 +25,13 @@ export type { Style };
 
 /** "phone" compensa la falta de graves de un altavoz chico; "normal" es la respuesta completa (auriculares, parlantes). */
 export type OutputMode = 'phone' | 'normal';
+/** Contrabajo: 'fluid' = el de siempre (FluidR3); 'vsco' y 'vscoc' = pizzicato de la biblioteca VSCO 2 CE (CC0). */
+export type BassKit = 'fluid' | 'vsco' | 'vscoc';
+export const BASS_KITS: readonly { id: BassKit; dir: string; label: string }[] = [
+  { id: 'fluid', dir: 'bass', label: 'A · Actual (FluidR3)' },
+  { id: 'vsco', dir: 'bass-vsco', label: 'B · Pizzicato de contrabajo (VSCO)' },
+  { id: 'vscoc', dir: 'bass-vscoc', label: 'C · Pizzicato de cuerdas graves (VSCO)' },
+];
 
 export const STYLE_LABEL: Record<Style, string> = {
   swing: 'Swing (walking)',
@@ -241,6 +248,10 @@ class Instruments {
   private presence: Tone.Filter;
   private exciter: Tone.Volume;
   private bassBase = 0;
+  private bassKits: Partial<Record<BassKit, Tone.Sampler>> = {};
+  private bassKit: BassKit = 'fluid';
+  /** El último que se pidió: si el banco anterior termina de bajar después, no pisa al más nuevo. */
+  private bassWanted: BassKit = 'fluid';
   private phoneOut = false;
   private synths: { piano: Tone.PolySynth; bass: Tone.MonoSynth; horn: Tone.MonoSynth };
 
@@ -417,6 +428,7 @@ class Instruments {
     this.piano = layered;
     layered.loadLayers(baseUrl);
     this.bass = bass;
+    this.bassKits.fluid = bass;
     this.horn = horn;
     this.synths.piano.dispose();
     this.synths.bass.dispose();
@@ -426,6 +438,50 @@ class Instruments {
     } catch (e) {
       console.warn('No se pudo cargar la batería real; la batería sigue siendo sintética.', e);
     }
+  }
+
+  /** Baja las muestras de un banco de contrabajo (una sola carga a la vez por banco). */
+  private bassLoading: Partial<Record<BassKit, Promise<Tone.Sampler>>> = {};
+  private loadBass(kit: BassKit): Promise<Tone.Sampler> {
+    const dir = BASS_KITS.find((k) => k.id === kit)?.dir ?? 'bass';
+    const baseUrl = SAMPLE_BASE() + dir + '/';
+    return (this.bassLoading[kit] ??= new Promise<Tone.Sampler>((res, rej) => {
+      const sm: Tone.Sampler = new Tone.Sampler({
+        urls: BASS_SAMPLES,
+        baseUrl,
+        release: 0.3,
+        onload: () => res(sm),
+        onerror: (e) => {
+          sm.dispose();
+          rej(e);
+        },
+      });
+      setTimeout(() => rej(new Error('contrabajo sin cargar')), 15000);
+    }).then(
+      (sm) => (this.bassKits[kit] = sm),
+      (e) => {
+        delete this.bassLoading[kit]; // se puede volver a intentar
+        throw e;
+      },
+    ));
+  }
+
+  /**
+   * Cambia el contrabajo. El banco nuevo se baja la primera vez que se elige; el anterior queda cargado (volver es
+   * instantáneo). Sin muestras reales (suenan los sintetizadores) no hace nada. Si el banco no carga, queda el actual.
+   */
+  async useBass(kit: BassKit): Promise<void> {
+    if (!this.bassKits.fluid) return;
+    this.bassWanted = kit;
+    if (kit === this.bassKit) return;
+    const next = this.bassKits[kit] ?? (await this.loadBass(kit));
+    if (this.bassWanted !== kit || kit === this.bassKit) return; // llegó otro pedido mientras se bajaba
+    const old = this.bass as Tone.Sampler;
+    old.releaseAll?.();
+    old.disconnect();
+    next.connect(this.bassBus);
+    this.bass = next;
+    this.bassKit = kit;
   }
 
   /** Un golpe de batería: con el kit real si cargó y, si no, con los sintetizadores. */
@@ -518,6 +574,7 @@ export class JazzEngine {
   private volumeDb = -4;
   private outputMode: OutputMode = 'normal';
   private mixer: Mixer = defaultMixer();
+  private bassKit: BassKit = 'fluid';
 
   /** Crea los instrumentos y empieza a bajar las muestras. No necesita un gesto del usuario. */
   private ensure(): Instruments {
@@ -532,8 +589,10 @@ export class JazzEngine {
       this.samples = 'loading';
       this.loading = inst
         .loadSamples()
-        .then(() => {
+        .then(async () => {
           this.samples = 'ready';
+          // el contrabajo elegido en Ajustes (si no es el de siempre); si no carga, queda el de siempre
+          await inst.useBass(this.bassKit).catch((e) => console.warn('No se pudo cargar el contrabajo elegido.', e));
         })
         .catch((e) => {
           console.warn('No se pudieron cargar las muestras; se usan sintetizadores.', e);
@@ -562,6 +621,25 @@ export class JazzEngine {
   setMixer(m: Mixer) {
     this.mixer = m;
     this.inst?.setMixer(m);
+  }
+
+  /** Contrabajo elegido (se aplica cuando las muestras reales están cargadas). */
+  setBassKit(kit: BassKit) {
+    this.bassKit = kit;
+    if (this.inst && this.samples === 'ready') void this.inst.useBass(kit).catch((e) => console.warn('No se pudo cargar el contrabajo elegido.', e));
+  }
+
+  /** Toca ocho notas de bajo caminante con el contrabajo elegido, para compararlos sin ir al play-along. */
+  async previewBass(onEnd?: () => void) {
+    this.stopLine();
+    await this.init();
+    const inst = this.inst!;
+    await inst.useBass(this.bassKit).catch(() => {});
+    const line = [38, 41, 45, 48, 43, 47, 50, 41];
+    line.forEach((m, i) => {
+      this.lineTimers.push(window.setTimeout(() => inst.bass.triggerAttackRelease(midiToFreq(m), 0.45, undefined, i % 4 === 0 ? 0.95 : 0.85), 60 + i * 520));
+    });
+    this.lineTimers.push(window.setTimeout(() => onEnd?.(), line.length * 520 + 700));
   }
 
   /** Salida: "phone" para altavoz de celular (más presencia y armónicos del bajo) o "normal". */
@@ -1041,6 +1119,7 @@ export class JazzEngine {
     this.lineTimers = [];
     this.inst?.horn.releaseAll?.();
     this.inst?.piano.releaseAll?.();
+    this.inst?.bass.releaseAll?.();
   }
 
   /**

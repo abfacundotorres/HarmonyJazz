@@ -20,6 +20,12 @@ describe('validación de datos guardados', () => {
     expect(merged.output).toBe('phone');
   });
 
+  it('el contrabajo sólo acepta los tres bancos conocidos', () => {
+    expect((sanitizeKey('settings', { bass: 'vsco' }) as Record<string, string>).bass).toBe('vsco');
+    expect((sanitizeKey('settings', { bass: 'otro' }) as Record<string, string>).bass).toBeUndefined();
+    expect(DEFAULT_SETTINGS.bass).toBe('fluid');
+  });
+
   it('los números fuera de rango se recortan y NaN o Infinity se descartan', () => {
     const c = sanitizeKey('settings', { volume: 99, swing: Infinity }) as Record<string, number>;
     expect(c.volume).toBe(0); // el techo del control es 0 dB

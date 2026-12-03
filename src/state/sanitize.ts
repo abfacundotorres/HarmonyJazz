@@ -32,6 +32,7 @@ export const sanitizeSettings: Sanitizer = (raw) => {
   set('volume', num(raw.volume, VOLUME.min, VOLUME.max));
   if (raw.mixer !== undefined) set('mixer', cleanMixer(raw.mixer));
   set('output', oneOf(raw.output, ['auto', 'phone', 'normal'] as const));
+  set('bass', oneOf(raw.bass, ['fluid', 'vsco', 'vscoc'] as const));
   set('chordStyle', oneOf(raw.chordStyle, ['ireal', 'full'] as const));
   set('theme', oneOf(raw.theme, THEME_IDS));
   set('a4', num(raw.a4, 415, 466));

@@ -40,6 +40,9 @@ export function Credits() {
             <b>Contrabajo y trompeta:</b> FluidR3 SoundFont, de Frank Wen. Licencia MIT.
           </li>
           <li>
+            <b>Contrabajo alternativo (Ajustes → Contrabajo):</b> cuerdas de Versilian Studios Chamber Orchestra 2, Community Edition (Sam Gossner, Simon Dalzell, Elan Hickler), CC0, tomadas del banco MuseScore General (MIT, de S. Christian Collins). Se generaron las notas en pizzicato, se recortaron y se igualó su nivel.
+          </li>
+          <li>
             <b>Metrónomo mecánico:</b> "Sound Classic Metronome 96", de Olga Ernst (Wikimedia Commons).{' '}
             <a href="https://creativecommons.org/licenses/by-sa/4.0/" {...ext}>CC BY-SA 4.0</a>. Se recortaron seis golpes, se les reconstruyó el pico recortado y se igualó el nivel; las muestras adaptadas conservan esa licencia.
           </li>
