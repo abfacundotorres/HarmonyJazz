@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { BackupCard } from '../components/BackupCard';
 import { ThemeCard } from '../components/ThemeCard';
 import { ATRIL_SIZE, clampAtrilSize } from '../../state/atril';
 import { usePersistent } from '../../state/storage';
 import { VOLUME } from '../../state/volume';
 import { useReading, useSettings } from '../hooks';
+import type { BassKit } from '../../audio/engine';
 
 /** Ajustes: apariencia, sonido, lectura y copia de seguridad (antes repartidos entre Hoy y el reproductor). */
 export function More() {
@@ -11,6 +13,18 @@ export function More() {
   const { view } = useReading();
   const [atril, setAtril] = usePersistent<{ size: number; tira?: boolean }>('atril', { size: ATRIL_SIZE.default });
   const size = clampAtrilSize(atril.size);
+  const [probando, setProbando] = useState(false);
+  /** El motor (Tone.js) se carga recién al probar: Ajustes sigue abriendo liviana. */
+  const probarBajo = async (kit: BassKit) => {
+    setProbando(true);
+    try {
+      const { engine } = await import('../../audio/engine');
+      engine.setBassKit(kit);
+      await engine.previewBass(() => setProbando(false));
+    } catch {
+      setProbando(false);
+    }
+  };
   return (
     <div className="page more">
       <section className="card" id="lectura">
@@ -65,6 +79,18 @@ export function More() {
               <option value="normal">Auriculares / parlantes</option>
             </select>
           </label>
+          <div>
+            <label>
+              Contrabajo
+              <select value={settings.bass} onChange={(e) => setSettings({ bass: e.target.value as typeof settings.bass })}>
+                <option value="fluid">A · Actual (FluidR3)</option>
+                <option value="vsco">B · Pizzicato de contrabajo (VSCO)</option>
+                <option value="vscoc">C · Pizzicato de cuerdas graves (VSCO)</option>
+              </select>
+            </label>
+            <button disabled={probando} onClick={() => void probarBajo(settings.bass)}>{probando ? 'Sonando…' : 'Probar contrabajo'}</button>
+            <p className="muted small">Cambialo y tocá «Probar»: suenan ocho notas de bajo caminante. La primera vez que elegís B o C se descargan sus muestras (~280 KB).</p>
+          </div>
           <label>
             Estilo de cifrado
             <select value={settings.chordStyle} onChange={(e) => setSettings({ chordStyle: e.target.value as typeof settings.chordStyle })}>

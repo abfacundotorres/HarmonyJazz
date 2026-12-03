@@ -46,6 +46,17 @@ las genera el motor de audio por interpolación.
    juntos en un único archivo WAV mono (ticks.wav). La app además puede cambiarles la altura y el nivel.
    Estas muestras adaptadas se distribuyen bajo la misma licencia, CC BY-SA 4.0.
 
+5) Contrabajo alternativo (carpetas bass-vsco/ y bass-vscoc/, se eligen en Ajustes → Contrabajo)
+   Cuerdas de conjunto de "Versilian Studios Chamber Orchestra 2 - Community Edition" (VSCO 2 CE)
+   Autores: Sam Gossner, Simon Dalzell, Elan Hickler (Soundemote)
+   Licencia: CC0 1.0 (dominio público)
+   Tomadas del banco "MuseScore_General" (versión HQ, MIT, parte de sus muestras CC0 o de dominio público),
+   Copyright (c) 2018-2021 S. Christian Collins; empaquetado de Debian Copyright (c) 2018-2021 mirabilos.
+   Cambios: las diez notas (Mi1 a Sol3) se generaron una por una con FluidSynth a partir de los presets
+   "Basses Pizzicato" (bass-vsco/) y "Pizzicato Strings" (bass-vscoc/), sin reverberación; se recortaron a 3,2 s con
+   fundido de salida, se igualó su nivel nota por nota al del contrabajo de la carpeta bass/, se pasaron a mono y a MP3.
+   El texto de la licencia MIT de abajo rige también para MuseScore_General, con ese titular de derechos.
+
 --------------------------------------------------------------------------------
 MIT License - FluidR3 SoundFont
 
