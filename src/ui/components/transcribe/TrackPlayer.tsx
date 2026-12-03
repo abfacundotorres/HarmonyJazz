@@ -7,6 +7,9 @@ import { aplicarElecciones, type Comparison, compareTranscriptions, type Diff, t
 import { createEngine, PlayerEngine } from '../../../transcribe/engine';
 import { DECAE_DB, DEFAULT_SOLISTA, opcionesSolista, SOLISTAS, SOLISTA_IDS, type SolistaCfg, type SolistaId } from '../../../transcribe/solista';
 import { usePersistent } from '../../../state/storage';
+import { elegirSolista } from '../../../transcribe/melodia';
+import { aFrecuenciaDelModelo, notasConModelo } from '../../../transcribe/modelo';
+import { hzToMidi } from '../../../transcribe/fft';
 import { Filters, NO_FILTERS, TRUMPET_FILTERS } from '../../../transcribe/filters';
 import { Grid, loopOfBars, Marker, MAX_BPM, MIN_BPM, snapRegion, snapTime, tapTempo, viewForRegion } from '../../../transcribe/grid';
 import { analyzeFrame, DetectedNote, detectNotes, estimateTuning, FrameResult, TuningEstimate } from '../../../transcribe/pitch';
@@ -439,6 +442,28 @@ function Loaded({
       setDetecting(false);
       setMsg(found.length ? `${found.length} notas detectadas entre ${fmtTime(a)} y ${fmtTime(b)}.` : 'No se detectaron notas en ese tramo.');
     }, 30);
+  };
+  /** «Aislar solista» con el modelo de IA: todas las notas del tramo y, de ellas, la línea del instrumento elegido. */
+  const detectIA = async () => {
+    const an = engine.analysis;
+    if (!an) return;
+    const a = region ? region.start : view.start;
+    const b = region ? region.end : Math.min(view.start + view.dur, a + 90);
+    setDetecting(true);
+    setMsg('Cargando el modelo (la primera vez baja ~3 MB)…');
+    try {
+      const todas = await notasConModelo(aFrecuenciaDelModelo(an.mono, an.sampleRate, a, b), document.baseURI, a, (p) => setMsg(`Analizando con el modelo… ${Math.round(p * 100)} %`));
+      const s = SOLISTAS[solista.inst];
+      const found = elegirSolista(todas, { minMidi: Math.round(hzToMidi(s.fmin)), maxMidi: Math.round(hzToMidi(s.fmax)) });
+      setNotes(found);
+      setMode('spec');
+      setMsg(found.length ? `${found.length} notas del solista (${s.label.toLowerCase()}) entre ${fmtTime(a)} y ${fmtTime(b)}; el modelo oyó ${todas.length} en total.` : 'El modelo no encontró notas del solista en ese tramo.');
+    } catch (e) {
+      console.warn('Modelo de notas', e);
+      setMsg('No se pudo usar el modelo (¿sin conexión la primera vez?). «Detectar notas» sigue funcionando sin él.');
+    } finally {
+      setDetecting(false);
+    }
   };
   const estimate = () => {
     const an = engine.analysis;
@@ -942,6 +967,15 @@ function Loaded({
           {' '}Ignorar las notas que decaen (piano, bajo): las que caen más de {DECAE_DB} dB después del golpe
         </label>
         <p className="muted small">Si una trompeta o un saxo termina cada nota con un diminuendo largo, apagalo: podría descartar notas verdaderas.</p>
+        <div className="row">
+          <button className="primary" onClick={() => void detectIA()} disabled={!engine.analysis || detecting}>
+            {detecting ? 'Analizando…' : region ? 'Aislar solista con el modelo (selección)' : 'Aislar solista con el modelo (lo que se ve)'}
+          </button>
+        </div>
+        <p className="muted small">
+          Usa un modelo de IA (Basic Pitch, de Spotify) que corre en este aparato: oye todas las notas y se queda con la línea del solista, sin los
+          acordes. La primera vez baja ~3 MB; después queda guardado. Tarda más que «Detectar notas». El resultado aparece en «Notas».
+        </p>
       </Panel>
 
       <Panel title="Notas: detectar, comparar y pasar a frase" open={!!notes}>
