@@ -81,6 +81,15 @@ export function Credits() {
       </section>
 
       <section className="card">
+        <h3>Transcripción con modelo de IA</h3>
+        <p>
+          «Aislar solista con el modelo» (Transcribir) usa <b>Basic Pitch</b>, de Spotify (Copyright Spotify AB; paquete <code>@spotify/basic-pitch</code>), bajo la{' '}
+          <a href="https://www.apache.org/licenses/LICENSE-2.0" {...ext}>licencia Apache 2.0</a>, con TensorFlow.js (Apache 2.0). El modelo se distribuye con la app y corre en este aparato:
+          el audio no se envía a ningún lado. <a href="./licenses/BasicPitch-Apache-2.0.txt" {...ext}>Texto de la licencia</a>.
+        </p>
+      </section>
+
+      <section className="card">
         <h3>Tipografía</h3>
         <p>
           Los títulos usan <b>DM Serif Display</b>. Copyright 2014–2017 Adobe Systems Incorporated (nombre reservado "Source") y 2019 Google LLC, bajo la{' '}
