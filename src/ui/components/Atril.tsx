@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Position } from '../../audio/engine';
+import { accionesSonando, getSonando, subscribeSonando } from '../../audio/sonando';
 import { beatsPerBar } from '../../theory/chart';
 import type { Chart } from '../../theory/chart';
 import { ATRIL_SIZE, clampAtrilSize } from '../../state/atril';
@@ -78,6 +79,8 @@ export function Atril({
   oirGuia: boolean;
   onOirGuia: () => void;
 }) {
+  // pausa/seguir: la barra flotante queda detrás del atril, así que el atril trae la suya
+  const sonando = useSyncExternalStore(subscribeSonando, getSonando);
   const [cfg] = usePersistent<{ size: number; tira?: boolean }>('atril', { size: ATRIL_SIZE.default });
   const size = clampAtrilSize(cfg.size);
   const { keyLabel: label, view } = useReading();
@@ -171,6 +174,11 @@ export function Atril({
       <ChordBoard chart={chart} current={current} loop={loop} layout={layout} memory={memory} />
 
       <div className="atril-bar">
+        {playing && sonando && (
+          <button className="play pausa" onClick={() => (sonando.paused ? accionesSonando()?.resume() : accionesSonando()?.pause())} aria-label={sonando.paused ? 'Seguir' : 'Pausa'} aria-pressed={sonando.paused}>
+            {sonando.paused ? '▶' : '⏸'}
+          </button>
+        )}
         <button className={`play ${playing ? 'on' : ''}`} onClick={onToggle} aria-label={playing ? 'Detener' : 'Reproducir'}>
           {playing ? '■' : '▶'}
         </button>
