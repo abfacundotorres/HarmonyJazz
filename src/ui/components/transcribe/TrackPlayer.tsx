@@ -5,6 +5,8 @@ import { savePhraseDraft } from '../../../content/phraseDraft';
 import { saveMeta, SavedLoop, TrackMeta } from '../../../transcribe/audioStore';
 import { aplicarElecciones, type Comparison, compareTranscriptions, type Diff, type Eleccion, lineaDe, quantizeDetected, type QNote, userNotes } from '../../../transcribe/compare';
 import { createEngine, PlayerEngine } from '../../../transcribe/engine';
+import { DECAE_DB, DEFAULT_SOLISTA, opcionesSolista, SOLISTAS, SOLISTA_IDS, type SolistaCfg, type SolistaId } from '../../../transcribe/solista';
+import { usePersistent } from '../../../state/storage';
 import { Filters, NO_FILTERS, TRUMPET_FILTERS } from '../../../transcribe/filters';
 import { Grid, loopOfBars, Marker, MAX_BPM, MIN_BPM, snapRegion, snapTime, tapTempo, viewForRegion } from '../../../transcribe/grid';
 import { analyzeFrame, DetectedNote, detectNotes, estimateTuning, FrameResult, TuningEstimate } from '../../../transcribe/pitch';
@@ -155,6 +157,7 @@ function Loaded({
   const [live, setLive] = useState<FrameResult | null>(null);
   const [notes, setNotes] = useState<DetectedNote[] | null>(null);
   const [sens, setSens] = useState(0.35);
+  const [solista, setSolista] = usePersistent<SolistaCfg>('solista', DEFAULT_SOLISTA);
   const [detecting, setDetecting] = useState(false);
   const [listening, setListening] = useState(false);
   const [loopCount, setLoopCount] = useState(0);
@@ -430,7 +433,7 @@ function Loaded({
     setDetecting(true);
     setMsg('');
     window.setTimeout(() => {
-      const found = detectNotes(an.mono, an.sampleRate, a, b, { hp: filters.hp, lp: filters.lp || undefined });
+      const found = detectNotes(an.mono, an.sampleRate, a, b, { ...opcionesSolista(solista), hp: filters.hp, lp: filters.lp || undefined });
       setNotes(found);
       setMode('spec');
       setDetecting(false);
@@ -919,6 +922,26 @@ function Loaded({
             ))}
           </ul>
         )}
+      </Panel>
+
+      <Panel title="Aislar solista (si dudás de las notas)">
+        <p className="muted small">
+          Elegí qué instrumento solea: «Detectar notas» busca sólo en su registro. Es una ayuda por rango y por cómo se sostiene el sonido, no separa los
+          instrumentos: con una base muy fuerte puede seguir confundiéndose.
+        </p>
+        <label>
+          Instrumento solista
+          <select value={solista.inst} onChange={(e) => setSolista({ inst: e.target.value as SolistaId })}>
+            {SOLISTA_IDS.map((id) => (
+              <option key={id} value={id}>{SOLISTAS[id].label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={solista.decae} onChange={(e) => setSolista({ decae: e.target.checked })} />
+          {' '}Ignorar las notas que decaen (piano, bajo): las que caen más de {DECAE_DB} dB después del golpe
+        </label>
+        <p className="muted small">Si una trompeta o un saxo termina cada nota con un diminuendo largo, apagalo: podría descartar notas verdaderas.</p>
       </Panel>
 
       <Panel title="Notas: detectar, comparar y pasar a frase" open={!!notes}>

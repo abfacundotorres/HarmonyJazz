@@ -3,6 +3,7 @@
  * de seguridad ajena o estar dañado: nada de eso debe dejar la app en blanco. Cada validador devuelve el dato limpio
  * (con sólo lo válido) o null si no sirve y hay que descartarlo.
  */
+import { SOLISTA_IDS } from '../transcribe/solista';
 import { FOCI } from '../content/focus';
 import { cleanCustom } from '../audio/metroVoices';
 import { cleanMixer } from '../audio/mixer';
@@ -117,6 +118,15 @@ export const sanitizeAtril: Sanitizer = (raw) => {
   if (!isObj(raw)) return null;
   const size = num(raw.size, 1.2, 5);
   return { ...(size === undefined ? {} : { size }), ...(raw.tira === true ? { tira: true } : {}) };
+};
+
+export const sanitizeSolista: Sanitizer = (raw) => {
+  if (!isObj(raw)) return null;
+  const out: Record<string, unknown> = {};
+  const inst = oneOf(raw.inst, SOLISTA_IDS);
+  if (inst !== undefined) out.inst = inst;
+  if (typeof raw.decae === 'boolean') out.decae = raw.decae;
+  return out;
 };
 
 export const sanitizeMemoria: Sanitizer = (raw) => (isObj(raw) ? (isMemoriaModo(raw.modo) ? { modo: raw.modo } : {}) : null);
@@ -244,6 +254,7 @@ export const SANITIZERS: Record<string, Sanitizer> = {
   library: sanitizeLibrary,
   phrases: sanitizePhrases,
   atril: sanitizeAtril,
+  solista: sanitizeSolista,
   memoria: sanitizeMemoria,
   flojos: sanitizeFlojos,
   editor: sanitizeEditor,

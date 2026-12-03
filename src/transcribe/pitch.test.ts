@@ -108,6 +108,29 @@ describe('detección de notas (señales sintéticas)', () => {
     expect(Math.abs(f[0].cents - 30)).toBeLessThan(12);
   });
 
+  it('con decayDb descarta la nota que decae (piano) y conserva la sostenida (soplo)', () => {
+    const x = new Float32Array(4 * SR);
+    addTrumpet(x, { midi: 70, start: 0.3, dur: 1.2 }, 0.1); // sostenida
+    // «piano»: mismo timbre pero con el nivel cayendo exponencialmente desde el golpe
+    const y = new Float32Array(1.5 * SR);
+    addTrumpet(y, { midi: 65, start: 0, dur: 1.2 }, 0.1);
+    for (let i = 0; i < y.length; i++) y[i] *= Math.exp(-(i / SR) * 3.5);
+    for (let i = 0; i < y.length; i++) x[Math.round(2 * SR) + i] += y[i];
+    const sin = detectNotes(x, SR, 0, 4);
+    expect(sin.some((n) => n.midi === 70)).toBe(true);
+    expect(sin.some((n) => n.midi === 65)).toBe(true);
+    const con = detectNotes(x, SR, 0, 4, { decayDb: 6 });
+    expect(con.some((n) => n.midi === 70)).toBe(true);
+    expect(con.some((n) => n.midi === 65)).toBe(false);
+  });
+
+  it('con fmin/fmax sólo busca dentro del registro pedido', () => {
+    const x = new Float32Array(2 * SR);
+    addTrumpet(x, { midi: 52, start: 0.2, dur: 1 }, 0.1); // Mi3
+    expect(detectNotes(x, SR, 0, 2, { fmin: 155, fmax: 1250 }).some((n) => n.midi === 52)).toBe(true);
+    expect(detectNotes(x, SR, 0, 2, { fmin: 300, fmax: 1250 }).some((n) => n.midi === 52)).toBe(false);
+  });
+
   it('el silencio no produce notas', () => {
     const x = new Float32Array(2 * SR);
     const r = rng(3);
