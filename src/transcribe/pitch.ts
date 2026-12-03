@@ -14,6 +14,11 @@ export interface PitchOptions {
   hp?: number;
   /** Se ignora la energía por encima (Hz). */
   lp?: number;
+  /**
+   * Descarta las notas cuyo nivel decae más de estos dB entre el golpe y el final (piano, bajo, pizzicato). Un
+   * instrumento de soplo (trompeta, saxo) sostiene el nivel. Sin valor, no se descarta nada por esto.
+   */
+  decayDb?: number;
 }
 
 export interface FrameResult {
@@ -199,6 +204,15 @@ export function detectNotes(x: Float32Array, sr: number, t0: number, t1: number,
   // se cierran huecos de un solo cuadro
   for (let t = 1; t < T - 1; t++) if (!voiced[t] && voiced[t - 1] && voiced[t + 1] && Math.abs(midi[t - 1] - midi[t + 1]) < 0.7) voiced[t] = true;
 
+  /** ¿El nivel cae más de `db` desde el golpe hasta el final de la nota (frames a..b)? Sólo para notas de ≥ 5 cuadros. */
+  const decays = (a: number, b: number, db: number) => {
+    if (b - a < 5) return false;
+    const head = Math.max(rmsDb[a], rmsDb[a + 1], rmsDb[a + 2]);
+    let tail = 0;
+    for (let i = b - 3; i < b; i++) tail += rmsDb[i];
+    tail /= 3;
+    return tail > 0 && 20 * Math.log10(head / tail) > db;
+  };
   const notes: DetectedNote[] = [];
   const frameT = (t: number) => (a0 + t * HOP) / sr;
   const median = (v: number[]) => {
@@ -219,6 +233,7 @@ export function detectNotes(x: Float32Array, sr: number, t0: number, t1: number,
       if (vals.length >= 3) {
         const med = median(vals);
         const n = Math.round(med);
+        if (o.decayDb !== undefined && decays(startNote, end, o.decayDb)) return;
         notes.push({ start: frameT(startNote), end: frameT(end), midi: n, cents: Math.round((med - n) * 100), strength: st.reduce((s, v) => s + v, 0) / st.length });
       }
     };
