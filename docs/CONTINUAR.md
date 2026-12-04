@@ -138,3 +138,12 @@ GitHub Pages no permite poner los encabezados COOP/COEP que habilitan `SharedArr
 - e2e `multihilo.spec.ts`: tras el control del service worker y una recarga, `crossOriginIsolated === true` y la separación con el modelo de juguete termina usando 2–4 hilos. La suite completa pasa con el aislamiento activo (no hay recursos de otros orígenes: la CSP no los permite).
 
 Sin verificar: la ganancia real de velocidad con el modelo de 172 MB (el de juguete no la muestra), celulares, Safari/iOS (el aislamiento y los workers anidados varían), y que la memoria extra de los hilos no sea un problema en aparatos de poca RAM. Si algo se rompiera por el aislamiento, basta quitar `aislar` del service worker.
+
+## Notas más exactas: revisión con la tonalidad del propio audio
+
+`src/transcribe/revision.ts` + `RevisarNotas.tsx` (panel «Notas»): estima la escala mayor (o su relativa menor) que contiene la línea detectada y **sugiere** cambios; no cambia nada solo (cada uno se aplica o descarta, o «Aplicar todas»).
+- `estimarTonalidad`: peso = duración × fuerza; si hay empate entre escalas (la línea no tiene las notas que las distinguen) se aceptan las notas de todas las empatadas, para no marcar falsos errores. Necesita ≥ 8 notas y ≥ 85 % del peso dentro de la escala.
+- Sugerencias, una por nota y por prioridad: ruido (< 60 ms y floja → quitar), unión (misma nota con hueco < 80 ms), octava (a ≥ 10 semitonos de las vecinas y a ±12/24 encaja a ≤ 5), fuera de la escala (corta, floja, entre notas de la escala → la nota de la escala más cercana; en jazz puede ser un cromatismo válido, por eso es sólo una sugerencia).
+- Los nombres siguen la lectura elegida (Sib o concierto). Tests en `revision.test.ts` y e2e `revision-notas.spec.ts`.
+
+Sin verificar: con grabaciones reales (los umbrales salen de pruebas sintéticas); no usa el cifrado de un tema (se eligió el contexto del propio audio).
