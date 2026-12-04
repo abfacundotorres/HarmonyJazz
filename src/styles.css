@@ -1201,3 +1201,18 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .playalong .acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .playalong .acciones button { font-size: .85rem; }
 @media (min-width: 1000px) { .playalong .tablero .board .bar { min-height: 4.6em; } }
+
+/* «Revisar con la tonalidad»: lista de sugerencias, una por renglón */
+.sugs {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.sugs li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
