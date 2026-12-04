@@ -130,6 +130,17 @@ self.addEventListener('activate', (e) => {
   );
 });
 // primero el caché de esta versión; si falta, el de la anterior; y por último la red
+// Aislamiento de origen cruzado: GitHub Pages no deja poner estos encabezados, así que los agrega este service worker a
+// lo que sirve. Con ellos el navegador habilita SharedArrayBuffer y el motor de IA puede usar varios hilos. La primera
+// visita (todavía sin service worker) corre igual, con un solo hilo.
+const aislar = (res) => {
+  if (!res || res.status === 0 || res.type === 'opaque' || res.type === 'opaqueredirect') return res;
+  const h = new Headers(res.headers);
+  h.set('Cross-Origin-Opener-Policy', 'same-origin');
+  h.set('Cross-Origin-Embedder-Policy', 'require-corp');
+  h.set('Cross-Origin-Resource-Policy', 'same-origin');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+};
 const fromCache = async (req, opts) => {
   const cur = await caches.open(CACHE);
   return (await cur.match(req, opts)) || (await caches.match(req, opts));
@@ -146,15 +157,15 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       caches.open(CACHE_IA).then(async (c) => {
         const hit = await c.match(r);
-        if (hit) return hit;
+        if (hit) return aislar(hit);
         const res = await fetch(r);
         if (res.ok) void c.put(r, res.clone());
-        return res;
+        return aislar(res);
       }),
     );
     return;
   }
-  e.respondWith(fromCache(r, { ignoreSearch: true, ignoreVary: true }).then((m) => m || fetch(r)));
+  e.respondWith(fromCache(r, { ignoreSearch: true, ignoreVary: true }).then((m) => (m ? aislar(m) : fetch(r).then(aislar))));
 });
 `;
       this.emitFile({ type: 'asset', fileName: 'sw.js', source });
