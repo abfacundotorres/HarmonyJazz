@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin, type ResolvedConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -45,6 +45,8 @@ const csp = (): Plugin => ({
  * y desde entonces responde primero desde el almacenamiento: la app abre y suena sin señal.
  * La versión del caché sale de un hash de los nombres y tamaños, así que cada despliegue renueva el caché.
  */
+const SEPARAR = /^(ort\/|assets\/(ort[.-]|separar\.worker))/;
+
 const offline = (): Plugin => {
   let cfg: ResolvedConfig;
   const walk = (dir: string, out: { rel: string; size: number }[] = []) => {
@@ -67,7 +69,8 @@ const offline = (): Plugin => {
       order: 'post',
       handler(_o, bundle) {
       const pub = walk(cfg.publicDir);
-      const files = [...new Set(['./', 'index.html', ...Object.keys(bundle), ...pub.map((f) => f.rel)])].filter((f) => f !== 'sw.js').sort();
+      // lo de «Separar instrumentos» (motor de IA y su worker, ~1 MB de código) no entra en la instalación: se guarda la primera vez que se usa
+      const files = [...new Set(['./', 'index.html', ...Object.keys(bundle), ...pub.map((f) => f.rel)])].filter((f) => f !== 'sw.js' && !SEPARAR.test(f)).sort();
       const version = createHash('sha1')
         .update(files.join('|') + pub.map((f) => f.size).join(','))
         .update(Object.values(bundle).map((b) => ('code' in b ? b.code.length : 0)).join(','))
@@ -80,6 +83,8 @@ const offline = (): Plugin => {
 const CACHE = 'harmonyjazz-${stamp}-${version}';
 const FILES = ${JSON.stringify(files)};
 const ENTRY = ${JSON.stringify(entry)};
+const SEPARAR = ${SEPARAR.toString()};
+const CACHE_IA = 'hj-ia-1';
 self.addEventListener('install', (e) => {
   // 'reload' salta el caché HTTP del navegador (GitHub Pages guarda los archivos 10 minutos): si no, entre dos
   // publicaciones seguidas el service worker podía guardar un index.html viejo junto a código nuevo, o al revés, y la
@@ -127,6 +132,20 @@ self.addEventListener('fetch', (e) => {
   // Cada pedido se responde con lo suyo: la raíz de la app ("./" o index.html) con la pantalla principal, y cualquier
   // otro archivo (por ejemplo samples/CREDITS.txt abierto en una pestaña) con ese archivo. Responder a TODA navegación
   // con index.html dejaba una pantalla en blanco al abrir un archivo suelto.
+  // motor de IA de «Separar instrumentos»: no se baja en la instalación; se guarda la primera vez que se usa (así después anda sin conexión)
+  const rel = new URL(r.url).pathname.slice(new URL('./', self.location).pathname.length);
+  if (SEPARAR.test(rel)) {
+    e.respondWith(
+      caches.open(CACHE_IA).then(async (c) => {
+        const hit = await c.match(r);
+        if (hit) return hit;
+        const res = await fetch(r);
+        if (res.ok) void c.put(r, res.clone());
+        return res;
+      }),
+    );
+    return;
+  }
   e.respondWith(fromCache(r, { ignoreSearch: true, ignoreVary: true }).then((m) => m || fetch(r)));
 });
 `;
@@ -160,6 +179,9 @@ const motorIA = (): Plugin => {
       const to = join(resolve(cfg.root, cfg.build.outDir), 'ort');
       mkdirSync(to, { recursive: true });
       for (const f of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) copyFileSync(join(from, f), join(to, f));
+      // el .wasm que la biblioteca deja en assets/ (lo emite el worker) no se usa: la ruta se fija a `ort/`
+      const assets = join(resolve(cfg.root, cfg.build.outDir), 'assets');
+      for (const f of readdirSync(assets)) if (/^ort-wasm/.test(f)) rmSync(join(assets, f));
     },
   };
 };

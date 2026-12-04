@@ -144,7 +144,9 @@ export function Separar({
         }
       })();
     } catch (e) {
-      setError((e as Error).message || 'No se pudo separar.');
+      const m = (e as Error).message;
+      if (m === 'Cancelado.') setAviso('Separación cancelada.');
+      else setError(m || 'No se pudo separar.');
     } finally {
       setTrabajando(null);
     }

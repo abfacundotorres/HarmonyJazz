@@ -92,7 +92,7 @@ export function Credits() {
       <section className="card">
         <h3>Separar instrumentos</h3>
         <p>
-          «Separar instrumentos» (Transcribir) usa el motor <b>ONNX Runtime Web</b> (Microsoft, licencia MIT) y la librería <b>demucs-web</b> (licencia MIT), que ejecutan
+          «Separar instrumentos» (Transcribir) usa el motor <b>ONNX Runtime Web</b> (Microsoft, licencia MIT) y código adaptado de la librería <b>demucs-web</b> (Copyright 2024, licencia MIT; <a href="./licenses/demucs-web-MIT.txt" {...ext}>texto</a>), que ejecutan
           <b> HTDemucs</b> (Meta, licencia MIT). El modelo <b>no viene con la app</b>: lo elige el usuario y queda sólo en su navegador; todo corre en el aparato y el audio no
           se envía a ningún lado.
         </p>
