@@ -1,16 +1,11 @@
-import { a16, PISTA_IDS, type PistaId, type Separado } from './mezcla';
+import { PISTA_IDS, type Separado } from './mezcla';
+import { maxSegundos, SR } from './limites';
+import type { DelWorker } from './separar.worker';
+import { correr, type Pedido } from './nucleo';
 
-const SR = 44100;
-/** Se separa en tandas de un minuto (con 2 s de margen a cada lado) para no tener cuatro pistas en coma flotante de todo el disco. */
-const TANDA = 60 * SR;
-const MARGEN = 2 * SR;
+export { maxSegundos } from './limites';
 
-/** Lo máximo que se separa de una vez: las pistas se guardan en 16 bits (~0,7 MB por segundo). */
-export function maxSegundos(deviceMemory?: number): number {
-  return deviceMemory && deviceMemory <= 4 ? 4 * 60 : 8 * 60;
-}
-
-export interface Pedido {
+export interface Solicitud {
   audio: Blob;
   modelo: Blob;
   /** Tramo a separar, en segundos (sin tramo, todo el audio). */
@@ -27,10 +22,15 @@ async function decodificar(blob: Blob): Promise<{ l: Float32Array; r: Float32Arr
   return { l, r: buf.numberOfChannels > 1 ? buf.getChannelData(1) : l };
 }
 
-export async function separar(p: Pedido): Promise<Separado> {
+/**
+ * Separa el audio en cuatro pistas. El trabajo pesado corre en un Web Worker (la pantalla sigue respondiendo y «Cancelar» corta
+ * de verdad); si el navegador no lo admite, se hace en el hilo principal como antes.
+ */
+export async function separar(p: Solicitud): Promise<Separado> {
   const aviso = p.progreso ?? (() => undefined);
   aviso({ fraccion: 0, texto: 'Decodificando el audio…' });
   const { l, r } = await decodificar(p.audio);
+  if (p.cancelar?.aborted) throw new Error('Cancelado.');
   const desde = Math.max(0, Math.round((p.desde ?? 0) * SR));
   const hasta = Math.min(l.length, Math.round((p.hasta ?? l.length / SR) * SR));
   const largo = hasta - desde;
@@ -39,34 +39,93 @@ export async function separar(p: Pedido): Promise<Separado> {
   if (largo > tope * SR) {
     throw new Error(`Se pueden separar hasta ${Math.round(tope / 60)} minutos de una vez en este aparato. Marcá un pasaje (tramo) más corto y volvé a probar.`);
   }
-
-  aviso({ fraccion: 0, texto: 'Cargando el motor de IA…' });
-  const ort = await import('onnxruntime-web');
-  const base = new URL('ort/', document.baseURI).href;
-  ort.env.wasm.wasmPaths = { mjs: `${base}ort-wasm-simd-threaded.jsep.mjs`, wasm: `${base}ort-wasm-simd-threaded.jsep.wasm` };
-  const { DemucsProcessor } = await import('demucs-web');
-  const gpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
-  const proc = new DemucsProcessor({ ort, sessionOptions: { executionProviders: gpu ? ['webgpu', 'wasm'] : ['wasm'] } });
-  aviso({ fraccion: 0, texto: 'Preparando el modelo (la primera vez tarda)…' });
-  await proc.loadModel(await p.modelo.arrayBuffer());
-
+  const total = l.length;
+  const pedido: Pedido = {
+    modelo: p.modelo,
+    l: l.slice(desde, hasta),
+    r: r.slice(desde, hasta),
+    base: new URL('ort/', document.baseURI).href,
+    gpu: typeof navigator !== 'undefined' && 'gpu' in navigator,
+  };
   const pistas = Object.fromEntries(
     PISTA_IDS.map((id) => [id, { left: new Int16Array(largo), right: new Int16Array(largo) }]),
   ) as unknown as Separado['pistas'];
-  const tandas = Math.ceil(largo / TANDA);
-  for (let k = 0; k < tandas; k++) {
-    if (p.cancelar?.aborted) throw new Error('Cancelado.');
-    const a = k * TANDA;
-    const b = Math.min(largo, a + TANDA);
-    const ia = Math.max(0, a - MARGEN);
-    const ib = Math.min(largo, b + MARGEN);
-    const res = await proc.separate(l.slice(desde + ia, desde + ib), r.slice(desde + ia, desde + ib));
-    for (const id of PISTA_IDS as PistaId[]) {
-      pistas[id].left.set(a16(res[id].left.subarray(a - ia, b - ia)), a);
-      pistas[id].right.set(a16(res[id].right.subarray(a - ia, b - ia)), a);
+  const guardar = (a: number, t: Record<string, { left: Int16Array; right: Int16Array }>) => {
+    for (const id of PISTA_IDS) {
+      pistas[id].left.set(t[id].left, a);
+      pistas[id].right.set(t[id].right, a);
     }
-    aviso({ fraccion: (k + 1) / tandas, texto: `Separando… ${k + 1} de ${tandas}` });
-    await new Promise((res2) => setTimeout(res2, 0));
+  };
+
+  const enWorker = await probarWorker(pedido, p, aviso, guardar);
+  if (!enWorker) {
+    aviso({ fraccion: 0, texto: 'Cargando el motor de IA…' });
+    const ort = await import('onnxruntime-web');
+    await correr(ort as never, pedido, {
+      tanda: (_k, a, t) => guardar(a, t),
+      progreso: (fraccion, texto) => aviso({ fraccion, texto }),
+      cancelado: () => !!p.cancelar?.aborted,
+    });
   }
-  return { sampleRate: SR, total: l.length, desde, pistas };
+  return { sampleRate: SR, total, desde, pistas };
+}
+
+/** Intenta con el Web Worker. Devuelve false si no se pudo crear (y entonces se usa el hilo principal). */
+async function probarWorker(
+  pedido: Pedido,
+  p: Solicitud,
+  aviso: (i: { fraccion: number; texto: string }) => void,
+  guardar: (a: number, t: Record<string, { left: Int16Array; right: Int16Array }>) => void,
+): Promise<boolean> {
+  if (typeof Worker === 'undefined') return false;
+  let w: Worker;
+  try {
+    const { default: SeparadorWorker } = await import('./separar.worker?worker');
+    w = new SeparadorWorker();
+  } catch {
+    return false;
+  }
+  return new Promise<boolean>((res, rej) => {
+    let vivo = false; // ya contestó algo: si falla después, es un error de verdad
+    const cerrar = () => {
+      clearTimeout(espera);
+      w.terminate();
+      p.cancelar?.removeEventListener('abort', alCancelar);
+    };
+    const alCancelar = () => {
+      cerrar();
+      rej(new Error('Cancelado.'));
+    };
+    p.cancelar?.addEventListener('abort', alCancelar);
+    w.onerror = () => {
+      cerrar();
+      if (vivo) rej(new Error('El proceso de separación se cortó.'));
+      else res(false);
+    };
+    // primero se confirma que el worker arrancó: recién ahí se le pasa el audio (al pasarlo se pierde acá, y si no arrancó hace falta)
+    const espera = setTimeout(() => {
+      if (!vivo) {
+        cerrar();
+        res(false);
+      }
+    }, 15_000);
+    w.onmessage = (e: MessageEvent<DelWorker>) => {
+      const m = e.data;
+      if (m.tipo === 'listo') {
+        vivo = true;
+        clearTimeout(espera);
+        w.postMessage({ tipo: 'correr', pedido }, [pedido.l.buffer, pedido.r.buffer]);
+      } else if (m.tipo === 'progreso') aviso({ fraccion: m.fraccion, texto: m.texto });
+      else if (m.tipo === 'tanda') guardar(m.a, m.pistas);
+      else if (m.tipo === 'fin') {
+        cerrar();
+        res(true);
+      } else if (m.tipo === 'error') {
+        cerrar();
+        rej(new Error(m.mensaje));
+      }
+    };
+    if (p.cancelar?.aborted) return alCancelar();
+    w.postMessage({ tipo: 'hola' });
+  });
 }
