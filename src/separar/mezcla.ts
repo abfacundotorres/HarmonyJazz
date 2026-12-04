@@ -15,6 +15,23 @@ export interface Pista16 {
   right: Int16Array;
 }
 
+export type Calidad = 'normal' | 'alta' | 'maxima';
+
+/** Cómo salió la separación (se guarda con las pistas): sirve para entender la calidad y la velocidad en cada aparato. */
+export interface InfoSeparacion {
+  /** Motor de cálculo del modelo: «webgpu» o «wasm» (CPU). */
+  motor: string;
+  /** Segundos que tardó todo, y segundos de audio separados. */
+  segundos: number;
+  audio: number;
+  calidad: Calidad;
+  /** Si el audio se escaló como hace Demucs (media y desvío) o se dio crudo, y el error de reconstrucción de cada variante (dB; más negativo = mejor). */
+  entrada: 'normalizada' | 'cruda';
+  reconstruccion?: { normalizada: number; cruda: number };
+  /** Nivel de cada pista (dBFS, valor eficaz). */
+  niveles: Record<PistaId, number>;
+}
+
 export interface Separado {
   sampleRate: number;
   /** Largo del audio completo, en muestras: la parte no separada queda en silencio. */
@@ -22,6 +39,7 @@ export interface Separado {
   /** Primera muestra separada. */
   desde: number;
   pistas: Record<PistaId, Pista16>;
+  info?: InfoSeparacion;
 }
 
 export type Ganancias = Record<PistaId, number>;

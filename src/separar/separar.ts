@@ -1,4 +1,4 @@
-import { PISTA_IDS, type Separado } from './mezcla';
+import { PISTA_IDS, type Calidad, type InfoSeparacion, type Separado } from './mezcla';
 import { maxSegundos, SR } from './limites';
 import type { DelWorker } from './separar.worker';
 import { correr, type Pedido } from './nucleo';
@@ -8,6 +8,7 @@ export { maxSegundos } from './limites';
 export interface Solicitud {
   audio: Blob;
   modelo: Blob;
+  calidad?: Calidad;
   /** Tramo a separar, en segundos (sin tramo, todo el audio). */
   desde?: number;
   hasta?: number;
@@ -46,6 +47,7 @@ export async function separar(p: Solicitud): Promise<Separado> {
     r: r.slice(desde, hasta),
     base: new URL('ort/', document.baseURI).href,
     gpu: typeof navigator !== 'undefined' && 'gpu' in navigator,
+    calidad: p.calidad ?? 'normal',
   };
   const pistas = Object.fromEntries(
     PISTA_IDS.map((id) => [id, { left: new Int16Array(largo), right: new Int16Array(largo) }]),
@@ -57,35 +59,35 @@ export async function separar(p: Solicitud): Promise<Separado> {
     }
   };
 
-  const enWorker = await probarWorker(pedido, p, aviso, guardar);
-  if (!enWorker) {
+  let info = await probarWorker(pedido, p, aviso, guardar);
+  if (!info) {
     aviso({ fraccion: 0, texto: 'Cargando el motor de IA…' });
     const ort = await import('onnxruntime-web');
-    await correr(ort as never, pedido, {
+    info = await correr(ort as never, pedido, {
       tanda: (_k, a, t) => guardar(a, t),
       progreso: (fraccion, texto) => aviso({ fraccion, texto }),
       cancelado: () => !!p.cancelar?.aborted,
     });
   }
-  return { sampleRate: SR, total, desde, pistas };
+  return { sampleRate: SR, total, desde, pistas, info: info ?? undefined };
 }
 
-/** Intenta con el Web Worker. Devuelve false si no se pudo crear (y entonces se usa el hilo principal). */
+/** Intenta con el Web Worker. Devuelve null si no se pudo crear (y entonces se usa el hilo principal). */
 async function probarWorker(
   pedido: Pedido,
   p: Solicitud,
   aviso: (i: { fraccion: number; texto: string }) => void,
   guardar: (a: number, t: Record<string, { left: Int16Array; right: Int16Array }>) => void,
-): Promise<boolean> {
-  if (typeof Worker === 'undefined') return false;
+): Promise<InfoSeparacion | null> {
+  if (typeof Worker === 'undefined') return null;
   let w: Worker;
   try {
     const { default: SeparadorWorker } = await import('./separar.worker?worker');
     w = new SeparadorWorker();
   } catch {
-    return false;
+    return null;
   }
-  return new Promise<boolean>((res, rej) => {
+  return new Promise<InfoSeparacion | null>((res, rej) => {
     let vivo = false; // ya contestó algo: si falla después, es un error de verdad
     const cerrar = () => {
       clearTimeout(espera);
@@ -100,13 +102,13 @@ async function probarWorker(
     w.onerror = () => {
       cerrar();
       if (vivo) rej(new Error('El proceso de separación se cortó.'));
-      else res(false);
+      else res(null);
     };
     // primero se confirma que el worker arrancó: recién ahí se le pasa el audio (al pasarlo se pierde acá, y si no arrancó hace falta)
     const espera = setTimeout(() => {
       if (!vivo) {
         cerrar();
-        res(false);
+        res(null);
       }
     }, 15_000);
     w.onmessage = (e: MessageEvent<DelWorker>) => {
@@ -119,7 +121,7 @@ async function probarWorker(
       else if (m.tipo === 'tanda') guardar(m.a, m.pistas);
       else if (m.tipo === 'fin') {
         cerrar();
-        res(true);
+        res(m.info);
       } else if (m.tipo === 'error') {
         cerrar();
         rej(new Error(m.mensaje));
