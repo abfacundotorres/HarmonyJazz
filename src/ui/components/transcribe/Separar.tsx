@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { almacenSeparador, revisarArchivoModelo } from '../../../separar/modelo';
-import { mezclar, PISTAS, TODAS, type Ganancias, type PistaId, type Separado } from '../../../separar/mezcla';
+import { mezclar, PISTAS, TODAS, type Calidad, type Ganancias, type PistaId, type Separado } from '../../../separar/mezcla';
 import { bytesPistas, borrarPistas, guardarPistas, hayLugar, leerPistas } from '../../../separar/pistas';
 import { fmtTime } from '../../../transcribe/regions';
 
 const MB = (n: number) => `${Math.round(n / 1048576)} MB`;
+const CALIDADES: { id: Calidad; label: string }[] = [
+  { id: 'normal', label: 'Normal (la más rápida)' },
+  { id: 'alta', label: 'Alta (~2 veces más lenta: menos empalmes audibles)' },
+  { id: 'maxima', label: 'Máxima (~4 veces más lenta: promedia dos pasadas)' },
+];
+const db = (v: number) => `${v.toFixed(1).replace('.', ',')} dB`;
 
 /** «Separar instrumentos»: el modelo de IA (que elige el usuario) separa el audio en pistas y se arma la mezcla que suena. */
 /** Presets para elegir qué suena de un toque. */
@@ -50,6 +56,7 @@ export function Separar({
   const [trabajando, setTrabajando] = useState<{ fraccion: number; texto: string } | null>(null);
   const cancel = useRef<AbortController | null>(null);
   const [guardadas, setGuardadas] = useState<number | null>(null);
+  const [calidad, setCalidad] = useState<Calidad>('normal');
 
   // las pistas de la vez anterior (si el tema ya se separó)
   useEffect(() => {
@@ -130,7 +137,7 @@ export function Separar({
     setTrabajando({ fraccion: 0, texto: 'Empezando…' });
     try {
       const { separar } = await import('../../../separar/separar');
-      const r = await separar({ audio: original, modelo: modelo.blob, desde: tramo?.start, hasta: tramo?.end, progreso: setTrabajando, cancelar: c.signal });
+      const r = await separar({ audio: original, modelo: modelo.blob, desde: tramo?.start, hasta: tramo?.end, calidad, progreso: setTrabajando, cancelar: c.signal });
       setSep(r);
       setG(TODAS);
       void (async () => {
@@ -171,6 +178,14 @@ export function Separar({
       </div>
       <p className="muted small" role="status">{modelo ? `Modelo: ${modelo.name} (${MB(modelo.blob.size)})` : 'Todavía no elegiste el modelo. Mirá abajo de dónde bajarlo.'}</p>
 
+      <label>
+        Calidad
+        <select value={calidad} onChange={(e) => setCalidad(e.target.value as Calidad)} disabled={!!trabajando}>
+          {CALIDADES.map((c) => (
+            <option key={c.id} value={c.id}>{c.label}</option>
+          ))}
+        </select>
+      </label>
       <div className="row">
         <button className="primary" onClick={() => void separarYa()} disabled={!modelo || !!trabajando}>
           {trabajando ? 'Separando…' : tramo ? `Separar la selección (${fmtTime(tramo.end - tramo.start, 0)})` : 'Separar todo el audio'}
@@ -217,6 +232,22 @@ export function Separar({
               Pistas guardadas en este navegador ({MB(guardadas)}): la próxima vez no hace falta separar.{' '}
               <button onClick={() => { void borrarPistas(pistaId); setGuardadas(null); setAviso('Pistas borradas de este navegador.'); }}>Borrar las pistas guardadas</button>
             </p>
+          )}
+          {sep.info && (
+            <details>
+              <summary>Diagnóstico de la separación</summary>
+              <ul className="muted small">
+                <li>
+                  Motor: {sep.info.motor === 'webgpu' ? 'WebGPU (placa de video)' : 'CPU (wasm)'}. Tardó {Math.round(sep.info.segundos)} s para {Math.round(sep.info.audio)} s de audio (
+                  {(sep.info.segundos / Math.max(1, sep.info.audio / 60)).toFixed(1).replace('.', ',')} s por cada minuto). Calidad: {CALIDADES.find((c) => c.id === sep.info?.calidad)?.label.split(' (')[0]}.
+                </li>
+                <li>
+                  Entrada del modelo: {sep.info.entrada === 'normalizada' ? 'normalizada (como se entrena Demucs)' : 'cruda'}.
+                  {sep.info.reconstruccion && ` Error de reconstrucción de una ventana de prueba: ${db(sep.info.reconstruccion.normalizada)} normalizada, ${db(sep.info.reconstruccion.cruda)} cruda (más negativo es mejor; se eligió la mejor). Es un indicador, no una medida de qué tan bien suena cada pista.`}
+                </li>
+                <li>Nivel de cada pista: {PISTAS.map((p) => `${p.label} ${db(sep.info!.niveles[p.id])}`).join(' · ')}. Una pista muy por debajo de las demás (−50 dB o menos) probablemente no tiene ese instrumento.</li>
+              </ul>
+            </details>
           )}
           {sep.desde > 0 || sep.pistas.bass.left.length < sep.total ? (
             <p className="muted small">Sólo se separó el tramo elegido: fuera de él la mezcla queda en silencio.</p>

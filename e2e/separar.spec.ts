@@ -14,9 +14,14 @@ test('separar instrumentos: elegir el modelo, separar, elegir qué suena y volve
   await expect(panel.getByRole('alert')).toContainText('pesa muy poco');
   await panel.locator('input[type=file]').setInputFiles({ name: 'htdemucs.onnx', mimeType: 'application/octet-stream', buffer: modeloFalso() });
   await expect(panel.getByText('Modelo guardado')).toBeVisible();
+  await panel.getByLabel('Calidad').selectOption('alta');
   await panel.getByRole('button', { name: /^Separar todo/ }).click();
   await expect(panel.getByText('Qué suena')).toBeVisible({ timeout: 200_000 });
   await expect(panel.getByText(/Pistas guardadas en este navegador/)).toBeVisible({ timeout: 30_000 });
+  await panel.getByText('Diagnóstico de la separación').click();
+  await expect(panel.getByText(/Motor: .*Calidad: Alta/)).toBeVisible();
+  await expect(panel.getByText(/Entrada del modelo: normalizada/)).toBeVisible();
+  await expect(panel.getByText(/Nivel de cada pista: Batería/)).toBeVisible();
   // la onda es la misma de antes: cambiar lo que suena NO reconstruye el reproductor
   const onda = await page.locator('canvas.wave').elementHandle();
   for (const l of ['Batería', 'Bajo', 'Voz']) await panel.getByRole('checkbox', { name: l }).uncheck();
