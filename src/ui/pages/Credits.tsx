@@ -90,6 +90,15 @@ export function Credits() {
       </section>
 
       <section className="card">
+        <h3>Separar instrumentos</h3>
+        <p>
+          «Separar instrumentos» (Transcribir) usa el motor <b>ONNX Runtime Web</b> (Microsoft, licencia MIT) y la librería <b>demucs-web</b> (licencia MIT), que ejecutan
+          <b> HTDemucs</b> (Meta, licencia MIT). El modelo <b>no viene con la app</b>: lo elige el usuario y queda sólo en su navegador; todo corre en el aparato y el audio no
+          se envía a ningún lado.
+        </p>
+      </section>
+
+      <section className="card">
         <h3>Tipografía</h3>
         <p>
           Los títulos usan <b>DM Serif Display</b>. Copyright 2014–2017 Adobe Systems Incorporated (nombre reservado "Source") y 2019 Google LLC, bajo la{' '}

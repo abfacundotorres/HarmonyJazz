@@ -19,6 +19,8 @@
     "@spotify/basic-pitch": "^1.0.1",
     "@tensorflow/tfjs": "^3.21.0",
     "abcjs": "^6.7.2",
+    "demucs-web": "1.0.2",
+    "onnxruntime-web": "1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tone": "^15.1.22"

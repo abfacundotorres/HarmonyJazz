@@ -1,0 +1,45 @@
+import { expect, makeWav, openAudio, test } from './helpers';
+
+// Modelo de juguete con la misma forma de entradas y salidas que HTDemucs (cuatro pistas = la entrada por 0,1 / 0,2 / 0,3 / 0,4):
+// prueba todo el camino (guardar el modelo, motor ONNX en wasm, tandas, mezcla, WAV, motor de reproducción), no la calidad de la separación.
+const BASE64 = 'CAg6jQMKHgoId2F2ZWZvcm0KA2F4MRICd3UiCVVuc3F1ZWV6ZQoSCgJ3dQoBdxIEdGltZSIDTXVsChUKBHNwZWMKBHplcm8SAnN6IgNNdWwKGQoCc3oKA2F4MRIDc3p1IglVbnNxdWVlemUKGAoDc3p1CgNzaHASBGZyZXEiBkV4cGFuZBIEZmFrZSofCAEIBAgBCAEQAUIBd0oQzczMPc3MTD6amZk+zczMPioTCAEQB0IDYXgxSggBAAAAAAAAACoOEAFCBHplcm9KBAAAAAAqMwgFEAdCA3NocEooAQAAAAAAAAAEAAAAAAAAAAQAAAAAAAAAAAgAAAAAAABQAQAAAAAAAFogCgh3YXZlZm9ybRIUChIIARIOCgIIAQoCCAIKBAis/xRaIAoEc3BlYxIYChYIARISCgIIAQoCCAQKAwiAEAoDCNACYiAKBHRpbWUSGAoWCAESEgoCCAEKAggECgIIAgoECKz/FGIkCgRmcmVxEhwKGggBEhYKAggBCgIIBAoCCAQKAwiAEAoDCNACQgQKABAR';
+function modeloFalso(): Buffer {
+  const base = Buffer.from(BASE64, 'base64');
+  // ModelProto.doc_string (campo 6): relleno válido para pasar de los 5 MB que exige la pantalla
+  const relleno = Buffer.alloc(6 * 1024 * 1024, 32);
+  const len: number[] = [];
+  let n = relleno.length;
+  while (n > 127) {
+    len.push((n & 127) | 128);
+    n >>>= 7;
+  }
+  len.push(n);
+  return Buffer.concat([base, Buffer.from([0x32, ...len]), relleno]);
+}
+
+test('separar instrumentos: elegir el modelo, separar, elegir qué suena y volver al original', async ({ page }) => {
+  test.setTimeout(240_000);
+  const pedidos: string[] = [];
+  page.on('request', (r) => pedidos.push(new URL(r.url()).pathname));
+  await openAudio(page, await makeWav({ seconds: 8 }));
+  const panel = page.locator('details.panel', { hasText: 'Separar instrumentos' });
+  await panel.locator('summary').first().click();
+  await expect(panel.getByRole('button', { name: /^Separar/ })).toBeDisabled();
+  await panel.locator('input[type=file]').setInputFiles({ name: 'chico.onnx', mimeType: 'application/octet-stream', buffer: Buffer.alloc(1000) });
+  await expect(panel.getByRole('alert')).toContainText('pesa muy poco');
+  await panel.locator('input[type=file]').setInputFiles({ name: 'htdemucs.onnx', mimeType: 'application/octet-stream', buffer: modeloFalso() });
+  await expect(panel.getByText('Modelo guardado')).toBeVisible();
+  await panel.getByRole('button', { name: /^Separar todo/ }).click();
+  await expect(panel.getByText('Qué suena')).toBeVisible({ timeout: 200_000 });
+  // dejar sólo «Otros»
+  for (const l of ['Batería', 'Bajo', 'Voz']) await panel.getByRole('checkbox', { name: l }).uncheck();
+  await panel.getByRole('button', { name: 'Escuchar esta mezcla' }).click();
+  await expect(panel.getByText('Suenan: Otros')).toBeVisible({ timeout: 60_000 });
+  await expect(panel.getByRole('button', { name: 'Volver al audio original' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Volver al audio original' }).click();
+  await expect(panel.getByText(/Ahora suena/)).toHaveCount(0, { timeout: 60_000 });
+  // el motor de IA se bajó recién al separar, y no está en la lista de archivos del modo sin conexión
+  expect(pedidos.some((p) => p.endsWith('/ort/ort-wasm-simd-threaded.jsep.wasm'))).toBe(true);
+  const sw = await page.evaluate(async () => (await fetch('sw.js')).text());
+  expect(sw).not.toContain('ort-wasm');
+});
