@@ -164,6 +164,11 @@ const nivelDb = (x: Int16Array, y: Int16Array) => {
 export async function correr(ort: OrtCompleto, p: Pedido, s: Salida): Promise<InfoSeparacion> {
   const t0 = Date.now();
   ort.env.wasm.wasmPaths = { mjs: `${p.base}ort-wasm-simd-threaded.jsep.mjs`, wasm: `${p.base}ort-wasm-simd-threaded.jsep.wasm` };
+  // varios hilos sólo si la página está aislada (el service worker pone los encabezados); la mitad de los núcleos, tope 4:
+  // más hilos que eso rinden poco y dejan el aparato trabado
+  const aislado = (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated === true && typeof SharedArrayBuffer !== 'undefined';
+  const hilos = aislado ? Math.min(4, Math.max(1, Math.floor((globalThis.navigator?.hardwareConcurrency ?? 2) / 2))) : 1;
+  ort.env.wasm.numThreads = hilos;
   s.progreso(0, 'Preparando el modelo (la primera vez tarda)…');
   const buf = await p.modelo.arrayBuffer();
   const sesion = await ort.InferenceSession.create(buf, { executionProviders: p.gpu ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'basic' });
@@ -200,6 +205,8 @@ export async function correr(ort: OrtCompleto, p: Pedido, s: Salida): Promise<In
   const niveles = Object.fromEntries(PISTA_IDS.map((id) => [id, 10 * Math.log10(Math.max(acumulado[id] / largo, 1e-12))])) as Record<PistaId, number>;
   return {
     motor: p.gpu && ort.env.webgpu?.device ? 'webgpu' : 'wasm',
+    hilos,
+    aislado,
     segundos: (Date.now() - t0) / 1000,
     audio: largo / SAMPLE_RATE,
     calidad: p.calidad,

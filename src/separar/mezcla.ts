@@ -21,6 +21,9 @@ export type Calidad = 'normal' | 'alta' | 'maxima';
 export interface InfoSeparacion {
   /** Motor de cálculo del modelo: «webgpu» o «wasm» (CPU). */
   motor: string;
+  /** Hilos de cálculo del motor en CPU (1 si la página no está aislada) y si la página estaba aislada (SharedArrayBuffer). */
+  hilos?: number;
+  aislado?: boolean;
   /** Segundos que tardó todo, y segundos de audio separados. */
   segundos: number;
   audio: number;

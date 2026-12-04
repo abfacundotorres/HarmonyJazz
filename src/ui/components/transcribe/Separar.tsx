@@ -240,6 +240,7 @@ export function Separar({
                 <li>
                   Motor: {sep.info.motor === 'webgpu' ? 'WebGPU (placa de video)' : 'CPU (wasm)'}. Tardó {Math.round(sep.info.segundos)} s para {Math.round(sep.info.audio)} s de audio (
                   {(sep.info.segundos / Math.max(1, sep.info.audio / 60)).toFixed(1).replace('.', ',')} s por cada minuto). Calidad: {CALIDADES.find((c) => c.id === sep.info?.calidad)?.label.split(' (')[0]}.
+                  {sep.info.motor !== 'webgpu' && sep.info.hilos !== undefined && ` Hilos de cálculo: ${sep.info.hilos}${sep.info.aislado ? '' : ' (la página no estaba en modo multihilo; se activa solo desde la segunda visita)'}.`}
                 </li>
                 <li>
                   Entrada del modelo: {sep.info.entrada === 'normalizada' ? 'normalizada (como se entrena Demucs)' : 'cruda'}.
