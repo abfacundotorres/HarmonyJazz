@@ -14,6 +14,7 @@ declare function registerProcessor(name: string, ctor: new () => AudioWorkletPro
 
 export type WorkletIn =
   | { type: 'load'; channels: Int16Array[]; sampleRate: number }
+  | { type: 'swap'; channels: Int16Array[] }
   | { type: 'play' }
   | { type: 'pause' }
   | { type: 'seek'; frame: number }
@@ -52,7 +53,8 @@ class HjPlayer extends AudioWorkletProcessor {
       }
       const c = this.core;
       if (!c) return;
-      if (m.type === 'play') c.play();
+      if (m.type === 'swap') this.port.postMessage({ type: 'swapped', ok: c.swapSamples(m.channels) });
+      else if (m.type === 'play') c.play();
       else if (m.type === 'pause') c.pause();
       else if (m.type === 'seek') c.seek(m.frame);
       else if (m.type === 'rate') c.setRate(m.value);

@@ -47,6 +47,8 @@ export interface PlayerEngine {
   setClick(c: ClickOpts | null): void;
   /** Estiramiento de alta calidad (true, por defecto) o liviano, para aparatos lentos. Sólo con el motor preciso. */
   setQuality(high: boolean): void;
+  /** Sólo con el motor preciso: cambia lo que suena por una mezcla de pistas (null = el audio original) sin recargar. */
+  swapMix?(m: { left: Float32Array; right: Float32Array; sampleRate: number } | null): Promise<boolean>;
   on(ev: EngineEvent, fn: (arg?: number | string) => void): () => void;
   dispose(): void;
 }
@@ -81,6 +83,46 @@ function probeDuration(blob: Blob): Promise<number> {
   });
 }
 
+
+/** Del audio decodificado saca lo que necesita el motor: picos para la onda, mezcla mono a baja frecuencia para el análisis y el audio en 16 bits. */
+async function prepararAudio(buf: AudioBuffer, canales = Math.min(2, buf.numberOfChannels), largo = buf.length) {
+  const floats: Float32Array[] = [];
+  const fit = (x: Float32Array) => {
+    if (x.length === largo) return x;
+    const o = new Float32Array(largo);
+    o.set(x.subarray(0, largo));
+    return o;
+  };
+  const a = fit(buf.getChannelData(0));
+  const b = buf.numberOfChannels > 1 ? fit(buf.getChannelData(1)) : a;
+  if (canales === 1) {
+    if (buf.numberOfChannels > 1) {
+      const m = new Float32Array(largo);
+      for (let i = 0; i < largo; i++) m[i] = (a[i] + b[i]) / 2;
+      floats.push(m);
+    } else floats.push(a);
+  } else floats.push(a, b);
+  const sr = buf.sampleRate;
+  const peaks = peaksFromChannels(floats, sr, 200);
+  // análisis a baja frecuencia (el navegador filtra y remuestrea)
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(buf.duration * ANALYSIS_RATE)), ANALYSIS_RATE);
+  const src = off.createBufferSource();
+  src.buffer = buf;
+  src.connect(off.destination);
+  src.start();
+  const mono = (await off.startRendering()).getChannelData(0).slice();
+  // el audio va al worklet en 16 bits (mitad de memoria); se transfiere sin copiar
+  const q: Int16Array[] = floats.map((f) => {
+    const o = new Int16Array(f.length);
+    for (let i = 0; i < f.length; i++) {
+      const v = f[i];
+      o[i] = v >= 1 ? 32767 : v <= -1 ? -32768 : Math.round(v * 32767);
+    }
+    return o;
+  });
+  return { sr, peaks, mono, q };
+}
+
 // ---------------------------------------------------------------------------------------------
 
 export class BufferEngine extends Emitter implements PlayerEngine {
@@ -100,8 +142,10 @@ export class BufferEngine extends Emitter implements PlayerEngine {
     private lp: BiquadFilterNode[],
     private sr: number,
     readonly duration: number,
-    readonly peaks: Peaks,
-    readonly analysis: Analysis,
+    public peaks: Peaks,
+    public analysis: Analysis,
+    private readonly origen: Blob,
+    private readonly nch: number,
   ) {
     super();
     node.port.onmessage = (e: MessageEvent<WorkletPos | { type: 'ready' }>) => {
@@ -132,27 +176,7 @@ export class BufferEngine extends Emitter implements PlayerEngine {
         throw new Error(`El audio dura ${Math.round(dur / 60)} min: es muy largo para el motor preciso en este aparato.`);
       }
       const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
-      const sr = buf.sampleRate;
-      const nch = Math.min(2, buf.numberOfChannels);
-      const floats: Float32Array[] = [];
-      for (let c = 0; c < nch; c++) floats.push(buf.getChannelData(c));
-      const peaks = peaksFromChannels(floats, sr, 200);
-      // análisis a baja frecuencia (el navegador filtra y remuestrea)
-      const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(buf.duration * ANALYSIS_RATE)), ANALYSIS_RATE);
-      const src = off.createBufferSource();
-      src.buffer = buf;
-      src.connect(off.destination);
-      src.start();
-      const mono = (await off.startRendering()).getChannelData(0).slice();
-      // el audio va al worklet en 16 bits (mitad de memoria); se transfiere sin copiar
-      const q: Int16Array[] = floats.map((f) => {
-        const o = new Int16Array(f.length);
-        for (let i = 0; i < f.length; i++) {
-          const v = f[i];
-          o[i] = v >= 1 ? 32767 : v <= -1 ? -32768 : Math.round(v * 32767);
-        }
-        return o;
-      });
+      const { sr, peaks, mono, q } = await prepararAudio(buf);
       await ctx.audioWorklet.addModule(workletUrl);
       const node = new AudioWorkletNode(ctx, 'hj-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
       const ready = new Promise<void>((res) => {
@@ -183,7 +207,7 @@ export class BufferEngine extends Emitter implements PlayerEngine {
         prev = f;
       }
       prev.connect(ctx.destination);
-      const eng = new BufferEngine(ctx, node, hp, lp, sr, buf.length / sr, peaks, { mono, sampleRate: ANALYSIS_RATE });
+      const eng = new BufferEngine(ctx, node, hp, lp, sr, buf.length / sr, peaks, { mono, sampleRate: ANALYSIS_RATE }, blob, q.length);
       await ready;
       return eng;
     } catch (e) {
@@ -197,6 +221,45 @@ export class BufferEngine extends Emitter implements PlayerEngine {
   }
   private post(m: WorkletIn) {
     this.node.port.postMessage(m);
+  }
+
+  /**
+   * Cambia lo que suena por una mezcla (o vuelve al audio original con null) sin reconstruir el reproductor: se mantienen la
+   * posición, el loop, la velocidad y la afinación. La onda y el análisis (espectrograma, notas) pasan a ser los de la mezcla.
+   */
+  async swapMix(m: { left: Float32Array; right: Float32Array; sampleRate: number } | null): Promise<boolean> {
+    let buf: AudioBuffer;
+    if (!m) buf = await this.ctx.decodeAudioData(await this.origen.arrayBuffer());
+    else {
+      const tmp = new AudioBuffer({ numberOfChannels: 2, length: m.left.length, sampleRate: m.sampleRate });
+      tmp.copyToChannel(m.left as Float32Array<ArrayBuffer>, 0);
+      tmp.copyToChannel(m.right as Float32Array<ArrayBuffer>, 1);
+      if (m.sampleRate === this.sr) buf = tmp;
+      else {
+        const off = new OfflineAudioContext(2, Math.ceil(tmp.duration * this.sr), this.sr);
+        const src = off.createBufferSource();
+        src.buffer = tmp;
+        src.connect(off.destination);
+        src.start();
+        buf = await off.startRendering();
+      }
+    }
+    const largo = Math.round(this.duration * this.sr);
+    const p = await prepararAudio(buf, this.nch, largo);
+    const ok = new Promise<boolean>((res) => {
+      const h = (e: MessageEvent) => {
+        if ((e.data as { type: string }).type === 'swapped') {
+          this.node.port.removeEventListener('message', h);
+          res(Boolean((e.data as { ok: boolean }).ok));
+        }
+      };
+      this.node.port.addEventListener('message', h);
+    });
+    this.post({ type: 'swap', channels: p.q });
+    if (!(await ok)) return false;
+    this.peaks = p.peaks;
+    this.analysis = { mono: p.mono, sampleRate: ANALYSIS_RATE };
+    return true;
   }
 
   position(): number {

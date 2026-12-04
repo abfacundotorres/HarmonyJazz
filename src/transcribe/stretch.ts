@@ -67,8 +67,8 @@ const HANN_FIRST = (() => {
 export class PlayerCore {
   readonly sr: number;
   readonly length: number;
-  private readonly ch: Samples[];
-  private readonly scale: number;
+  private ch: Samples[];
+  private scale: number;
   private readonly nch: number;
 
   // parámetros
@@ -196,6 +196,17 @@ export class PlayerCore {
   setClick(c: ClickOpts | null) {
     this.click = c && c.bpm > 0 ? c : null;
   }
+  /**
+   * Cambia el audio por otro del MISMO largo y la misma cantidad de canales (por ejemplo la mezcla de otras pistas) sin tocar la
+   * posición, el loop, la velocidad ni la afinación. Suena de a poco: lo que ya está calculado en la cola sale primero.
+   */
+  swapSamples(channels: Samples[]) {
+    if (channels.length !== this.nch || channels[0].length !== this.length) return false;
+    this.ch = channels;
+    this.scale = channels[0] instanceof Int16Array ? 1 / 32768 : 1;
+    return true;
+  }
+
   setGap(seconds: number) {
     this.gap = Math.max(0, Math.round(seconds * this.sr));
   }

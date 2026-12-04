@@ -31,13 +31,35 @@ test('separar instrumentos: elegir el modelo, separar, elegir qué suena y volve
   await expect(panel.getByText('Modelo guardado')).toBeVisible();
   await panel.getByRole('button', { name: /^Separar todo/ }).click();
   await expect(panel.getByText('Qué suena')).toBeVisible({ timeout: 200_000 });
-  // dejar sólo «Otros»
+  await expect(panel.getByText(/Pistas guardadas en este navegador/)).toBeVisible({ timeout: 30_000 });
+  // la onda es la misma de antes: cambiar lo que suena NO reconstruye el reproductor
+  const onda = await page.locator('canvas.wave').elementHandle();
   for (const l of ['Batería', 'Bajo', 'Voz']) await panel.getByRole('checkbox', { name: l }).uncheck();
-  await panel.getByRole('button', { name: 'Escuchar esta mezcla' }).click();
   await expect(panel.getByText('Suenan: Otros')).toBeVisible({ timeout: 60_000 });
-  await expect(panel.getByRole('button', { name: 'Volver al audio original' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Volver al audio original' }).click();
+  expect(await onda!.evaluate((e) => e.isConnected)).toBe(true);
+  // volumen: la etiqueta lo dice
+  await panel.getByRole('slider', { name: 'Volumen de Otros' }).fill('0.5');
+  await expect(panel.getByText('Suenan: Otros 50 %')).toBeVisible({ timeout: 60_000 });
+  // «Aislar solista» pone «Otros» + «Voz» antes de analizar
+  await panel.getByRole('button', { name: 'Todas' }).click();
   await expect(panel.getByText(/Ahora suena/)).toHaveCount(0, { timeout: 60_000 });
+  const solista = page.locator('details.panel', { hasText: 'Aislar solista' });
+  await solista.locator('summary').first().click();
+  await expect(solista.getByText(/Buscar al solista sin bajo ni batería/)).toBeVisible();
+  await solista.getByRole('button', { name: /Aislar solista con el modelo/ }).click();
+  await expect(page.getByText(/notas del solista/)).toBeVisible({ timeout: 200_000 });
+  if (!(await panel.evaluate((e: HTMLDetailsElement) => e.open))) await panel.locator('summary').first().click();
+  await expect(panel.getByText('Suenan: Otros, Voz')).toBeVisible();
+  expect(await onda!.evaluate((e) => e.isConnected)).toBe(true);
+  // las pistas quedan guardadas: al recargar el tema se reabre solo y ya está separado
+  await page.reload();
+  await page.waitForSelector('canvas.wave');
+  const panel2 = page.locator('details.panel', { hasText: 'Separar instrumentos' });
+  if (!(await panel2.evaluate((e: HTMLDetailsElement) => e.open))) await panel2.locator('summary').first().click();
+  await expect(panel2.getByText('Qué suena')).toBeVisible({ timeout: 30_000 });
+  await expect(panel2.getByText(/Pistas guardadas en este navegador/)).toBeVisible();
+  await panel2.getByRole('button', { name: 'Borrar las pistas guardadas' }).click();
+  await expect(panel2.getByText('Pistas borradas')).toBeVisible();
   // el motor de IA se bajó recién al separar, y no está en la lista de archivos del modo sin conexión
   expect(pedidos.some((p) => p.endsWith('/ort/ort-wasm-simd-threaded.jsep.wasm'))).toBe(true);
   const sw = await page.evaluate(async () => (await fetch('sw.js')).text());

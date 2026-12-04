@@ -1,21 +1,40 @@
 import { useEffect, useRef, useState } from 'react';
 import { almacenSeparador, revisarArchivoModelo } from '../../../separar/modelo';
-import { aWav, mezclar, PISTAS, TODAS, type Ganancias, type PistaId, type Separado } from '../../../separar/mezcla';
+import { mezclar, PISTAS, TODAS, type Ganancias, type PistaId, type Separado } from '../../../separar/mezcla';
+import { bytesPistas, borrarPistas, guardarPistas, hayLugar, leerPistas } from '../../../separar/pistas';
 import { fmtTime } from '../../../transcribe/regions';
 
 const MB = (n: number) => `${Math.round(n / 1048576)} MB`;
 
 /** «Separar instrumentos»: el modelo de IA (que elige el usuario) separa el audio en pistas y se arma la mezcla que suena. */
+/** Presets para elegir qué suena de un toque. */
+const PRESETS: { label: string; g: Ganancias }[] = [
+  { label: 'Todas', g: TODAS },
+  { label: 'Sin bajo ni batería (para sacar notas)', g: { drums: 0, bass: 0, other: 1, vocals: 1 } },
+  { label: 'Sólo bajo y batería', g: { drums: 1, bass: 1, other: 0, vocals: 0 } },
+];
+const esTodas = (g: Ganancias) => PISTAS.every((p) => g[p.id] === 1);
+/** Qué suena, en palabras; identifica la mezcla (si coincide con lo que ya suena, no se vuelve a calcular). */
+const etiquetaDe = (g: Ganancias) => {
+  const a = PISTAS.filter((p) => g[p.id] > 0).map((p) => `${p.label}${g[p.id] === 1 ? '' : ` ${Math.round(g[p.id] * 100)} %`}`);
+  return a.length ? `Suenan: ${a.join(', ')}` : 'Silencio';
+};
+
 export function Separar({
+  pistaId,
   original,
   tramo,
   usando,
-  onUsar,
+  aplicar,
   sep,
   setSep,
   g,
   setG,
 }: {
+  /** Identifica al tema: ahí se guardan las pistas separadas. */
+  pistaId: string;
+  /** Pone a sonar la mezcla (o el audio original con null). Devuelve si pudo. */
+  aplicar: (m: ReturnType<typeof mezclar> & { sampleRate: number } | null, etiqueta: string) => Promise<boolean>;
   /** Las pistas viven fuera: al cambiar el audio se vuelve a armar el reproductor y esta pantalla se crea de nuevo. */
   sep: Separado | null;
   setSep: (s: Separado | null) => void;
@@ -24,13 +43,59 @@ export function Separar({
   original: Blob;
   tramo: { start: number; end: number } | null;
   usando: string | null;
-  onUsar: (b: Blob | null, etiqueta: string) => void;
 }) {
   const [modelo, setModelo] = useState<{ name: string; blob: Blob } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [trabajando, setTrabajando] = useState<{ fraccion: number; texto: string } | null>(null);
   const cancel = useRef<AbortController | null>(null);
+  const [guardadas, setGuardadas] = useState<number | null>(null);
+
+  // las pistas de la vez anterior (si el tema ya se separó)
+  useEffect(() => {
+    if (sep) return;
+    let vivo = true;
+    void leerPistas(pistaId).then((r) => {
+      if (!vivo || !r) return;
+      setSep(r);
+      setGuardadas(bytesPistas(r));
+    });
+    return () => {
+      vivo = false;
+    };
+    // sólo al abrir
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pistaId]);
+
+  // lo que suena sigue a las casillas y a los volúmenes (con una pausita para no recalcular en cada paso del control)
+  const ticket = useRef(0);
+  const usandoAhora = useRef(usando);
+  usandoAhora.current = usando;
+  const [error2, setError2] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sep) return;
+    if (esTodas(g) ? !usando : etiquetaDe(g) === usando) return;
+    const mio = ++ticket.current;
+    const t = setTimeout(() => {
+      // ya suena así (por ejemplo lo puso «Aislar solista»): nada que hacer
+      if (esTodas(g) ? !usandoAhora.current : etiquetaDe(g) === usandoAhora.current) return;
+      void (async () => {
+        try {
+          if (esTodas(g)) await aplicar(null, '');
+          else {
+            const m = mezclar(sep, g);
+            await aplicar({ ...m, sampleRate: sep.sampleRate }, etiquetaDe(g));
+          }
+          if (mio === ticket.current) setError2(null);
+        } catch (e) {
+          if (mio === ticket.current) setError2((e as Error).message || 'No se pudo cambiar la mezcla.');
+        }
+      })();
+    }, 250);
+    return () => clearTimeout(t);
+    // `usando` y `aplicar` cambian como consecuencia de aplicar: no deben volver a dispararlo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g, sep]);
 
   useEffect(() => {
     let vivo = true;
@@ -68,18 +133,21 @@ export function Separar({
       const r = await separar({ audio: original, modelo: modelo.blob, desde: tramo?.start, hasta: tramo?.end, progreso: setTrabajando, cancelar: c.signal });
       setSep(r);
       setG(TODAS);
+      void (async () => {
+        const n = bytesPistas(r);
+        if (!(await hayLugar(n))) return setAviso(`No hay lugar para guardar las pistas (${MB(n)}): se pueden usar ahora, pero habrá que separar de nuevo otro día.`);
+        try {
+          await guardarPistas(pistaId, r);
+          setGuardadas(n);
+        } catch {
+          setAviso('El navegador no dejó guardar las pistas: se pueden usar ahora, pero habrá que separar de nuevo otro día.');
+        }
+      })();
     } catch (e) {
       setError((e as Error).message || 'No se pudo separar.');
     } finally {
       setTrabajando(null);
     }
-  };
-
-  const aplicar = () => {
-    if (!sep) return;
-    const m = mezclar(sep, g);
-    const activas = PISTAS.filter((p) => g[p.id] > 0).map((p) => p.label);
-    onUsar(aWav(m.left, m.right, sep.sampleRate), activas.length ? `Suenan: ${activas.join(', ')}` : 'Silencio');
   };
 
   return (
@@ -136,9 +204,18 @@ export function Separar({
             </div>
           ))}
           <div className="row">
-            <button className="primary" onClick={aplicar}>Escuchar esta mezcla</button>
-            <button onClick={() => setG(TODAS)}>Todas</button>
+            {PRESETS.map((p) => (
+              <button key={p.label} onClick={() => setG(p.g)}>{p.label}</button>
+            ))}
           </div>
+          <p className="muted small">Lo que suena cambia al tocar una casilla o un volumen, sin parar la reproducción ni perder el loop.</p>
+          {error2 && <p role="alert" style={{ color: 'var(--bad)' }}>{error2}</p>}
+          {guardadas != null && (
+            <p className="muted small">
+              Pistas guardadas en este navegador ({MB(guardadas)}): la próxima vez no hace falta separar.{' '}
+              <button onClick={() => { void borrarPistas(pistaId); setGuardadas(null); setAviso('Pistas borradas de este navegador.'); }}>Borrar las pistas guardadas</button>
+            </p>
+          )}
           {sep.desde > 0 || sep.pistas.bass.left.length < sep.total ? (
             <p className="muted small">Sólo se separó el tramo elegido: fuera de él la mezcla queda en silencio.</p>
           ) : null}
@@ -146,7 +223,7 @@ export function Separar({
       )}
       {usando && (
         <p role="status">
-          Ahora suena: <b>{usando}</b>. <button onClick={() => onUsar(null, '')}>Volver al audio original</button>
+          Ahora suena: <b>{usando}</b>. <button onClick={() => setG(TODAS)}>Volver al audio original</button>
         </p>
       )}
 
