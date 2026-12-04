@@ -45,7 +45,9 @@ const csp = (): Plugin => ({
  * y desde entonces responde primero desde el almacenamiento: la app abre y suena sin señal.
  * La versión del caché sale de un hash de los nombres y tamaños, así que cada despliegue renueva el caché.
  */
-const SEPARAR = /^(ort\/|assets\/(ort[.-]|separar\.worker))/;
+/** Lo de la IA (motores y modelos) que no entra en la instalación; ver `offline`. */
+const IA_RUTAS = /^(ort|models\/basic-pitch)\//;
+const IA_PAQUETES = /node_modules\/(@spotify\/basic-pitch|@tensorflow|onnxruntime-web)\//;
 
 const offline = (): Plugin => {
   let cfg: ResolvedConfig;
@@ -69,8 +71,13 @@ const offline = (): Plugin => {
       order: 'post',
       handler(_o, bundle) {
       const pub = walk(cfg.publicDir);
-      // lo de «Separar instrumentos» (motor de IA y su worker, ~1 MB de código) no entra en la instalación: se guarda la primera vez que se usa
-      const files = [...new Set(['./', 'index.html', ...Object.keys(bundle), ...pub.map((f) => f.rel)])].filter((f) => f !== 'sw.js' && !SEPARAR.test(f)).sort();
+      // lo de la IA (motor de «Separar instrumentos», TensorFlow.js de «Aislar solista», sus workers y modelos: varios MB) no entra en la
+      // instalación: el service worker lo guarda la primera vez que se usa
+      const ia = Object.entries(bundle)
+        .filter(([k, b]) => /\.worker-|ort-wasm/.test(k) || (b.type === 'chunk' && !b.isEntry && b.moduleIds.some((m) => IA_PAQUETES.test(m))))
+        .map(([k]) => k);
+      const esIA = (f: string) => ia.includes(f) || IA_RUTAS.test(f);
+      const files = [...new Set(['./', 'index.html', ...Object.keys(bundle), ...pub.map((f) => f.rel)])].filter((f) => f !== 'sw.js' && !esIA(f)).sort();
       const version = createHash('sha1')
         .update(files.join('|') + pub.map((f) => f.size).join(','))
         .update(Object.values(bundle).map((b) => ('code' in b ? b.code.length : 0)).join(','))
@@ -83,7 +90,8 @@ const offline = (): Plugin => {
 const CACHE = 'harmonyjazz-${stamp}-${version}';
 const FILES = ${JSON.stringify(files)};
 const ENTRY = ${JSON.stringify(entry)};
-const SEPARAR = ${SEPARAR.toString()};
+const IA_ARCHIVOS = ${JSON.stringify(ia)};
+const IA_RUTAS = ${IA_RUTAS.toString()};
 const CACHE_IA = 'hj-ia-1';
 self.addEventListener('install', (e) => {
   // 'reload' salta el caché HTTP del navegador (GitHub Pages guarda los archivos 10 minutos): si no, entre dos
@@ -132,9 +140,9 @@ self.addEventListener('fetch', (e) => {
   // Cada pedido se responde con lo suyo: la raíz de la app ("./" o index.html) con la pantalla principal, y cualquier
   // otro archivo (por ejemplo samples/CREDITS.txt abierto en una pestaña) con ese archivo. Responder a TODA navegación
   // con index.html dejaba una pantalla en blanco al abrir un archivo suelto.
-  // motor de IA de «Separar instrumentos»: no se baja en la instalación; se guarda la primera vez que se usa (así después anda sin conexión)
+  // lo de la IA no se baja en la instalación; se guarda la primera vez que se usa (así después anda sin conexión)
   const rel = new URL(r.url).pathname.slice(new URL('./', self.location).pathname.length);
-  if (SEPARAR.test(rel)) {
+  if (IA_ARCHIVOS.includes(rel) || IA_RUTAS.test(rel)) {
     e.respondWith(
       caches.open(CACHE_IA).then(async (c) => {
         const hit = await c.match(r);

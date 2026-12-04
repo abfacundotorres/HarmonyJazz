@@ -495,6 +495,7 @@ function Loaded({
     }, 30);
   };
   /** «Aislar solista» con el modelo de IA: todas las notas del tramo y, de ellas, la línea del instrumento elegido. */
+  const cancelarIA = useRef<AbortController | null>(null);
   const detectIA = async () => {
     setDetecting(true);
     try {
@@ -508,17 +509,24 @@ function Loaded({
     const b = region ? region.end : Math.min(view.start + view.dur, a + 90);
     setDetecting(true);
     setMsg('Cargando el modelo (la primera vez baja ~3 MB)…');
+    const ctl = new AbortController();
+    cancelarIA.current = ctl;
+    let motorIA = '';
     try {
-      const todas = await notasConModelo(aFrecuenciaDelModelo(an.mono, an.sampleRate, a, b), document.baseURI, a, (p) => setMsg(`Analizando con el modelo… ${Math.round(p * 100)} %`));
+      const todas = await notasConModelo(aFrecuenciaDelModelo(an.mono, an.sampleRate, a, b), document.baseURI, a, (p) => setMsg(`Analizando con el modelo… ${Math.round(p * 100)} %`), ctl.signal, (m) => (motorIA = m));
       const s = SOLISTAS[solista.inst];
       const found = elegirSolista(todas, { minMidi: Math.round(hzToMidi(s.fmin)), maxMidi: Math.round(hzToMidi(s.fmax)) });
       setNotes(found);
       setMode('spec');
-      setMsg(found.length ? `${found.length} notas del solista (${s.label.toLowerCase()}) entre ${fmtTime(a)} y ${fmtTime(b)}; el modelo oyó ${todas.length} en total.` : 'El modelo no encontró notas del solista en ese tramo.');
+      setMsg(found.length ? `${found.length} notas del solista (${s.label.toLowerCase()}) entre ${fmtTime(a)} y ${fmtTime(b)}; el modelo oyó ${todas.length} en total${motorIA ? ` (motor: ${motorIA})` : ''}.` : 'El modelo no encontró notas del solista en ese tramo.');
     } catch (e) {
-      console.warn('Modelo de notas', e);
-      setMsg('No se pudo usar el modelo (¿sin conexión la primera vez?). «Detectar notas» sigue funcionando sin él.');
+      if ((e as Error).message === 'Cancelado.') setMsg('Análisis con el modelo cancelado.');
+      else {
+        console.warn('Modelo de notas', e);
+        setMsg('No se pudo usar el modelo (¿sin conexión la primera vez?). «Detectar notas» sigue funcionando sin él.');
+      }
     } finally {
+      cancelarIA.current = null;
       setDetecting(false);
     }
   };
@@ -1038,6 +1046,7 @@ function Loaded({
           <button className="primary" onClick={() => void detectIA()} disabled={!engine.analysis || detecting}>
             {detecting ? 'Analizando…' : region ? 'Aislar solista con el modelo (selección)' : 'Aislar solista con el modelo (lo que se ve)'}
           </button>
+          {detecting && cancelarIA.current && <button onClick={() => cancelarIA.current?.abort()}>Cancelar</button>}
         </div>
         <p className="muted small">
           Usa un modelo de IA (Basic Pitch, de Spotify) que corre en este aparato: oye todas las notas y se queda con la línea del solista, sin los

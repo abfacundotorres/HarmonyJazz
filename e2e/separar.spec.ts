@@ -48,5 +48,6 @@ test('separar instrumentos: elegir el modelo, separar, elegir qué suena y volve
   // el motor de IA se bajó recién al separar, y no está en la lista de archivos del modo sin conexión
   expect(pedidos.some((p) => p.endsWith('/ort/ort-wasm-simd-threaded.jsep.wasm'))).toBe(true);
   const sw = await page.evaluate(async () => (await fetch('sw.js')).text());
-  expect(sw).not.toContain('ort-wasm');
+  const lista = JSON.parse(/const FILES = (\[.*?\]);/s.exec(sw)![1]) as string[];
+  expect(lista.filter((f) => /ort|worker|models\/basic-pitch|wasm/.test(f))).toEqual([]);
 });
