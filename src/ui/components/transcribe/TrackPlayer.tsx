@@ -7,6 +7,8 @@ import { aplicarElecciones, type Comparison, compareTranscriptions, type Diff, t
 import { createEngine, PlayerEngine } from '../../../transcribe/engine';
 import { DECAE_DB, DEFAULT_SOLISTA, opcionesSolista, SOLISTAS, SOLISTA_IDS, type SolistaCfg, type SolistaId } from '../../../transcribe/solista';
 import { usePersistent } from '../../../state/storage';
+import { Separar } from './Separar';
+import { TODAS, type Ganancias, type Separado } from '../../../separar/mezcla';
 import { elegirSolista } from '../../../transcribe/melodia';
 import { aFrecuenciaDelModelo, notasConModelo } from '../../../transcribe/modelo';
 import { hzToMidi } from '../../../transcribe/fft';
@@ -58,13 +60,18 @@ export function TrackPlayer({ initial, blob, onClose }: { initial: TrackMeta; bl
   const [boot, setBoot] = useState<{ engine: PlayerEngine; reason?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef<TrackMeta>(initial);
+  // «Separar instrumentos»: la mezcla armada con las pistas reemplaza al audio mientras se escucha (el original sigue guardado)
+  const [mezcla, setMezcla] = useState<{ blob: Blob; etiqueta: string } | null>(null);
+  const [pistas, setPistas] = useState<Separado | null>(null);
+  const [ganancias, setGanancias] = useState<Ganancias>(TODAS);
+  const audio = mezcla?.blob ?? blob;
 
   useEffect(() => {
     let alive = true;
     let eng: PlayerEngine | null = null;
     setBoot(null);
     setError(null);
-    createEngine(blob, simple)
+    createEngine(audio, simple)
       .then((c) => {
         if (!alive) return c.engine.dispose();
         eng = c.engine;
@@ -75,7 +82,7 @@ export function TrackPlayer({ initial, blob, onClose }: { initial: TrackMeta; bl
       alive = false;
       eng?.dispose();
     };
-  }, [blob, simple]);
+  }, [audio, simple]);
 
   if (error)
     return (
@@ -100,6 +107,10 @@ export function TrackPlayer({ initial, blob, onClose }: { initial: TrackMeta; bl
   return (
     <Loaded
       key={String(simple)}
+      original={blob}
+      pistas={{ sep: pistas, setSep: setPistas, g: ganancias, setG: setGanancias }}
+      usando={mezcla?.etiqueta ?? null}
+      onUsar={(b, etiqueta) => setMezcla(b ? { blob: b, etiqueta } : null)}
       meta={latest.current}
       onMeta={(m) => (latest.current = m)}
       engine={boot.engine}
@@ -112,6 +123,10 @@ export function TrackPlayer({ initial, blob, onClose }: { initial: TrackMeta; bl
 }
 
 function Loaded({
+  original,
+  pistas,
+  usando,
+  onUsar,
   meta,
   onMeta,
   engine,
@@ -120,6 +135,10 @@ function Loaded({
   onSimple,
   onClose,
 }: {
+  original: Blob;
+  pistas: { sep: Separado | null; setSep: (s: Separado | null) => void; g: Ganancias; setG: (g: Ganancias) => void };
+  usando: string | null;
+  onUsar: (b: Blob | null, etiqueta: string) => void;
   meta: TrackMeta;
   onMeta: (m: TrackMeta) => void;
   engine: PlayerEngine;
@@ -947,6 +966,10 @@ function Loaded({
             ))}
           </ul>
         )}
+      </Panel>
+
+      <Panel title="Separar instrumentos" open={!!pistas.sep}>
+        <Separar original={original} tramo={region} usando={usando} onUsar={onUsar} {...pistas} />
       </Panel>
 
       <Panel title="Aislar solista (si dudás de las notas)">

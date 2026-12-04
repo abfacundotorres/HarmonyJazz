@@ -1,0 +1,92 @@
+/** Pistas que separa el modelo (HTDemucs de 4 pistas) y la mezcla que el usuario arma con ellas. */
+export const PISTAS = [
+  { id: 'drums', label: 'Batería', ayuda: 'Platillos, bombo y caja.' },
+  { id: 'bass', label: 'Bajo', ayuda: 'Contrabajo o bajo eléctrico.' },
+  { id: 'other', label: 'Otros', ayuda: 'Piano, guitarra y, en la mayoría de los discos de jazz, también los vientos (trompeta, saxo).' },
+  { id: 'vocals', label: 'Voz', ayuda: 'Voz. Un viento muy cantado a veces cae acá en vez de en «Otros».' },
+] as const;
+
+export type PistaId = (typeof PISTAS)[number]['id'];
+export const PISTA_IDS: PistaId[] = PISTAS.map((p) => p.id);
+
+/** Una pista estéreo en 16 bits (mitad de memoria que en coma flotante). */
+export interface Pista16 {
+  left: Int16Array;
+  right: Int16Array;
+}
+
+export interface Separado {
+  sampleRate: number;
+  /** Largo del audio completo, en muestras: la parte no separada queda en silencio. */
+  total: number;
+  /** Primera muestra separada. */
+  desde: number;
+  pistas: Record<PistaId, Pista16>;
+}
+
+export type Ganancias = Record<PistaId, number>;
+
+export function a16(x: Float32Array): Int16Array {
+  const o = new Int16Array(x.length);
+  for (let i = 0; i < x.length; i++) {
+    const v = x[i];
+    o[i] = v >= 1 ? 32767 : v <= -1 ? -32768 : Math.round(v * 32767);
+  }
+  return o;
+}
+
+/**
+ * Suma las pistas con su volumen (0 = no suena). Si la suma pasa de 1 se baja todo junto en vez de recortar, para no
+ * distorsionar: así encender todas las pistas con volumen 1 devuelve el disco original.
+ */
+export function mezclar(s: Separado, g: Ganancias): { left: Float32Array; right: Float32Array; ganancia: number } {
+  const left = new Float32Array(s.total);
+  const right = new Float32Array(s.total);
+  for (const id of PISTA_IDS) {
+    const k = Math.max(0, g[id] ?? 0) / 32768;
+    if (k === 0) continue;
+    const p = s.pistas[id];
+    for (let i = 0; i < p.left.length; i++) {
+      left[s.desde + i] += p.left[i] * k;
+      right[s.desde + i] += p.right[i] * k;
+    }
+  }
+  let pico = 0;
+  for (let i = 0; i < left.length; i++) pico = Math.max(pico, Math.abs(left[i]), Math.abs(right[i]));
+  const ganancia = pico > 1 ? 1 / pico : 1;
+  if (ganancia < 1) {
+    for (let i = 0; i < left.length; i++) {
+      left[i] *= ganancia;
+      right[i] *= ganancia;
+    }
+  }
+  return { left, right, ganancia };
+}
+
+/** WAV estéreo de 16 bits. */
+export function aWav(left: Float32Array, right: Float32Array, sampleRate: number): Blob {
+  const n = left.length;
+  const buf = new ArrayBuffer(44 + n * 4);
+  const v = new DataView(buf);
+  const txt = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  txt(0, 'RIFF');
+  v.setUint32(4, 36 + n * 4, true);
+  txt(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 2, true);
+  v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate * 4, true);
+  v.setUint16(32, 4, true);
+  v.setUint16(34, 16, true);
+  txt(36, 'data');
+  v.setUint32(40, n * 4, true);
+  const c = (x: number) => (x >= 1 ? 32767 : x <= -1 ? -32768 : Math.round(x * 32767));
+  for (let i = 0; i < n; i++) {
+    v.setInt16(44 + i * 4, c(left[i]), true);
+    v.setInt16(46 + i * 4, c(right[i]), true);
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+export const TODAS: Ganancias = { drums: 1, bass: 1, other: 1, vocals: 1 };

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { copyFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin, type ResolvedConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -16,7 +16,7 @@ import react from '@vitejs/plugin-react';
  */
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' blob:",
+  "script-src 'self' blob: 'wasm-unsafe-eval'",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
@@ -136,9 +136,37 @@ self.addEventListener('fetch', (e) => {
   };
 };
 
+/**
+ * Motor de IA para «Separar instrumentos» (ONNX Runtime Web): sus archivos (~30 MB) se copian a `ort/` DESPUÉS de armar la lista del
+ * modo sin conexión, así que NO se bajan en la instalación: sólo los pide quien usa la función.
+ */
+const motorIA = (): Plugin => {
+  let cfg: ResolvedConfig;
+  return {
+    name: 'harmonyjazz-motor-ia',
+    apply: 'build',
+    configResolved(c) {
+      cfg = c;
+    },
+    // la biblioteca también deja su .wasm entre los assets; no se usa (la ruta se fija a `ort/`) y no debe entrar en la lista de archivos
+    generateBundle: {
+      order: 'pre',
+      handler(_o, bundle) {
+        for (const k of Object.keys(bundle)) if (/ort-wasm/.test(k)) delete bundle[k];
+      },
+    },
+    closeBundle() {
+      const from = join(cfg.root, 'node_modules/onnxruntime-web/dist');
+      const to = join(resolve(cfg.root, cfg.build.outDir), 'ort');
+      mkdirSync(to, { recursive: true });
+      for (const f of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) copyFileSync(join(from, f), join(to, f));
+    },
+  };
+};
+
 // base relativo para que funcione en GitHub Pages o en cualquier subcarpeta
 export default defineConfig({
   base: './',
-  plugins: [react(), csp(), offline()],
+  plugins: [react(), csp(), offline(), motorIA()],
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 } as any);
