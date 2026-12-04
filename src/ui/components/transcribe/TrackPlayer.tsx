@@ -8,7 +8,7 @@ import { createEngine, PlayerEngine } from '../../../transcribe/engine';
 import { DECAE_DB, DEFAULT_SOLISTA, opcionesSolista, SOLISTAS, SOLISTA_IDS, type SolistaCfg, type SolistaId } from '../../../transcribe/solista';
 import { usePersistent } from '../../../state/storage';
 import { Separar } from './Separar';
-import { TODAS, type Ganancias, type Separado } from '../../../separar/mezcla';
+import { aWav, mezclar, PISTAS, TODAS, type Ganancias, type Separado } from '../../../separar/mezcla';
 import { elegirSolista } from '../../../transcribe/melodia';
 import { aFrecuenciaDelModelo, notasConModelo } from '../../../transcribe/modelo';
 import { hzToMidi } from '../../../transcribe/fft';
@@ -64,6 +64,8 @@ export function TrackPlayer({ initial, blob, onClose }: { initial: TrackMeta; bl
   const [mezcla, setMezcla] = useState<{ blob: Blob; etiqueta: string } | null>(null);
   const [pistas, setPistas] = useState<Separado | null>(null);
   const [ganancias, setGanancias] = useState<Ganancias>(TODAS);
+  // con el motor preciso la mezcla se cambia en vivo (sin recargar); sólo su nombre se guarda acá
+  const [vivaEtiqueta, setVivaEtiqueta] = useState<string | null>(null);
   const audio = mezcla?.blob ?? blob;
 
   useEffect(() => {
@@ -71,6 +73,7 @@ export function TrackPlayer({ initial, blob, onClose }: { initial: TrackMeta; bl
     let eng: PlayerEngine | null = null;
     setBoot(null);
     setError(null);
+    setVivaEtiqueta(null);
     createEngine(audio, simple)
       .then((c) => {
         if (!alive) return c.engine.dispose();
@@ -109,8 +112,10 @@ export function TrackPlayer({ initial, blob, onClose }: { initial: TrackMeta; bl
       key={String(simple)}
       original={blob}
       pistas={{ sep: pistas, setSep: setPistas, g: ganancias, setG: setGanancias }}
-      usando={mezcla?.etiqueta ?? null}
+      usando={mezcla?.etiqueta ?? vivaEtiqueta}
+      pistaId={initial.id}
       onUsar={(b, etiqueta) => setMezcla(b ? { blob: b, etiqueta } : null)}
+      onEtiqueta={setVivaEtiqueta}
       meta={latest.current}
       onMeta={(m) => (latest.current = m)}
       engine={boot.engine}
@@ -123,6 +128,8 @@ export function TrackPlayer({ initial, blob, onClose }: { initial: TrackMeta; bl
 }
 
 function Loaded({
+  pistaId,
+  onEtiqueta,
   original,
   pistas,
   usando,
@@ -135,6 +142,8 @@ function Loaded({
   onSimple,
   onClose,
 }: {
+  pistaId: string;
+  onEtiqueta: (e: string | null) => void;
   original: Blob;
   pistas: { sep: Separado | null; setSep: (s: Separado | null) => void; g: Ganancias; setG: (g: Ganancias) => void };
   usando: string | null;
@@ -148,6 +157,29 @@ function Loaded({
   onClose: () => void;
 }) {
   const duration = engine.duration;
+  const [, repintar] = useState(0);
+  // «Separar instrumentos»: con el motor preciso la mezcla entra en vivo; con el reproductor simple hay que recargar el audio
+  const [soloSinBase, setSoloSinBase] = useState(true);
+  const aplicarMezcla = async (m: { left: Float32Array; right: Float32Array; sampleRate: number } | null, etiqueta: string) => {
+    if (engine.swapMix) {
+      const ok = await engine.swapMix(m);
+      if (ok) {
+        onEtiqueta(m ? etiqueta : null);
+        repintar((v) => v + 1);
+      }
+      return ok;
+    }
+    onUsar(m ? aWav(m.left, m.right, m.sampleRate) : null, etiqueta);
+    return true;
+  };
+  /** Si el tema ya está separado, el solista se busca en «Otros» + «Voz» (sin bajo ni batería): se pone esa mezcla antes de analizar. */
+  const prepararSolista = async () => {
+    if (!pistas.sep || !soloSinBase) return;
+    const g: Ganancias = { drums: 0, bass: 0, other: 1, vocals: 1 };
+    const etiqueta = `Suenan: ${PISTAS.filter((p) => g[p.id] > 0).map((p) => p.label).join(', ')}`;
+    pistas.setG(g);
+    if (usando !== etiqueta) await aplicarMezcla({ ...mezclar(pistas.sep, g), sampleRate: pistas.sep.sampleRate }, etiqueta);
+  };
   // en pantallas grandes la pantalla entera es del reproductor (onda grande y controles al costado): ver `html.tr-pro` en styles.css
   useEffect(() => {
     document.documentElement.classList.add('tr-pro');
@@ -464,8 +496,14 @@ function Loaded({
   };
   /** «Aislar solista» con el modelo de IA: todas las notas del tramo y, de ellas, la línea del instrumento elegido. */
   const detectIA = async () => {
+    setDetecting(true);
+    try {
+      await prepararSolista();
+    } catch {
+      /* si no se pudo cambiar la mezcla se analiza lo que suena */
+    }
     const an = engine.analysis;
-    if (!an) return;
+    if (!an) return setDetecting(false);
     const a = region ? region.start : view.start;
     const b = region ? region.end : Math.min(view.start + view.dur, a + 90);
     setDetecting(true);
@@ -969,7 +1007,7 @@ function Loaded({
       </Panel>
 
       <Panel title="Separar instrumentos" open={!!pistas.sep}>
-        <Separar original={original} tramo={region} usando={usando} onUsar={onUsar} {...pistas} />
+        <Separar pistaId={pistaId} original={original} tramo={region} usando={usando} aplicar={aplicarMezcla} {...pistas} />
       </Panel>
 
       <Panel title="Aislar solista (si dudás de las notas)">
@@ -990,6 +1028,12 @@ function Loaded({
           {' '}Ignorar las notas que decaen (piano, bajo): las que caen más de {DECAE_DB} dB después del golpe
         </label>
         <p className="muted small">Si una trompeta o un saxo termina cada nota con un diminuendo largo, apagalo: podría descartar notas verdaderas.</p>
+        {pistas.sep && (
+          <label className="check">
+            <input type="checkbox" checked={soloSinBase} onChange={(e) => setSoloSinBase(e.target.checked)} />
+            {' '}Buscar al solista sin bajo ni batería (usa las pistas «Otros» y «Voz» ya separadas; cambia lo que suena)
+          </label>
+        )}
         <div className="row">
           <button className="primary" onClick={() => void detectIA()} disabled={!engine.analysis || detecting}>
             {detecting ? 'Analizando…' : region ? 'Aislar solista con el modelo (selección)' : 'Aislar solista con el modelo (lo que se ve)'}

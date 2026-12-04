@@ -370,3 +370,28 @@ describe('click de metrónomo', () => {
     expect(Math.max(...L.map(Math.abs))).toBeGreaterThan(0.1);
   });
 });
+
+describe('cambiar el audio sin parar', () => {
+  it('con otro audio del mismo largo sigue desde el mismo punto y con el mismo loop', () => {
+    const a = signal(6, [440]);
+    const b = signal(6, [880]);
+    const core = new PlayerCore({ channels: [a, a], sampleRate: SR });
+    core.setLoop(Math.round(1 * SR), Math.round(3 * SR));
+    core.play();
+    render(core, 1.5);
+    const pos = core.getPosition();
+    expect(core.swapSamples([b, b])).toBe(true);
+    const { L } = render(core, 1.5);
+    // al principio todavía sale lo que ya estaba calculado; después, sólo el audio nuevo
+    expect(freqOf(L, 0.8, 1.4)).toBeGreaterThan(800);
+    expect(core.getPosition()).toBeGreaterThanOrEqual(Math.round(1 * SR));
+    expect(core.getPosition()).toBeLessThanOrEqual(Math.round(3 * SR));
+    expect(pos).toBeGreaterThan(Math.round(1 * SR) - 1);
+  });
+  it('rechaza un audio de otro largo o con otra cantidad de canales', () => {
+    const a = signal(2, [440]);
+    const core = new PlayerCore({ channels: [a, a], sampleRate: SR });
+    expect(core.swapSamples([signal(3, [440]), signal(3, [440])])).toBe(false);
+    expect(core.swapSamples([a])).toBe(false);
+  });
+});

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { addTrack, getBlob, listTracks, removeTrack, saveMeta, TrackMeta } from '../../transcribe/audioStore';
 import { fmtTime } from '../../transcribe/regions';
 import { OPEN_TRACK_KEY } from '../components/TakeAudio';
+import { borrarPistas } from '../../separar/pistas';
 import { TrackPlayer } from '../components/transcribe/TrackPlayer';
 
 /** Último audio abierto: al volver a Transcribir se reabre solo, con su selección y sus pasajes. */
@@ -94,6 +95,7 @@ export function Transcribe() {
   const remove = async (m: TrackMeta) => {
     if (!window.confirm(`¿Borrar "${m.name}" y sus pasajes guardados? No se puede deshacer.`)) return;
     await removeTrack(m.id);
+    void borrarPistas(m.id);
     if (open?.meta.id === m.id) setOpen(null);
     if (lastOpen.get() === m.id) lastOpen.set(null);
     void refresh();
