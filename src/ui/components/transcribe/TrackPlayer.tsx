@@ -968,7 +968,7 @@ function Loaded({
         )}
       </Panel>
 
-      <Panel title="Separar instrumentos (modelo de IA)" open={!!pistas.sep}>
+      <Panel title="Separar instrumentos" open={!!pistas.sep}>
         <Separar original={original} tramo={region} usando={usando} onUsar={onUsar} {...pistas} />
       </Panel>
 
