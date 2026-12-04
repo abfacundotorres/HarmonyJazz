@@ -23,38 +23,116 @@ export function aFrecuenciaDelModelo(mono: Float32Array, sr: number, t0: number,
   return out;
 }
 
-type BasicPitchModulo = typeof import('@spotify/basic-pitch');
-let cargado: Promise<{ bp: BasicPitchModulo; modelo: InstanceType<BasicPitchModulo['BasicPitch']> }> | null = null;
+type DelWorker = import('./modelo.worker').DelWorker;
+type Cargado = import('./modelo.nucleo').Cargado;
 
-/** Baja TensorFlow.js y el modelo una sola vez. Si falla, se puede volver a intentar. */
-function cargar(base: string) {
-  if (!cargado) {
-    cargado = import('@spotify/basic-pitch')
-      .then((bp) => ({ bp, modelo: new bp.BasicPitch(new URL('models/basic-pitch/model.json', base).href) }))
-      .then(async (m) => {
-        await m.modelo.model; // falla acá si el modelo no baja
-        return m;
-      });
-    cargado.catch(() => (cargado = null));
-  }
-  return cargado;
+let enHilo: Promise<Cargado> | null = null;
+let trabajador: Worker | null = null;
+let reposo: ReturnType<typeof setTimeout> | undefined;
+/** Si el navegador no puede con el worker, se recuerda para no volver a probar. */
+let sinWorker = false;
+
+const urlModelo = (base: string) => new URL('models/basic-pitch/model.json', base).href;
+
+/** El worker se cierra a los 2 minutos sin uso (el modelo y TensorFlow.js ocupan memoria). */
+function dejarEnReposo() {
+  clearTimeout(reposo);
+  reposo = setTimeout(() => {
+    trabajador?.terminate();
+    trabajador = null;
+  }, 120_000);
 }
 
-/** Todas las notas del tramo (tiempos relativos al comienzo de `x`; sumales `desde` para el audio completo). */
-export async function notasConModelo(x: Float32Array, base: string, desde = 0, progreso?: (p: number) => void): Promise<NotaPoli[]> {
-  const { bp, modelo } = await cargar(base);
-  const frames: number[][] = [];
-  const onsets: number[][] = [];
-  const contours: number[][] = [];
-  await modelo.evaluateModel(
-    x,
-    (f, o, c) => {
-      for (const v of f) frames.push(v);
-      for (const v of o) onsets.push(v);
-      for (const v of c) contours.push(v);
-    },
-    (p) => progreso?.(p),
-  );
-  const notas = bp.noteFramesToTime(bp.addPitchBendsToNoteEvents(contours, bp.outputToNotesPoly(frames, onsets, 0.25, 0.25, 5)));
-  return notas.map((n) => ({ start: desde + n.startTimeSeconds, end: desde + n.startTimeSeconds + n.durationSeconds, midi: n.pitchMidi, amp: n.amplitude }));
+async function crearWorker(): Promise<Worker | null> {
+  if (trabajador) return trabajador;
+  if (sinWorker || typeof Worker === 'undefined') return null;
+  try {
+    const { default: ModeloWorker } = await import('./modelo.worker?worker');
+    const w = new ModeloWorker();
+    const ok = await new Promise<boolean>((res) => {
+      const t = setTimeout(() => res(false), 15_000);
+      w.onmessage = (e: MessageEvent<DelWorker>) => {
+        if (e.data.tipo === 'listo') {
+          clearTimeout(t);
+          res(true);
+        }
+      };
+      w.onerror = () => {
+        clearTimeout(t);
+        res(false);
+      };
+      w.postMessage({ tipo: 'hola' });
+    });
+    if (!ok) {
+      w.terminate();
+      sinWorker = true;
+      return null;
+    }
+    trabajador = w;
+    return w;
+  } catch {
+    sinWorker = true;
+    return null;
+  }
+}
+
+/**
+ * Todas las notas del tramo (tiempos relativos al comienzo de `x`; sumales `desde` para el audio completo). Corre en un Web Worker
+ * (si el navegador no lo admite, en el hilo principal) y se puede cortar con `cancelar`.
+ */
+export async function notasConModelo(
+  x: Float32Array,
+  base: string,
+  desde = 0,
+  progreso?: (p: number) => void,
+  cancelar?: AbortSignal,
+  motor?: (nombre: string) => void,
+): Promise<NotaPoli[]> {
+  const w = await crearWorker();
+  if (cancelar?.aborted) throw new Error('Cancelado.');
+  if (w) {
+    clearTimeout(reposo);
+    return new Promise<NotaPoli[]>((res, rej) => {
+      const fin = () => {
+        cancelar?.removeEventListener('abort', alCancelar);
+        w.onmessage = null;
+        w.onerror = null;
+      };
+      const alCancelar = () => {
+        fin();
+        w.terminate();
+        trabajador = null;
+        rej(new Error('Cancelado.'));
+      };
+      cancelar?.addEventListener('abort', alCancelar);
+      w.onerror = () => {
+        fin();
+        w.terminate();
+        trabajador = null;
+        rej(new Error('El proceso de análisis se cortó.'));
+      };
+      w.onmessage = (e: MessageEvent<DelWorker>) => {
+        const m = e.data;
+        if (m.tipo === 'progreso') progreso?.(m.fraccion);
+        else if (m.tipo === 'fin') {
+          fin();
+          dejarEnReposo();
+          motor?.(m.motor);
+          res(m.notas);
+        } else if (m.tipo === 'error') {
+          fin();
+          dejarEnReposo();
+          rej(new Error(m.mensaje));
+        }
+      };
+      w.postMessage({ tipo: 'correr', url: urlModelo(base), x, desde }, [x.buffer]);
+    });
+  }
+  // respaldo: en el hilo principal (como antes)
+  const { prepararModelo, calcularNotas } = await import('./modelo.nucleo');
+  if (!enHilo) {
+    enHilo = import('@spotify/basic-pitch').then((bp) => prepararModelo(bp, urlModelo(base)));
+    enHilo.catch(() => (enHilo = null));
+  }
+  return calcularNotas(await enHilo, x, desde, progreso);
 }
