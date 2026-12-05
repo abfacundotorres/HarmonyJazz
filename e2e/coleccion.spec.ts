@@ -22,7 +22,10 @@ const COLECCION = Buffer.from(JSON.stringify([FINALES, VALS, CINCO, ARBOL, ...re
 const abrir = async (page: Page) => {
   await page.goto('/#/repertorio');
   await page.waitForSelector('.library');
-  if (!(await page.locator('details.coleccion[open]').count())) await page.getByText('Mi colección (archivo JSON)').click();
+  // la colección de la vez pasada se restaura sola (desde IndexedDB, un instante después) y abre el panel: alternar con un clic
+  // a veces lo cerraba justo después. Se lo deja abierto de forma absoluta, no alternando.
+  await page.locator('details.coleccion').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  await expect(page.locator('details.coleccion[open]')).toHaveCount(1);
 };
 const subir = (page: Page, buffer: Buffer = COLECCION, name = 'mis-temas.txt', mimeType = 'text/plain') =>
   page.locator('input[aria-label="Archivo de la colección"]').setInputFiles({ name, mimeType, buffer });

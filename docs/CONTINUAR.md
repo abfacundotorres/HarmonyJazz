@@ -169,3 +169,14 @@ Sin verificar: con solos reales (los umbrales salen de fixtures sintéticos; los
 - Tests: `acordes.test.ts` (9: ii–V–I sintético, disco +35 ¢ con ruido, otro timbre con voicings sin quinta, 3/4, tramo, cifrado válido) y e2e `acordes-audio.spec.ts`. Capturas revisadas.
 
 Sin verificar: con grabaciones reales (los fixtures son síntesis con parciales armónicos; en discos reales la batería, el solista, el rubato y los voicings densos bajan la precisión); la detección de séptimas/extensiones es el punto débil conocido. Falta el PR 2: la forma (A/B, coros) que usa esto.
+
+## Forma del tema (PR 2 de «acordes y forma»)
+
+`src/transcribe/forma.ts`, dentro del panel «Acordes del audio» (sección «Forma»). Usa lo ya detectado: el cromagrama de cada compás y los acordes de cada tiempo (los corregidos a mano, si los hay).
+- Similitud entre compases = ½ coseno de cromagramas + ½ fracción de tiempos con el mismo acorde.
+- Coro = el período P (4–64 compases) con mayor parecido entre el compás i y el i+P sobre el parecido típico, exigiendo que ≥ 60 % de los compases coincidan y fuerza ≥ 0,25; entre varios casi iguales, el más chico. Con menos de ~1,5 coros no se puede medir: si el tramo tiene 8–64 compases múltiplo de 4 se supone un solo coro (`medido: false`); si no, no hay forma.
+- Se promedian los coros (el solista pesa menos que la base) y se parte en bloques de 8 (o de 4 si en 8 no se repite nada); letra igual si el parecido normalizado ≥ 0,8, letra con ′ si ≥ 0,55.
+- Se cuenta desde el primer compás del tramo (con intro hay que elegir la selección desde el primer compás del coro). UI: fila por coro con sus secciones, clic para ir a cada una.
+- Tests `forma.test.ts` (7: AABA ×3, ×2,25, blues de 12, final distinto A′, un solo coro, solista que cambia, sin forma) y uno de punta a punta (audio sintético de 3 coros de 16 compases → período 16, `AA′BC` en bloques de 4).
+
+Sin verificar: grabaciones reales (rubato, intro/coda, trading, solos con otra armonía, tempo que cambia); la detección de acordes es el eslabón débil. No distingue «AB» de 8+8 de «AA′BC» de 4 en 4: muestra la lectura fina. No detecta blues por nombre.

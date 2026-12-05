@@ -1269,3 +1269,24 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .compases-acordes input[aria-invalid='true'] {
   outline: 2px solid #c0392b;
 }
+
+/* «Forma» dentro de los acordes: una fila por coro con sus secciones */
+.forma {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+}
+.forma .coro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.forma .secciones {
+  display: inline-flex;
+  gap: 4px;
+}
+.forma .secciones button {
+  min-width: 2em;
+  font-weight: 700;
+}

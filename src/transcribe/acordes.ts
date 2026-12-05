@@ -179,6 +179,9 @@ export interface ResultadoAcordes {
   primerCompas: number;
   /** Afinación estimada del disco (centésimas respecto de La 440), ya compensada. */
   cents: number;
+  /** Para la forma: cromagrama de cada compás y acorde de cada tiempo. */
+  cromaCompas: Float64Array[];
+  acordesPorTiempo: string[][];
 }
 
 /** Elige los acordes de cada tiempo (Viterbi) y los junta en compases con las duraciones que acepta el cifrado. */
@@ -276,12 +279,21 @@ export async function detectarAcordes(mono: Float32Array, sr: number, grid: Grid
   const cr = await cromasPorTiempo(mono, sr, inicios, bl, cents, ceder);
   const { porTiempo, margen } = acordesDeCromas(cr, grid.beats);
   const compases: CompasAcordes[] = [];
+  const cromaCompas: Float64Array[] = [];
+  const acordesPorTiempo: string[][] = [];
   for (let i = 0; i <= ultimo - primer; i++) {
     const t = porTiempo.slice(i * grid.beats, (i + 1) * grid.beats).map((a) => simbolo(a.raiz, a.t));
+    acordesPorTiempo.push(t);
+    const c = new Float64Array(12);
+    for (const v of cr.croma.slice(i * grid.beats, (i + 1) * grid.beats)) {
+      const n = Math.hypot(...v) || 1;
+      for (let k = 0; k < 12; k++) c[k] += v[k] / n;
+    }
+    cromaCompas.push(c);
     const m = margen.slice(i * grid.beats, (i + 1) * grid.beats);
     compases.push({ acordes: juntarCompas(t), confianza: m.reduce((s, x) => s + x, 0) / m.length });
   }
-  return { compases, primerCompas: primer, cents };
+  return { compases, primerCompas: primer, cents, cromaCompas, acordesPorTiempo };
 }
 
 /** Cifrado en el formato de la app a partir de los compases (los vacíos o repetidos se escriben igual). */

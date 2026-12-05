@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { validateTune, MAX_TUNES, type Library, type UserTune } from '../../../content/library';
 import { monoDeArmonia } from '../../../separar/mono';
 import type { Separado } from '../../../separar/mezcla';
 import { aCifrado, detectarAcordes, type CompasAcordes } from '../../../transcribe/acordes';
 import { barDurations, parseChart } from '../../../theory/chart';
+import { estimarForma, type CompasForma } from '../../../transcribe/forma';
 import { parseChord } from '../../../theory/chords';
 import { barStart, type Grid } from '../../../transcribe/grid';
 import type { Region } from '../../../transcribe/regions';
@@ -55,12 +56,14 @@ export function Acordes({
   onIr: (t: number) => void;
 }) {
   const [filas, setFilas] = useState<Fila[] | null>(null);
+  const [rasgos, setRasgos] = useState<{ croma: Float64Array[]; acordes: string[][] } | null>(null);
   const [trabajando, setTrabajando] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
   const [fuente, setFuente] = useState('');
   const [cents, setCents] = useState(0);
   const [titulo, setTitulo] = useState('');
   const beats = grid?.beats ?? 4;
+  const num = (x: number) => x.toFixed(x % 1 ? 1 : 0).replace('.', ',');
 
   const detectar = async () => {
     if (!grid) return;
@@ -79,12 +82,26 @@ export function Acordes({
       if (typeof r === 'string') return setMsg(r);
       setFuente(usaPistas ? 'las pistas «Otros» y «Bajo» separadas (sin batería ni voz)' : 'la mezcla completa (si separás los instrumentos, sale más limpio)');
       setCents(r.cents);
+      setRasgos({ croma: r.cromaCompas, acordes: r.acordesPorTiempo });
       setFilas(r.compases.map((c: CompasAcordes, i) => ({ n: r.primerCompas + i + 1, texto: c.acordes.join(' '), dudoso: c.confianza < 0.12 })));
       setTitulo((t) => t || `${nombre.replace(/\.[^.]+$/, '').slice(0, 60)} (acordes)`);
     } finally {
       setTrabajando(null);
     }
   };
+
+  // la forma se calcula con el cromagrama detectado y los acordes tal como están ahora (con tus correcciones)
+  const forma = useMemo(() => {
+    if (!filas || !rasgos || !grid) return null;
+    const meter = beats === 3 ? ('3/4' as const) : undefined;
+    const compases: CompasForma[] = filas.map((f, i) => {
+      const syms = f.texto.trim().split(/\s+/).filter(Boolean);
+      const durs = barDurations(syms.length, meter);
+      const acordes = durs ? syms.flatMap((s, k) => Array(Math.max(1, Math.round(durs[k] / 2))).fill(s) as string[]) : rasgos.acordes[i];
+      return { croma: rasgos.croma[i], acordes };
+    });
+    return estimarForma(compases);
+  }, [filas, rasgos, grid, beats]);
 
   const errores = filas?.map((f) => problema(f.texto, beats)) ?? [];
   const hayErrores = errores.some(Boolean);
@@ -139,6 +156,38 @@ export function Acordes({
               </li>
             ))}
           </ol>
+          <h4>Forma</h4>
+          {forma ? (
+            <>
+              <p className="small" role="status">
+                <b>{forma.texto}</b> · coro de {forma.periodo} compases, bloques de {forma.bloque} · {forma.coros >= 1.95 || !forma.medido ? `${num(forma.coros)} coro${forma.coros >= 1.95 ? 's' : ''}` : 'menos de dos coros'}.{' '}
+                {forma.medido ? 'Se midió viendo cada cuántos compases se repite la música.' : 'No se vio repetirse la música: se supone que todo el tramo es un coro (la forma son sólo las partes parecidas dentro de él).'}
+              </p>
+              <div className="forma" role="group" aria-label="Forma del tema">
+                {forma.inicios.map((ini, c) => (
+                  <div key={c} className="coro">
+                    <button className="link" onClick={() => onIr(Math.max(0, barStart(grid!, filas[ini].n - 1)))}>
+                      Coro {c + 1} · c. {filas[ini].n}
+                    </button>
+                    <span className="secciones">
+                      {forma.etiquetas.map((e, k) => (
+                        <button key={k} className="link" onClick={() => onIr(Math.max(0, barStart(grid!, filas[Math.min(filas.length - 1, ini + k * forma.bloque)].n - 1)))} title={`compás ${filas[Math.min(filas.length - 1, ini + k * forma.bloque)].n}`}>
+                          {e}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="muted small">La forma se cuenta desde el primer compás del tramo: si hay una introducción, elegí la selección desde el primer compás del coro. Cambia al corregir los acordes.</p>
+            </>
+          ) : (
+            <p className="muted small">
+              {filas.length < 8
+                ? 'No se ve una forma: hacen falta al menos 8 compases.'
+                : 'No se ve una forma: la música no se repite de forma clara (hace falta un coro y medio) y el tramo no es un solo coro de 8, 12, 16 o 32 compases. Probá con una selección desde el primer compás del coro, hasta el final de un coro.'}
+            </p>
+          )}
           {hayErrores && <p className="muted small" role="alert">Hay compases con acordes que no se entienden (marcados en rojo): corregilos para poder pasarlos.</p>}
           <div className="row">
             <input value={titulo} onChange={(e) => setTitulo(e.target.value)} aria-label="Nombre del tema" maxLength={80} />
