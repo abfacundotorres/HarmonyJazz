@@ -180,3 +180,9 @@ Sin verificar: con grabaciones reales (los fixtures son síntesis con parciales 
 - Tests `forma.test.ts` (7: AABA ×3, ×2,25, blues de 12, final distinto A′, un solo coro, solista que cambia, sin forma) y uno de punta a punta (audio sintético de 3 coros de 16 compases → período 16, `AA′BC` en bloques de 4).
 
 Sin verificar: grabaciones reales (rubato, intro/coda, trading, solos con otra armonía, tempo que cambia); la detección de acordes es el eslabón débil. No distingue «AB» de 8+8 de «AA′BC» de 4 en 4: muestra la lectura fina. No detecta blues por nombre.
+
+## Exportar MIDI
+
+`src/transcribe/midi.ts` + botón «Exportar MIDI» en el panel «Notas». Archivo MIDI formato 0 (una pista, 480 ppq) con las notas que se ven: tempo de la grilla (120 si no hay; el mensaje avisa), compás de la grilla, velocidad según la fuerza detectada (40–127), programa trompeta. Se transpone según la lectura elegida (Si♭ = +2; concierto = 0). Las notas quedan donde sonaron (sin redondear a figuras). Tests `midi.test.ts` (6, con un lector propio) y e2e `exportar-midi.spec.ts` (baja el archivo y revisa el encabezado).
+
+Sin verificar: cómo lo muestra cada programa de partituras (MuseScore, Sibelius, Finale…): con notas sin cuantizar la partitura puede salir con figuras raras; conviene cuantizar en el programa.
