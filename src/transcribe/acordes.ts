@@ -1,6 +1,8 @@
 import type { Grid } from './grid';
 import { beatLen } from './grid';
 import { hann, hzToMidi, spectrumAt } from './fft';
+import { chordSymbol, parseChord, transposeChord } from '../theory/chords';
+import { semitoneInterval } from '../theory/chart';
 
 /**
  * Acordes a partir del audio, sobre la grilla de compases.
@@ -299,4 +301,16 @@ export async function detectarAcordes(mono: Float32Array, sr: number, grid: Grid
 /** Cifrado en el formato de la app a partir de los compases (los vacíos o repetidos se escriben igual). */
 export function aCifrado(compases: { acordes: string[] }[], beats: number): string {
   return (beats === 3 ? '@3/4 ' : '') + '| ' + compases.map((c) => c.acordes.join(' ')).join(' | ') + ' |';
+}
+
+/** Cifrado de uno o varios compases pasado `semis` semitonos (por ejemplo +2: de concierto a lo que lee la trompeta en Si♭). Lo que no se entiende queda como está. */
+export function transponerCifrado(texto: string, semis: number): string {
+  const iv = semitoneInterval(((semis % 12) + 12) % 12);
+  return texto.replace(/[^\s|]+/g, (tok) => {
+    try {
+      return chordSymbol(transposeChord(parseChord(tok), iv));
+    } catch {
+      return tok;
+    }
+  });
 }

@@ -33,3 +33,24 @@ describe('fichas guardadas', () => {
     expect(m.text).toBe('');
   });
 });
+
+describe('acordes guardados', () => {
+  const ok = { lectura: 'Bb', primerCompas: 0, cents: 0, fuente: 'mezcla', titulo: 'x', filas: [{ n: 1, texto: 'Dm7', dudoso: false }], croma: [Array(12).fill(0.5)], porTiempo: [['Dm7', 'Dm7', 'Dm7', 'Dm7']] };
+  it('acepta lo que guarda la app y rechaza lo dañado', async () => {
+    const { validAcordes } = await import('./audioStore');
+    expect(validAcordes(ok)).toBe(true);
+    expect(validAcordes({ ...ok, lectura: 'X' })).toBe(false);
+    expect(validAcordes({ ...ok, croma: [[1, 2]] })).toBe(false);
+    expect(validAcordes({ ...ok, filas: [] })).toBe(false);
+    expect(validAcordes({ ...ok, porTiempo: [] })).toBe(false);
+    expect(validAcordes({ ...ok, croma: [Array(12).fill(NaN)] })).toBe(false);
+    expect(validAcordes(null)).toBe(false);
+  });
+  it('una ficha vieja o con acordes dañados se abre igual, sin acordes', async () => {
+    const { normalizeMeta } = await import('./audioStore');
+    const base = { id: 'a', name: 'a', size: 1, type: 'audio/wav', added: 1, opened: 1, pos: 0 } as never;
+    expect(normalizeMeta(base).acordes).toBeUndefined();
+    expect(normalizeMeta({ ...(base as object), acordes: { lectura: 'Bb' } } as never).acordes).toBeUndefined();
+    expect(normalizeMeta({ ...(base as object), acordes: ok } as never).acordes).toEqual(ok);
+  });
+});

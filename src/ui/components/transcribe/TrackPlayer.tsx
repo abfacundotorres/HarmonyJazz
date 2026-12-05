@@ -2,7 +2,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { engine as tone } from '../../../audio/engine';
 import { buildMelody, mergeMelody } from '../../../content/melody';
 import { savePhraseDraft } from '../../../content/phraseDraft';
-import { saveMeta, SavedLoop, TrackMeta } from '../../../transcribe/audioStore';
+import { type AcordesGuardados, saveMeta, SavedLoop, TrackMeta } from '../../../transcribe/audioStore';
 import { aplicarElecciones, type Comparison, compareTranscriptions, type Diff, type Eleccion, lineaDe, quantizeDetected, type QNote, userNotes } from '../../../transcribe/compare';
 import { createEngine, PlayerEngine } from '../../../transcribe/engine';
 import { DECAE_DB, DEFAULT_SOLISTA, opcionesSolista, SOLISTAS, SOLISTA_IDS, type SolistaCfg, type SolistaId } from '../../../transcribe/solista';
@@ -194,6 +194,7 @@ function Loaded({
   const shift = written ? 2 : 0;
   const nm = (midi: number) => prettyAcc(midiName(midi + shift));
 
+  const [acordes, setAcordes] = useState<AcordesGuardados | null>(meta.acordes ?? null);
   const [rate, setRate] = useState(meta.rate);
   const [semis, setSemis] = useState(meta.pitchSemis);
   const [cents, setCents] = useState(meta.pitchCents);
@@ -236,11 +237,11 @@ function Loaded({
   const trainerRef = useRef(trainer);
   const trainBase = useRef(0);
   const taps = useRef<number[]>([]);
-  const snapshot = useRef({ rate, semis, cents, filters, region, loopOn, saved, markers, grid, trainer, text, mode, simple, clickOn, clickGain });
+  const snapshot = useRef({ rate, semis, cents, filters, region, loopOn, saved, markers, grid, trainer, text, mode, simple, clickOn, clickGain, acordes });
   viewRef.current = view;
   rateRef.current = rate;
   trainerRef.current = trainer;
-  snapshot.current = { rate, semis, cents, filters, region, loopOn, saved, markers, grid, trainer, text, mode, simple, clickOn, clickGain };
+  snapshot.current = { rate, semis, cents, filters, region, loopOn, saved, markers, grid, trainer, text, mode, simple, clickOn, clickGain, acordes };
 
   // ---- guardado (para seguir otro día)
   const persist = useCallback(() => {
@@ -264,6 +265,7 @@ function Loaded({
       simple: s.simple,
       clickOn: s.clickOn,
       clickGain: s.clickGain,
+      acordes: s.acordes ?? undefined,
       opened: Date.now(),
     };
     onMeta(m);
@@ -272,7 +274,7 @@ function Loaded({
   useEffect(() => {
     const t = setTimeout(persist, 700);
     return () => clearTimeout(t);
-  }, [rate, semis, cents, filters, region, loopOn, saved, markers, grid, trainer, text, mode, clickOn, clickGain, persist]);
+  }, [rate, semis, cents, filters, region, loopOn, saved, markers, grid, trainer, text, mode, clickOn, clickGain, acordes, persist]);
   useEffect(() => {
     const onHide = () => persist();
     // en el celular, al cambiar de app la pestaña puede cerrarse sin "pagehide": se guarda también al ocultarse
@@ -1035,7 +1037,7 @@ function Loaded({
         <Separar pistaId={pistaId} original={original} tramo={region} usando={usando} aplicar={aplicarMezcla} {...pistas} />
       </Panel>
 
-      <Panel title="Acordes del audio">
+      <Panel title="Acordes del audio" open={!!acordes}>
         <Acordes
           mono={engine.analysis?.mono ?? null}
           sampleRate={engine.analysis?.sampleRate ?? 11025}
@@ -1047,6 +1049,9 @@ function Loaded({
           tunes={lib.tunes}
           setTunes={(tunes) => setLib({ tunes })}
           onIr={seek}
+          lectura={written ? 'Bb' : 'C'}
+          guardado={acordes}
+          onGuardar={setAcordes}
         />
       </Panel>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aCifrado, detectarAcordes, juntarCompas } from './acordes';
+import { aCifrado, detectarAcordes, juntarCompas, transponerCifrado } from './acordes';
 import type { Grid } from './grid';
 import { parseChart } from '../theory/chart';
 import { estimarForma } from './forma';
@@ -121,6 +121,20 @@ describe('acordes desde el audio', () => {
     expect(juntarCompas(['A', 'A', 'B', 'C'])).toEqual(['A', 'B', 'C']);
     expect(juntarCompas(['A', 'B', 'C', 'D'])).toEqual(['A', 'B', 'C', 'D']);
     expect(juntarCompas(['A', 'A', 'B'])).toEqual(['A', 'B']);
+  });
+
+  it('pasa el cifrado de concierto a Si♭ y de vuelta', () => {
+    expect(transponerCifrado('Dm7 G7', 2)).toBe('Em7 A7');
+    expect(transponerCifrado('Cmaj7', 2)).toBe('Dmaj7');
+    expect(transponerCifrado('Bbmaj7 Eb7', 2)).toBe('Cmaj7 F7');
+    expect(transponerCifrado('Em7 A7', -2)).toBe('Dm7 G7');
+    expect(transponerCifrado('F7/A', 2)).toBe('G7/B');
+    const ida = transponerCifrado('Dm7 Bm7b5 E7 Amaj7', 2);
+    expect(transponerCifrado(ida, -2)).toBe('Dm7 Bm7b5 E7 Amaj7');
+  });
+
+  it('un acorde que no se entiende queda igual al transponer', () => {
+    expect(transponerCifrado('Dm7 Xyz G7', 2)).toBe('Em7 Xyz A7');
   });
 
   it('una grilla de 3 tiempos da un cifrado en 3/4', async () => {

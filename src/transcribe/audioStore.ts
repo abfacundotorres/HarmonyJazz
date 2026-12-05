@@ -16,6 +16,32 @@ export interface SavedLoop {
   rate?: number;
 }
 
+/** Acordes detectados de un audio y lo que se corrigió a mano (para seguir otro día). Los símbolos están en la lectura indicada. */
+export interface AcordesGuardados {
+  lectura: 'Bb' | 'C';
+  primerCompas: number;
+  cents: number;
+  fuente: 'pistas' | 'mezcla';
+  titulo: string;
+  filas: { n: number; texto: string; dudoso: boolean }[];
+  /** Cromagrama de cada compás y acorde de cada tiempo (para calcular la forma). */
+  croma: number[][];
+  porTiempo: string[][];
+}
+
+export function validAcordes(a: unknown): a is AcordesGuardados {
+  if (typeof a !== 'object' || a === null) return false;
+  const x = a as Partial<AcordesGuardados>;
+  if ((x.lectura !== 'Bb' && x.lectura !== 'C') || (x.fuente !== 'pistas' && x.fuente !== 'mezcla')) return false;
+  if (typeof x.titulo !== 'string' || typeof x.cents !== 'number' || typeof x.primerCompas !== 'number') return false;
+  const n = x.filas?.length ?? -1;
+  if (n < 1 || n > 256 || x.croma?.length !== n || x.porTiempo?.length !== n) return false;
+  const filasOk = x.filas!.every((f) => f && typeof f.n === 'number' && typeof f.texto === 'string' && f.texto.length <= 120 && typeof f.dudoso === 'boolean');
+  const cromaOk = x.croma!.every((c) => Array.isArray(c) && c.length === 12 && c.every((v) => typeof v === 'number' && Number.isFinite(v)));
+  const tiemposOk = x.porTiempo!.every((t) => Array.isArray(t) && t.length <= 4 && t.every((v) => typeof v === 'string' && v.length <= 24));
+  return filasOk && cromaOk && tiemposOk;
+}
+
 export interface TrackMeta {
   id: string;
   name: string;
@@ -46,6 +72,8 @@ export interface TrackMeta {
   /** Click de metrónomo sobre la grilla. */
   clickOn: boolean;
   clickGain: number;
+  /** Acordes detectados (y corregidos) de este audio. */
+  acordes?: AcordesGuardados;
 }
 
 const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : d);
@@ -69,6 +97,7 @@ export function normalizeMeta(raw: TrackMeta): TrackMeta {
     simple: r.simple === true,
     clickOn: r.clickOn === true,
     clickGain: num(r.clickGain, 0.05, 1, 0.5),
+    acordes: validAcordes(r.acordes) ? r.acordes : undefined,
   };
 }
 

@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { validateTune, MAX_TUNES, type Library, type UserTune } from '../../../content/library';
 import { monoDeArmonia } from '../../../separar/mono';
 import type { Separado } from '../../../separar/mezcla';
-import { aCifrado, detectarAcordes, type CompasAcordes } from '../../../transcribe/acordes';
+import { aCifrado, detectarAcordes, transponerCifrado, type CompasAcordes } from '../../../transcribe/acordes';
+import type { AcordesGuardados } from '../../../transcribe/audioStore';
 import { barDurations, parseChart } from '../../../theory/chart';
 import { estimarForma, type CompasForma } from '../../../transcribe/forma';
 import { parseChord } from '../../../theory/chords';
@@ -43,6 +44,9 @@ export function Acordes({
   tunes,
   setTunes,
   onIr,
+  lectura,
+  guardado,
+  onGuardar,
 }: {
   mono: Float32Array | null;
   sampleRate: number;
@@ -54,14 +58,38 @@ export function Acordes({
   tunes: Library['tunes'];
   setTunes: (t: Library['tunes']) => void;
   onIr: (t: number) => void;
+  /** Cómo se lee el cifrado: 'Bb' = escrito para trompeta en Si♭ (+2 sobre el concierto). */
+  lectura: 'Bb' | 'C';
+  /** Lo guardado de la vez pasada con este audio. */
+  guardado: AcordesGuardados | null;
+  onGuardar: (a: AcordesGuardados | null) => void;
 }) {
-  const [filas, setFilas] = useState<Fila[] | null>(null);
-  const [rasgos, setRasgos] = useState<{ croma: Float64Array[]; acordes: string[][] } | null>(null);
+  const [filas, setFilas] = useState<Fila[] | null>(guardado?.filas ?? null);
+  const [rasgos, setRasgos] = useState<{ croma: Float64Array[]; acordes: string[][] } | null>(guardado ? { croma: guardado.croma.map((c) => Float64Array.from(c)), acordes: guardado.porTiempo } : null);
   const [trabajando, setTrabajando] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
-  const [fuente, setFuente] = useState('');
-  const [cents, setCents] = useState(0);
-  const [titulo, setTitulo] = useState('');
+  const [fuente, setFuente] = useState<'pistas' | 'mezcla'>(guardado?.fuente ?? 'mezcla');
+  const [cents, setCents] = useState(guardado?.cents ?? 0);
+  const [titulo, setTitulo] = useState(guardado?.titulo ?? '');
+  /** En qué lectura están los símbolos que se ven (puede no ser la actual si se cambió en «Más»). */
+  const [lecturaDatos, setLecturaDatos] = useState<'Bb' | 'C'>(guardado?.lectura ?? lectura);
+  const semis = lectura === 'Bb' ? 2 : 0;
+
+  // si se cambia la lectura en «Más», los acordes se pasan de una a otra
+  useEffect(() => {
+    if (lecturaDatos === lectura) return;
+    const d = lectura === 'Bb' ? 2 : -2;
+    setFilas((fs) => fs && fs.map((f) => ({ ...f, texto: transponerCifrado(f.texto, d) })));
+    setRasgos((r) => r && { ...r, acordes: r.acordes.map((t) => t.map((x) => transponerCifrado(x, d))) });
+    setLecturaDatos(lectura);
+  }, [lectura, lecturaDatos]);
+
+  // todo lo que se ve se guarda con el audio (se corrige a mano y queda para otro día)
+  useEffect(() => {
+    if (!filas || !rasgos || lecturaDatos !== lectura) return;
+    onGuardar({ lectura: lecturaDatos, primerCompas: Math.max(0, filas[0].n - 1), cents, fuente, titulo, filas, croma: rasgos.croma.map((c) => Array.from(c, (x) => Math.round(x * 1000) / 1000)), porTiempo: rasgos.acordes });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filas, rasgos, cents, fuente, titulo, lecturaDatos, lectura]);
   const beats = grid?.beats ?? 4;
   const num = (x: number) => x.toFixed(x % 1 ? 1 : 0).replace('.', ',');
 
@@ -80,10 +108,11 @@ export function Acordes({
         await new Promise((res) => setTimeout(res, 0));
       });
       if (typeof r === 'string') return setMsg(r);
-      setFuente(usaPistas ? 'las pistas «Otros» y «Bajo» separadas (sin batería ni voz)' : 'la mezcla completa (si separás los instrumentos, sale más limpio)');
+      setFuente(usaPistas ? 'pistas' : 'mezcla');
       setCents(r.cents);
-      setRasgos({ croma: r.cromaCompas, acordes: r.acordesPorTiempo });
-      setFilas(r.compases.map((c: CompasAcordes, i) => ({ n: r.primerCompas + i + 1, texto: c.acordes.join(' '), dudoso: c.confianza < 0.12 })));
+      setLecturaDatos(lectura);
+      setRasgos({ croma: r.cromaCompas, acordes: semis ? r.acordesPorTiempo.map((t) => t.map((x) => transponerCifrado(x, semis))) : r.acordesPorTiempo });
+      setFilas(r.compases.map((c: CompasAcordes, i) => ({ n: r.primerCompas + i + 1, texto: transponerCifrado(c.acordes.join(' '), semis), dudoso: c.confianza < 0.12 })));
       setTitulo((t) => t || `${nombre.replace(/\.[^.]+$/, '').slice(0, 60)} (acordes)`);
     } finally {
       setTrabajando(null);
@@ -107,7 +136,8 @@ export function Acordes({
   const hayErrores = errores.some(Boolean);
   const pasarATemas = () => {
     if (!filas || !grid) return;
-    const chart = aCifrado(filas.map((f) => ({ acordes: f.texto.trim().split(/\s+/) })), beats);
+    // en Mis temas el cifrado va en tono de concierto
+    const chart = aCifrado(filas.map((f) => ({ acordes: transponerCifrado(f.texto, -semis).trim().split(/\s+/) })), beats);
     try {
       parseChart(chart);
     } catch (e) {
@@ -138,7 +168,7 @@ export function Acordes({
       {filas && grid && (
         <>
           <p role="status" className="muted small">
-            Hecho con {fuente}.{Math.abs(cents) >= 8 ? ` El disco parece estar ${cents > 0 ? 'alto' : 'bajo'} (${cents > 0 ? '+' : ''}${cents}¢) y se compensó.` : ''} Los acordes están en tono de concierto.
+            Hecho con {fuente === 'pistas' ? 'las pistas «Otros» y «Bajo» separadas (sin batería ni voz)' : 'la mezcla completa (si separás los instrumentos, sale más limpio)'}.{Math.abs(cents) >= 8 ? ` El disco parece estar ${cents > 0 ? 'alto' : 'bajo'} (${cents > 0 ? '+' : ''}${cents}¢) y se compensó.` : ''} Los acordes están {lectura === 'Bb' ? 'como los lee la trompeta en Si♭' : 'en tono de concierto'} (se cambia en Más); se guardan con este audio.
           </p>
           <ol className="compases-acordes">
             {filas.map((f, i) => (
@@ -193,6 +223,16 @@ export function Acordes({
             <input value={titulo} onChange={(e) => setTitulo(e.target.value)} aria-label="Nombre del tema" maxLength={80} />
             <button onClick={pasarATemas} disabled={hayErrores}>
               Pasar a Mis temas
+            </button>
+            <button
+              onClick={() => {
+                setFilas(null);
+                setRasgos(null);
+                setMsg('');
+                onGuardar(null);
+              }}
+            >
+              Borrar los acordes
             </button>
           </div>
         </>
