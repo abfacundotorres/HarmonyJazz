@@ -186,3 +186,15 @@ Sin verificar: grabaciones reales (rubato, intro/coda, trading, solos con otra a
 `src/transcribe/midi.ts` + botón «Exportar MIDI» en el panel «Notas». Archivo MIDI formato 0 (una pista, 480 ppq) con las notas que se ven: tempo de la grilla (120 si no hay; el mensaje avisa), compás de la grilla, velocidad según la fuerza detectada (40–127), programa trompeta. Se transpone según la lectura elegida (Si♭ = +2; concierto = 0). Las notas quedan donde sonaron (sin redondear a figuras). Tests `midi.test.ts` (6, con un lector propio) y e2e `exportar-midi.spec.ts` (baja el archivo y revisa el encabezado).
 
 Sin verificar: cómo lo muestra cada programa de partituras (MuseScore, Sibelius, Finale…): con notas sin cuantizar la partitura puede salir con figuras raras; conviene cuantizar en el programa.
+
+## Acordes guardados con el audio y en Si♭
+
+- Los acordes detectados y lo que se corrigió a mano se guardan en la ficha del audio (`TrackMeta.acordes`, `AcordesGuardados` en `audioStore.ts`, validados en `normalizeMeta`/`validAcordes`): filas por compás, cromagrama de cada compás y acordes por tiempo (para que la forma se calcule igual al volver). El panel se abre solo si hay acordes. «Borrar los acordes» los descarta.
+- Los símbolos se ven en la lectura elegida en Más (Si♭ = +2 sobre el concierto; `transponerCifrado` en `acordes.ts`) y se pasan solos si se cambia la lectura. «Pasar a Mis temas» siempre los guarda en concierto.
+- Tests: `transponerCifrado` (acordes.test.ts), validación de la ficha (audioStore.test.ts) y e2e de ida y vuelta (corregir, recargar, cambiar la lectura, borrar).
+
+Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cromagrama por audio; no se midió el peso en IndexedDB con muchos audios).
+
+## Notas sobre los acordes (Transcribir)
+- `src/transcribe/funciones.ts`: `tramosDeAcordes` (filas guardadas → tramos de tiempo en concierto) y `funciones` (grado/papel de cada nota, tiempo fuerte, anticipación, resumen con guide tones al cambiar de acorde). UI: `NotasSobreAcordes.tsx` bajo «Ideas del solo»; usa los acordes guardados (corregidos) del audio.
+- No verificado con grabaciones reales: depende de que notas y acordes detectados sean buenos.
