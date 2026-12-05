@@ -78,3 +78,17 @@ test.describe('Hoy', () => {
     await expect(page.getByText('Tocás en F (concierto).')).toBeVisible();
   });
 });
+
+test('Hoy en pantalla grande: los bloques cerrados no se estiran y los ejercicios no llevan viñeta doble', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#/hoy');
+  const bloques = page.locator('.blocks > article.block');
+  await expect(bloques.nth(1)).toBeVisible();
+  const abierto = (await bloques.nth(0).boundingBox())!;
+  const cerrado = (await bloques.nth(1).boundingBox())!;
+  // en columnas, el cerrado queda del alto de su título (antes se estiraba hasta igualar al abierto)
+  expect(cerrado.height).toBeLessThan(110);
+  expect(abierto.height).toBeGreaterThan(cerrado.height + 100);
+  const estilo = await page.evaluate(() => getComputedStyle(document.querySelector('.block .bbody li:has(> details.exercise)')!).listStyleType);
+  expect(estilo).toBe('none');
+});

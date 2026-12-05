@@ -364,7 +364,7 @@ textarea { width: 100%; font-family: ui-monospace, monospace; cursor: text; }
 .hero .big { font-family: var(--serif); font-weight: 400; font-size: 2.6rem; font-weight: 800; color: var(--accent); line-height: 1.05; }
 .hero .mid { font-size: 1.15rem; font-weight: 700; }
 .hero select { margin: 4px 0; }
-.blocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+.blocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; align-items: start; }
 .block header { justify-content: flex-start !important; }
 .block .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-weight: 700; font-size: .9rem; flex: none; }
 .block h3 { flex: 1; }
@@ -1300,3 +1300,7 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .plegable > details > summary::after { content: '▸'; color: var(--muted); }
 .plegable > details[open] > summary::after { content: '▾'; }
 .plegable > details > summary > * { margin: 0; }
+
+/* Hoy: el ▶ del ejercicio ya hace de viñeta (no se repite con el punto de la lista) */
+.block .bbody li:has(> details.exercise) { list-style: none; }
+.block .bbody ul:has(> li > details.exercise) { padding-left: 4px; }
