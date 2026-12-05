@@ -147,3 +147,13 @@ Sin verificar: la ganancia real de velocidad con el modelo de 172 MB (el de jugu
 - Los nombres siguen la lectura elegida (Sib o concierto). Tests en `revision.test.ts` y e2e `revision-notas.spec.ts`.
 
 Sin verificar: con grabaciones reales (los umbrales salen de pruebas sintéticas); no usa el cifrado de un tema (se eligió el contexto del propio audio).
+
+## Ideas del solo (análisis melódico y rítmico)
+
+`src/transcribe/ideas.ts` + `IdeasSolo.tsx` (panel «Notas», bloque «Ideas del solo»): análisis descriptivo de las notas que se ven (la sensibilidad cuenta); no toca el audio.
+- Frases (silencio > 0,45 s, o ~1 tiempo con grilla) y su contorno (asciende, desciende, arco, valle, quieta); registro; fracción de pasos / terceras / saltos; densidad (barras por compás con grilla, cada 4 s sin ella; clic para ir).
+- Motivos melódicos: secuencias de 4–9 notas con los mismos intervalos (en cualquier transposición), ≥ 2 veces, sin pisarse; descarta notas repetidas y pasos parejos; un motivo largo explica a los cortos que contiene.
+- Con grilla: dónde caen los ataques (en tiempo / contratiempo / otros), swing (razón larga:corta de corcheas, mediana, ≥ 6 pares) y células rítmicas (distancias entre ataques en figuras, 3–6 ≥ 3 veces; con swing ternario las corcheas de 2:1 cuentan como corcheas).
+- Tests `ideas.test.ts` (12) y e2e `ideas-solo.spec.ts`. Capturas 390×844 y 1440×900 revisadas.
+
+Sin verificar: con solos reales (los umbrales salen de fixtures sintéticos; los errores de transcripción generan motivos falsos o los esconden); no relaciona las notas con acordes (eso viene con acordes y forma).

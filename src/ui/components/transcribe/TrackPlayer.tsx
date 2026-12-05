@@ -9,6 +9,7 @@ import { DECAE_DB, DEFAULT_SOLISTA, opcionesSolista, SOLISTAS, SOLISTA_IDS, type
 import { usePersistent } from '../../../state/storage';
 import { Separar } from './Separar';
 import { RevisarNotas } from './RevisarNotas';
+import { IdeasSolo } from './IdeasSolo';
 import { aWav, mezclar, PISTAS, TODAS, type Ganancias, type Separado } from '../../../separar/mezcla';
 import { elegirSolista } from '../../../transcribe/melodia';
 import { aFrecuenciaDelModelo, notasConModelo } from '../../../transcribe/modelo';
@@ -1071,6 +1072,7 @@ function Loaded({
           {notes && <button onClick={() => { setNotes(null); tone.stopLine(); setListening(false); }}>Borrar</button>}
         </div>
         {notes && notes.length > 0 && <RevisarNotas notes={notes} nm={nm} onChange={setNotes} />}
+        {shown && shown.length > 1 && <IdeasSolo notes={shown} grid={grid} nm={nm} onIr={seek} />}
         {toTune.open && shown && shown.length > 0 && (
           <fieldset className="totune">
             <legend>Pasar a la melodía de un tema</legend>
