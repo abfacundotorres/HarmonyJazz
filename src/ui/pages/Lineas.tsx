@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { estadoPasos, proximoPaso, TONALIDADES_FIRMES, type EstadoPaso } from '../../content/lineas';
 import { localizeNotes } from '../../exercises/localize';
 import { KEY_ORDER } from '../../state/progress';
+import { EjercicioPorAcorde } from '../components/EjercicioPorAcorde';
 import { useMastery, useReading } from '../hooks';
 
 const ROTULO: Record<EstadoPaso, string> = { nuevo: 'Por empezar', 'en-curso': 'En curso', firme: 'Firme' };
@@ -59,6 +60,8 @@ export function Lineas() {
           </li>
         ))}
       </ol>
+
+      <EjercicioPorAcorde />
     </div>
   );
 }

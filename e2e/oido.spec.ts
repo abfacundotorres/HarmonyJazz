@@ -52,6 +52,19 @@ test.describe('entrenamiento del oído', () => {
     await expect(page.locator('summary', { hasText: /^Progresiones$/ })).toBeVisible();
   });
 
+  test('patrones de línea: cinco opciones; al contestar dice sobre qué acorde sonó y se guarda', async ({ page }) => {
+    await page.goto('/#/oido');
+    await page.getByRole('button', { name: 'Patrones de línea' }).click();
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    const opciones = page.getByRole('group', { name: 'Opciones' }).getByRole('button');
+    await expect(opciones).toHaveText(['Tríada', 'Tríada + 1', 'Célula 1-2-3-5 / 1-♭3-4-5', 'Arpegio 1-3-5-7-9', 'Pentatónica']);
+    await opciones.nth(0).click();
+    await expect(page.getByRole('status').filter({ hasText: /Bien\.|Era:/ })).toContainText(/Sonó: /);
+    await expect.poll(async () => Object.keys(await guardado(page)).filter((k) => k.startsWith('pt:')).length).toBe(1);
+    await page.getByText('Mis aciertos').click();
+    await expect(page.locator('summary', { hasText: /^Patrones de línea$/ })).toBeVisible();
+  });
+
   test('dictado melódico: cuatro notas, grados 1 a 7; al contestar muestra la melodía y se guarda por grado', async ({ page }) => {
     await page.goto('/#/oido');
     await page.getByRole('button', { name: 'Dictado melódico' }).click();

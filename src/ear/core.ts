@@ -4,6 +4,8 @@
  * Todo está en alturas de concierto; la pantalla traduce los nombres de nota a la lectura elegida.
  */
 import { chordTones, parseChord, type Chord } from '../theory/chords';
+import { parseChart } from '../theory/chart';
+import { generatorById } from '../exercises/generators';
 import { degreeNote, midi, parseNote, placeNear, type Note } from '../theory/notes';
 
 export type Rng = () => number;
@@ -196,6 +198,58 @@ export function progQuestion(key: string, rng: Rng): Question {
   };
 }
 
+// ---------- patrones de línea ----------
+
+/** Patrones que se reconocen de oído: los generadores del camino de líneas, sobre un mismo acorde. */
+export const PATRONES: { id: string; label: string }[] = [
+  { id: 'tri', label: 'Tríada' },
+  { id: 'tri1', label: 'Tríada + 1' },
+  { id: 'cel', label: 'Célula 1-2-3-5 / 1-♭3-4-5' },
+  { id: 'arp', label: 'Arpegio 1-3-5-7-9' },
+  { id: 'pent', label: 'Pentatónica' },
+];
+export const PATRON_IDS = PATRONES.map((p) => p.id);
+export const patronId = (k: string) => `pt:${k}`;
+/** Acordes sobre los que suenan: la célula y la pentatónica cambian según sea mayor, menor o dominante. */
+const ACORDES_PATRON = [
+  { suffix: 'maj7', q: 'maj7' },
+  { suffix: 'm7', q: 'm7' },
+  { suffix: '7', q: 'dom7' },
+];
+const PATRON_RANGO = { low: 55, high: 77 };
+const CORCHEA = 0.32;
+
+const patronEvents = (patron: string, nombre: string, suffix: string, root: number): EarEvent[] => {
+  const notes = generatorById(patron).run(parseChart(`${nombre}${suffix}`), PATRON_RANGO);
+  const out: EarEvent[] = [];
+  const largo = Math.max(...notes.map((n) => n.start + n.dur));
+  // el acorde en el piano: fundamental grave y las notas del acorde juntas, debajo de la línea
+  const q = QUALITY_DEFS[ACORDES_PATRON.find((a) => a.suffix === suffix)!.q];
+  for (const t of q.tones) out.push({ midi: root + t, start: 0, dur: largo * CORCHEA, voice: 'piano' });
+  for (const n of notes) if (n.pitch) out.push({ midi: midi(n.pitch), start: 0.4 + n.start * CORCHEA, dur: n.dur * CORCHEA * 0.92, voice: 'horn' });
+  return out;
+};
+
+/**
+ * Pregunta de patrón de línea: suena una línea sobre un acorde (con el acorde en el piano) y se elige qué patrón es. Todas
+ * las opciones se pueden oír sobre el mismo acorde para comparar con la respuesta.
+ */
+export function patronQuestion(patron: string, rng: Rng): Question {
+  const rootPc = between(rng, 0, 11);
+  const nombre = NAMES[rootPc];
+  const ac = ACORDES_PATRON[between(rng, 0, ACORDES_PATRON.length - 1)];
+  const root = 48 + ((rootPc - 48) % 12 + 12) % 12; // el piano, desde el Do2 hacia arriba
+  return {
+    id: patronId(patron),
+    prompt: '¿Qué patrón toca la trompeta?',
+    events: patronEvents(patron, nombre, ac.suffix, root),
+    options: PATRONES.map((p) => ({ id: p.id, label: p.label })),
+    answer: patron,
+    optionEvents: Object.fromEntries(PATRON_IDS.map((k) => [k, patronEvents(k, nombre, ac.suffix, root)])),
+    chords: [nombre + ac.suffix],
+  };
+}
+
 // ---------- dictado de guide tones ----------
 
 export type GtDegree = '1' | '3' | '5' | '7';
@@ -312,6 +366,7 @@ export const GT_IDS = [gtId('3'), gtId('7')];
 export const ALL_ITEMS: { id: string; group: string; label: string }[] = [
   ...(['asc', 'desc', 'harm'] as const).flatMap((m) => INTERVAL_SEMIS.map((s) => ({ id: intervalId(m, s), group: `Intervalos · ${MODE_LABEL[m]}`, label: INTERVAL_NAMES[s] }))),
   ...(['arp', 'block'] as const).flatMap((m) => Object.keys(QUALITY_DEFS).map((q) => ({ id: chordId(m, q), group: `Acordes · ${CHORD_MODE_LABEL[m]}`, label: QUALITY_DEFS[q].label }))),
+  ...PATRONES.map((p) => ({ id: patronId(p.id), group: 'Patrones de línea', label: p.label })),
   ...PROG_IDS.map((k) => ({ id: progId(k), group: 'Progresiones', label: PROGS[k].label })),
   ...DICT_DEGREES.map((d) => ({ id: dictId(d), group: 'Dictado melódico', label: `Grado ${d}` })),
   { id: gtId('3'), group: 'Guide tones', label: 'Reconocer la 3ª' },

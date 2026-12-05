@@ -3,6 +3,7 @@
  * anterior. Cada paso es una lección con ejercicios por las doce tonalidades; lo que se marca con «Salió limpio» dice
  * qué tonalidades están firmes. Es una sugerencia de orden: cualquier lección se puede abrir cuando se quiera.
  */
+import { CYCLE_OF_FOURTHS } from '../theory/chart';
 import { KEY_ORDER, type Mastery } from '../state/progress';
 import { LESSONS } from './lessons';
 
@@ -61,3 +62,32 @@ export function estadoPasos(mastery: Mastery): PasoEstado[] {
 
 /** El paso por el que seguir: el primero que todavía no está firme (o null si el camino está completo). */
 export const proximoPaso = (pasos: PasoEstado[]): PasoEstado | null => pasos.find((p) => p.estado !== 'firme') ?? null;
+
+// ---------- ejercicio por acorde ----------
+
+/** Patrones que se pueden practicar sobre un acorde elegido (ids de generador). */
+export const PATRONES_LIBRES = ['tri', 'tri1', 'cel', 'arp', 'pent', 'triads', 'digital'] as const;
+
+export interface TipoAcorde {
+  id: string;
+  label: string;
+  sufijo: string;
+  menor: boolean;
+}
+export const TIPOS_ACORDE: TipoAcorde[] = [
+  { id: 'maj7', label: 'Mayor (maj7)', sufijo: 'maj7', menor: false },
+  { id: 'm7', label: 'Menor (m7)', sufijo: 'm7', menor: true },
+  { id: '7', label: 'Dominante (7)', sufijo: '7', menor: false },
+  { id: 'm7b5', label: 'Semidisminuido (m7♭5)', sufijo: 'm7b5', menor: true },
+];
+
+/**
+ * La carta del ejercicio por acorde: cuatro compases del mismo acorde en una tonalidad, o un compás por cada una de las doce
+ * (por el ciclo de cuartas) con el mismo tipo de acorde, para que el patrón se toque en todas.
+ */
+export function cartaPorAcorde(tipo: string, raiz: string | 'doce'): string {
+  const t = TIPOS_ACORDE.find((x) => x.id === tipo);
+  if (!t) throw new Error(`Tipo de acorde desconocido: ${tipo}`);
+  if (raiz === 'doce') return CYCLE_OF_FOURTHS.map((r) => r + t.sufijo).join(' | ');
+  return Array.from({ length: 4 }, () => raiz + t.sufijo).join(' | ');
+}
