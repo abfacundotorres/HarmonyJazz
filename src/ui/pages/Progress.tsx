@@ -4,6 +4,7 @@ import { dayNum, dueItems, KEY_ORDER, keyBalance, keyMatrix, weakestKeys } from 
 import { usePersistent } from '../../state/storage';
 import { EarReview, useEarReview } from '../components/EarReview';
 import { RepertorioReview, useRepasoRepertorio } from '../components/RepertorioReview';
+import { Plegable } from '../components/Plegable';
 import { ReviewList } from '../components/ReviewList';
 import { TranscribirProgreso } from '../components/TranscribirProgreso';
 import { useMastery, useReading, useSeen, useTemasDeRepertorio } from '../hooks';
@@ -161,15 +162,13 @@ export function Progress() {
         )}
       </section>
 
-      <section className="card">
-        <h3>Lecciones por tonalidad</h3>
+      <Plegable titulo="Lecciones por tonalidad">
         <Matrix caption="Ejercicios de cada lección marcados en cada tonalidad" corner="Lección" rows={lessons} mastery={mastery} hint="Cada casillero cuenta los ejercicios marcados; se llena cuando están todos" />
-      </section>
+      </Plegable>
 
-      <section className="card">
-        <h3>Escalas por tonalidad</h3>
+      <Plegable titulo="Escalas por tonalidad">
         <Matrix caption="Patrones de cada escala marcados en cada tonalidad" corner="Escala" rows={scales} mastery={mastery} hint="Cada casillero cuenta los patrones marcados (de 6); se llena cuando están todos" />
-      </section>
+      </Plegable>
     </div>
   );
 }

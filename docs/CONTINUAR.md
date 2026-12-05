@@ -210,3 +210,7 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 
 ## Progreso: lo trabajado en Transcribir
 - `src/transcribe/resumen.ts` (`resumenTranscribir`) + `TranscribirProgreso.tsx`, tarjeta «Transcribir» en Progreso: audios, pasajes guardados, con acordes/apuntes, abiertos esta semana, «Para retomar» (con trabajo hecho y sin abrir hace 7+ días) y lista completa. Sólo lee las fichas guardadas; no suma a la racha ni al calendario de repaso (decisión pendiente si se quiere).
+
+## Secciones plegables (celular)
+- `Plegable.tsx`: tarjeta con título que se pliega; abierta en pantalla ancha (≥720 px), cerrada en el celular salvo `abierta`. Usada en Créditos (todas las secciones), Progreso (matrices de lecciones y escalas) y Ajustes (Apariencia, Modo atril). Copia de seguridad, Cómo se lee y Sonido siguen abiertas.
+- Alturas a 390 px de ancho: Créditos 3395 → 943, Más 2297 → 1675, Progreso (vacío) 1935 → 844. Los e2e corren a 390 px: usar `abrirSeccion(page, 'Título')` de `e2e/helpers.ts`.

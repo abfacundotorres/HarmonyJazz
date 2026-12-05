@@ -194,3 +194,10 @@ export async function abrirFocos(page: Page) {
   await page.locator('details.focuspick-det').first().waitFor();
   for (let i = 0; i < 5 && (await page.locator('details.focuspick-det:not([open]) > summary').count()) > 0; i++) await page.locator('details.focuspick-det:not([open]) > summary').first().click();
 }
+
+/** Abre una sección plegable (en el celular arrancan cerradas); si ya está abierta, no hace nada. */
+export async function abrirSeccion(page: Page, titulo: string) {
+  const det = page.locator('section.plegable > details').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) });
+  if (!(await det.evaluate((d) => (d as HTMLDetailsElement).open))) await det.locator('summary').click();
+  await expect(det).toHaveAttribute('open', '');
+}

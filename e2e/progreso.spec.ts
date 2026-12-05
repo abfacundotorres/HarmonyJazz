@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test } from './helpers';
+import { abrirSeccion, expect, test } from './helpers';
 
 const axeSrc = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
@@ -49,7 +49,9 @@ test('Progreso: repaso ordenado, balance y matrices, sin racha ni minutos', asyn
   await expect(page.locator('#repaso')).toContainText('2 ejercicios vencen');
   // balance: las más flojas se resaltan (hay marcas en C, D, E, F y G; las demás empatan en 0)
   await expect(page.getByText(/Las que menos trabajaste/)).toBeVisible();
-  // matrices: lección y escala, con el casillero lleno de la octava de jónica
+  // matrices: lección y escala (secciones plegables), con el casillero lleno de la octava de jónica
+  await abrirSeccion(page, 'Lecciones por tonalidad');
+  await abrirSeccion(page, 'Escalas por tonalidad');
   const ion = page.getByRole('region', { name: /Patrones de cada escala/ }).locator('tr', { hasText: 'Mayor (jónica)' });
   await expect(ion.locator('td.lv3, td.lv2, td.lv1')).toHaveCount(3);
   await expect(page.getByRole('region', { name: /Ejercicios de cada lección/ })).toBeVisible();
