@@ -123,7 +123,7 @@ describe('estadísticas y elección', () => {
   it('los ítems del resumen son únicos', () => {
     const ids = ALL_ITEMS.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBe(3 * 12 + 2 * 8 + 7 + 2);
+    expect(ids.length).toBe(3 * 12 + 2 * 8 + 7 + 7 + 2);
   });
 });
 

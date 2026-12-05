@@ -52,6 +52,23 @@ test.describe('entrenamiento del oído', () => {
     await expect(page.locator('summary', { hasText: /^Progresiones$/ })).toBeVisible();
   });
 
+  test('dictado melódico: cuatro notas, grados 1 a 7; al contestar muestra la melodía y se guarda por grado', async ({ page }) => {
+    await page.goto('/#/oido');
+    await page.getByRole('button', { name: 'Dictado melódico' }).click();
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    const filas = page.getByRole('group', { name: /^Grado de la nota/ });
+    await expect(filas).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      await expect(filas.nth(i).getByRole('button')).toHaveCount(7);
+      await filas.nth(i).getByRole('button').nth(i).click();
+    }
+    await expect(page.getByRole('status').filter({ hasText: /de 4\. Melodía:/ })).toBeVisible();
+    await expect.poll(async () => Object.values(await guardado(page)).reduce((a: number, v: any) => a + v.n, 0)).toBe(4);
+    await expect.poll(async () => Object.keys(await guardado(page)).every((k) => k.startsWith('d:'))).toBe(true);
+    await page.getByText('Mis aciertos').click();
+    await expect(page.locator('summary', { hasText: /^Dictado melódico$/ })).toBeVisible();
+  });
+
   test('guide tones: tres acordes con cuatro notas cada uno; al contestar los tres muestra la línea', async ({ page }) => {
     await page.goto('/#/oido');
     await page.getByRole('button', { name: 'Guide tones' }).click();

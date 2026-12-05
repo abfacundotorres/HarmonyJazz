@@ -254,6 +254,55 @@ const spell = (n: Note) => {
   return 'CDEFGAB'[n.letter] + acc;
 };
 
+// ---------- dictado melódico ----------
+
+export interface DictQuestion {
+  key: string;
+  /** Grados de la escala mayor (1–7) de cada nota de la melodía. */
+  degrees: number[];
+  /** Nombre de cada nota (concierto, ortografía correcta). */
+  names: Note[];
+  events: EarEvent[];
+}
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+export const DICT_DEGREES = [1, 2, 3, 4, 5, 6, 7];
+export const dictId = (d: number) => `d:${d}`;
+export const DICT_LEN = 4;
+
+/** Posición diatónica (0 = tónica, 7 = octava) → semitonos sobre la tónica. */
+const semisOf = (p: number) => MAJOR[((p % 7) + 7) % 7] + 12 * Math.floor(p / 7);
+
+/**
+ * Melodía de cuatro notas en una tonalidad mayor: el piano toca la tónica (acorde de Imaj7) y la trompeta la melodía,
+ * moviéndose por grados cercanos. Los grados que más se fallan salen más seguido.
+ */
+export function dictadoQuestion(key: string, rng: Rng, stats: EarStats = {}): DictQuestion {
+  const tonic = parseNote(key);
+  const tonicMidi = midi(placeNear(tonic, 58, 'near')); // 53..64
+  const pos: number[] = [];
+  let p = [0, 2, 4][Math.floor(rng() * 3)];
+  for (let i = 0; i < DICT_LEN; i++) {
+    if (i > 0) {
+      const cands = [-3, -2, -1, 1, 2, 3].map((d) => p + d).filter((x) => x >= -1 && x <= 8 && x !== p);
+      const w = cands.map((x) => weight(stats[dictId(((x % 7) + 7) % 7 + 1)]));
+      let r = rng() * w.reduce((a, b) => a + b, 0);
+      let k = 0;
+      for (; k < cands.length - 1; k++) {
+        r -= w[k];
+        if (r <= 0) break;
+      }
+      p = cands[k];
+    }
+    pos.push(p);
+  }
+  const degrees = pos.map((x) => (((x % 7) + 7) % 7) + 1);
+  const names = degrees.map((d) => degreeNote(tonic, String(d)));
+  const events: EarEvent[] = [];
+  for (const t of [0, 4, 7, 11]) events.push({ midi: tonicMidi - 12 + t, start: 0, dur: 1.8, voice: 'piano' });
+  pos.forEach((x, i) => events.push({ midi: tonicMidi + semisOf(x), start: 2 + i * 0.8, dur: 0.75, voice: 'horn' }));
+  return { key, degrees, names, events };
+}
+
 export const GT_DEGREES: GtDegree[] = ['1', '3', '5', '7'];
 export const GT_DEGREE_LABEL: Record<GtDegree, string> = { '1': 'Fundamental', '3': '3ª', '5': '5ª', '7': '7ª' };
 export const gtId = (d: '3' | '7') => `g:${d}`;
@@ -264,6 +313,7 @@ export const ALL_ITEMS: { id: string; group: string; label: string }[] = [
   ...(['asc', 'desc', 'harm'] as const).flatMap((m) => INTERVAL_SEMIS.map((s) => ({ id: intervalId(m, s), group: `Intervalos · ${MODE_LABEL[m]}`, label: INTERVAL_NAMES[s] }))),
   ...(['arp', 'block'] as const).flatMap((m) => Object.keys(QUALITY_DEFS).map((q) => ({ id: chordId(m, q), group: `Acordes · ${CHORD_MODE_LABEL[m]}`, label: QUALITY_DEFS[q].label }))),
   ...PROG_IDS.map((k) => ({ id: progId(k), group: 'Progresiones', label: PROGS[k].label })),
+  ...DICT_DEGREES.map((d) => ({ id: dictId(d), group: 'Dictado melódico', label: `Grado ${d}` })),
   { id: gtId('3'), group: 'Guide tones', label: 'Reconocer la 3ª' },
   { id: gtId('7'), group: 'Guide tones', label: 'Reconocer la 7ª' },
 ];
