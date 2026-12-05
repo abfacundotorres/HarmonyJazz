@@ -20,6 +20,7 @@ import { Grid, loopOfBars, Marker, MAX_BPM, MIN_BPM, snapRegion, snapTime, tapTe
 import { analyzeFrame, DetectedNote, detectNotes, estimateTuning, FrameResult, TuningEstimate } from '../../../transcribe/pitch';
 import { clampView, fitRegion, fmtTime, followView, normRegion, parseTime, Region, View, zoomView } from '../../../transcribe/regions';
 import { notesToLine } from '../../../transcribe/toPhrase';
+import { aMidi } from '../../../transcribe/midi';
 import { rateAfter, repsToTarget, roundRate, Trainer } from '../../../transcribe/trainer';
 import { midiName, prettyAcc } from '../../../theory/notes';
 import { barLen, beatsPerBar, parseChart, pulseLen } from '../../../theory/chart';
@@ -662,6 +663,19 @@ function Loaded({
     return `a los ${fmtTime(r.t0 + d.at * (30 / r.bpm))}`;
   };
   const KIND: Record<Diff['kind'], string> = { altura: 'Altura distinta', falta: 'Falta una nota', sobra: 'Nota de más', ritmo: 'Ritmo distinto', duracion: 'Duración distinta' };
+  /** Baja las notas que se ven como archivo MIDI (en Si♭ o en concierto, según la lectura elegida). */
+  const exportarMidi = () => {
+    if (!shown?.length) return;
+    const t0 = region ? region.start : shown[0].start;
+    const bytes = aMidi(shown, { bpm: grid?.bpm ?? 120, t0, transponer: shift, nombre: meta.name.replace(/\.[^.]+$/, ''), compas: grid?.beats });
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${meta.name.replace(/\.[^.]+$/, '').replace(/[^\w\- ]+/g, '').trim().slice(0, 60) || 'notas'}.mid`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMsg(`Archivo MIDI con ${shown.length} notas (${written ? 'escritas para trompeta en Si♭' : 'en tono de concierto'}; tempo ${Math.round(grid?.bpm ?? 120)}${grid ? '' : ', supuesto: marcá el tempo en «Compases» para que la partitura quede bien'}).`);
+  };
   const toPhrase = () => {
     if (!shown?.length) return;
     let bpm = grid?.bpm ?? 0;
@@ -1081,6 +1095,7 @@ function Loaded({
             <>
               <button onClick={listen}>{listening ? '■ Detener' : '▶ Escuchar lo detectado'}</button>
               <button onClick={toPhrase}>Pasar a Vocabulario</button>
+              <button onClick={exportarMidi}>Exportar MIDI</button>
               <button onClick={() => setToTune((v) => ({ ...v, open: !v.open }))} aria-expanded={toTune.open}>Pasar a la melodía de un tema</button>
               <button onClick={() => setCmp((v) => ({ ...v, open: !v.open }))} aria-expanded={cmp.open}>Comparar con mi transcripción</button>
             </>
