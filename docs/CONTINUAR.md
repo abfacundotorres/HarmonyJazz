@@ -207,3 +207,6 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 ## Oído: dictado melódico
 - `dictadoQuestion` en `src/ear/core.ts`: tonalidad mayor al azar, piano toca Imaj7 y la trompeta 4 notas por grados cercanos (±3 pasos, sin repetir); se responde el grado (1–7) de cada nota. Estadística por grado (`d:N`); los grados flojos salen más. `sanitizeEarSet` ya acepta `dict`.
 - Pendiente de probar en el teléfono: dificultad (ritmo fijo de 0,8 s por nota, sin variar), y si conviene agregar modo menor o más notas.
+
+## Progreso: lo trabajado en Transcribir
+- `src/transcribe/resumen.ts` (`resumenTranscribir`) + `TranscribirProgreso.tsx`, tarjeta «Transcribir» en Progreso: audios, pasajes guardados, con acordes/apuntes, abiertos esta semana, «Para retomar» (con trabajo hecho y sin abrir hace 7+ días) y lista completa. Sólo lee las fichas guardadas; no suma a la racha ni al calendario de repaso (decisión pendiente si se quiere).
