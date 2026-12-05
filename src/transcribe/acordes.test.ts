@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { aCifrado, detectarAcordes, juntarCompas } from './acordes';
 import type { Grid } from './grid';
 import { parseChart } from '../theory/chart';
+import { estimarForma } from './forma';
 
 const SR = 11025;
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -95,6 +96,20 @@ describe('acordes desde el audio', () => {
     if (typeof r === 'string') throw new Error(r);
     expect(r.compases.map((c) => c.acordes.join(' '))).toEqual(['Dm7', 'G7', 'Cmaj7', 'Cmaj7', 'Am7', 'D7', 'Gmaj7', 'Em7']);
   });
+
+  it('de punta a punta: del audio de tres coros de un tema de 16 compases sale su forma', async () => {
+    const A: [number, keyof typeof INTERVALOS][] = [[2, 'm7'], [7, '7'], [0, 'maj7'], [0, 'maj7'], [2, 'm7'], [7, '7'], [0, 'maj7'], [9, '7']];
+    const B: [number, keyof typeof INTERVALOS][] = [[5, 'maj7'], [5, 'maj7'], [10, '7'], [10, '7'], [4, 'm7'], [9, '7'], [2, 'm7'], [7, '7']];
+    const coro = [...A, ...B];
+    const prog = [...coro, ...coro, ...coro].map(([raiz, tipo]) => ({ raiz, tipo, tiempos: 4 }));
+    const r = await detectarAcordes(sintetizar(prog, 120), SR, G, 0, 96);
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.compases).toHaveLength(48);
+    const f = estimarForma(r.cromaCompas.map((croma, i) => ({ croma, acordes: r.acordesPorTiempo[i] })));
+    // ocho compases y ocho compases: dentro de cada mitad la primera frase de 4 se parece a la segunda (A, A′) y las de B son distintas
+    expect(f).toMatchObject({ periodo: 16, texto: 'AA′BC', bloque: 4, medido: true });
+    expect(f!.inicios).toEqual([0, 16, 32]);
+  }, 60_000);
 
   it('pide compases de 3 o 4 tiempos', async () => {
     expect(typeof (await detectarAcordes(new Float32Array(SR * 10), SR, { ...G, beats: 5 }, 0, 8))).toBe('string');
