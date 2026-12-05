@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../../audio/engine';
 import {
-  ALL_ITEMS, CHORD_MODE_LABEL, CHORD_SETS, type ChordMode, type ChordSet, chordId, chordQuestion, GT_DEGREES, GT_DEGREE_LABEL, type GtDegree, PROG_IDS, progId, progQuestion,
+  ALL_ITEMS, CHORD_MODE_LABEL, CHORD_SETS, type ChordMode, type ChordSet, chordId, chordQuestion, GT_DEGREES, GT_DEGREE_LABEL, type GtDegree, PROG_IDS, progId, progQuestion, DICT_DEGREES, DICT_LEN, dictadoQuestion, dictId, type DictQuestion,
   type GtQuestion, gtId, guideToneQuestion, INTERVAL_SEMIS, type IntervalMode, intervalId, intervalQuestion, MODE_LABEL, pickItem, type Question, rate, record, type EarStats,
 } from '../../ear/core';
 import { dayNum } from '../../state/progress';
@@ -9,11 +9,11 @@ import { usePersistent } from '../../state/storage';
 import { useWakeLock } from '../wakeLock';
 import { chordSymbol, parseChord, transposeChord } from '../../theory/chords';
 import { CYCLE_OF_FOURTHS } from '../../theory/chart';
-import { BB_TRUMPET, INTERVAL, type Note, noteName, simplify, transposeNote } from '../../theory/notes';
+import { BB_TRUMPET, INTERVAL, type Note, noteName, parseNote, simplify, transposeNote } from '../../theory/notes';
 import { useSettings } from '../hooks';
 
-type Kind = 'int' | 'chord' | 'prog' | 'gt';
-const KINDS: [Kind, string][] = [['int', 'Intervalos'], ['chord', 'Calidades de acorde'], ['prog', 'Progresiones'], ['gt', 'Guide tones']];
+type Kind = 'int' | 'chord' | 'prog' | 'dict' | 'gt';
+const KINDS: [Kind, string][] = [['int', 'Intervalos'], ['chord', 'Calidades de acorde'], ['prog', 'Progresiones'], ['dict', 'Dictado melódico'], ['gt', 'Guide tones']];
 type IntMode = IntervalMode | 'mix';
 type ChMode = ChordMode | 'mix';
 
@@ -34,6 +34,8 @@ export function Ear() {
   const [q, setQ] = useState<Question | null>(null);
   const [gt, setGt] = useState<GtQuestion | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const [dq, setDq] = useState<DictQuestion | null>(null);
+  const [dqPicks, setDqPicks] = useState<(number | null)[]>(Array(DICT_LEN).fill(null));
   const [gtPicks, setGtPicks] = useState<(GtDegree | null)[]>([null, null, null]);
   const [playing, setPlaying] = useState(false);
   useWakeLock(true); // se contesta pensando entre sonido y sonido: la pantalla no se apaga mientras se está en esta pantalla
@@ -53,6 +55,16 @@ export function Ear() {
     engine.stopLine();
     setPicked(null);
     setGtPicks([null, null, null]);
+    setDqPicks(Array(DICT_LEN).fill(null));
+    if (k === 'dict') {
+      const d = dictadoQuestion(CYCLE_OF_FOURTHS[Math.floor(rng.current() * 12)], rng.current, stats);
+      setDq(d);
+      setQ(null);
+      setGt(null);
+      play(d.events);
+      return;
+    }
+    setDq(null);
     if (k === 'gt') {
       const g = guideToneQuestion(CYCLE_OF_FOURTHS[Math.floor(rng.current() * 12)], rng.current, stats);
       setGt(g);
@@ -100,12 +112,21 @@ export function Ear() {
     setSession((s) => ({ ok: s.ok + (right ? 1 : 0), n: s.n + 1 }));
   };
 
+  const dqPick = (slot: number, d: number) => {
+    if (!dq || dqPicks[slot] !== null) return;
+    const right = d === dq.degrees[slot];
+    setDqPicks((p) => p.map((x, i) => (i === slot ? d : x)));
+    setStats((s) => record(s, dictId(dq.degrees[slot]), right, dayNum()));
+    setSession((s) => ({ ok: s.ok + (right ? 1 : 0), n: s.n + 1 }));
+  };
+
   const switchKind = (k: Kind) => {
     engine.stopLine();
     setPlaying(false);
     setOpts({ kind: k });
     setQ(null);
     setGt(null);
+    setDq(null);
     setPicked(null);
   };
 
@@ -119,6 +140,7 @@ export function Ear() {
 
   const question = q ?? null;
   const gtDone = gt !== null && gtPicks.every((p) => p !== null);
+  const dqDone = dq !== null && dqPicks.every((p) => p !== null);
 
   return (
     <div className="ear">
@@ -160,6 +182,11 @@ export function Ear() {
             Suena una progresión de cuatro o tres acordes en una tonalidad al azar (bajo y acorde en el piano). Elegí cuál es: lo que importa es el movimiento, no la tonalidad.
           </p>
         )}
+        {kind === 'dict' && (
+          <p className="muted" style={{ marginTop: 8 }}>
+            El piano toca la tónica y la trompeta una melodía de cuatro notas en esa tonalidad mayor. Elegí el grado de cada nota (1 = la tónica, 5 = la quinta…). Primero escuchá la tónica y cantá la melodía antes de contestar.
+          </p>
+        )}
         {kind === 'gt' && (
           <p className="muted" style={{ marginTop: 8 }}>
             ii–V–I mayor en una tonalidad al azar. El piano toca fundamental y quinta; la trompeta toca la 3ª o la 7ª de cada acorde. Elegí qué nota tocó en cada uno.
@@ -167,11 +194,11 @@ export function Ear() {
         )}
 
         <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {!question && !gt && <button className="primary" onClick={() => next()}>Empezar</button>}
-          {(question || gt) && (
+          {!question && !gt && !dq && <button className="primary" onClick={() => next()}>Empezar</button>}
+          {(question || gt || dq) && (
             <>
-              <button onClick={() => play((question ?? gt!).events)} disabled={playing} aria-label="Repetir el sonido">▶ Repetir</button>
-              <button className={picked !== null || gtDone ? 'primary' : ''} onClick={() => next()}>Siguiente</button>
+              <button onClick={() => play((question ?? gt ?? dq!).events)} disabled={playing} aria-label="Repetir el sonido">▶ Repetir</button>
+              <button className={picked !== null || gtDone || dqDone ? 'primary' : ''} onClick={() => next()}>Siguiente</button>
             </>
           )}
         </div>
@@ -199,6 +226,36 @@ export function Ear() {
                 <button onClick={() => play(question.optionEvents[picked])} disabled={playing}>▶ Oír la tuya ({question.options.find((o) => o.id === picked)!.label})</button>
               </div>
             )}
+          </div>
+        )}
+
+        {dq && (
+          <div style={{ marginTop: 12 }}>
+            <h3>Tonalidad de {show(parseNote(dq.key))} mayor: ¿qué grado es cada nota?</h3>
+            {dq.degrees.map((deg, i) => {
+              const p = dqPicks[i];
+              return (
+                <div key={i} style={{ margin: '8px 0' }}>
+                  <b>Nota {i + 1}</b>
+                  <div className="chips" role="group" aria-label={`Grado de la nota ${i + 1}`}>
+                    {DICT_DEGREES.map((d) => {
+                      const state = p === null ? '' : d === deg ? 'ok' : d === p ? 'bad' : '';
+                      return (
+                        <button key={d} className={state} aria-pressed={p === d} disabled={p !== null && state === ''} onClick={() => dqPick(i, d)}>
+                          {d}{state ? ` (${show(dq.names[i])})` : ''}{state === 'ok' ? ' ✓' : state === 'bad' ? ' ✗' : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+            {dqDone && (
+              <button onClick={() => play(dq.events.filter((e) => e.voice === 'horn'))} disabled={playing}>▶ Sólo la melodía</button>
+            )}
+            <p role="status" aria-live="polite">
+              {dqDone ? `${dqPicks.filter((p, i) => p === dq.degrees[i]).length} de ${DICT_LEN}. Melodía: ${dq.names.map((n) => show(n)).join(' → ')} (grados ${dq.degrees.join('–')}).` : ''}
+            </p>
           </div>
         )}
 

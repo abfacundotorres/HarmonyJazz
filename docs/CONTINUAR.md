@@ -203,3 +203,7 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - `src/ear/core.ts`: `PROGS` (7 progresiones: ii–V–I mayor/menor, I–vi–ii–V, iii–VI7–ii–V, I–IV–V–I, sustitución tritonal, i–iv–V), `progQuestion` (bajo grave + acorde en posición cerrada, tonalidad al azar). Pantalla Oído: botón «Progresiones»; al contestar muestra los acordes en la lectura elegida. Entra en «Mis aciertos» y en el repaso.
 - Ojo: `sanitizeEarSet` valida `kind`; todo ejercicio nuevo hay que sumarlo ahí.
 - No verificado: cómo suena (voicings simples, piano de la app) en un teléfono.
+
+## Oído: dictado melódico
+- `dictadoQuestion` en `src/ear/core.ts`: tonalidad mayor al azar, piano toca Imaj7 y la trompeta 4 notas por grados cercanos (±3 pasos, sin repetir); se responde el grado (1–7) de cada nota. Estadística por grado (`d:N`); los grados flojos salen más. `sanitizeEarSet` ya acepta `dict`.
+- Pendiente de probar en el teléfono: dificultad (ritmo fijo de 0,8 s por nota, sin variar), y si conviene agregar modo menor o más notas.
