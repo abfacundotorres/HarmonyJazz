@@ -38,6 +38,20 @@ test.describe('entrenamiento del oído', () => {
     await expect(opciones).toHaveText(['maj7', 'm7', '7 (dominante)', 'm7♭5']);
   });
 
+  test('progresiones: siete opciones; al contestar dice los acordes que sonaron y se guarda', async ({ page }) => {
+    await page.goto('/#/oido');
+    await page.getByRole('button', { name: 'Progresiones' }).click();
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    const opciones = page.getByRole('group', { name: 'Opciones' }).getByRole('button');
+    await expect(opciones).toHaveCount(7);
+    await expect(opciones.first()).toContainText('ii–V–I mayor');
+    await opciones.nth(2).click();
+    await expect(page.getByRole('status').filter({ hasText: /Bien\.|Era:/ })).toContainText(/Sonó: /);
+    await expect.poll(async () => Object.keys(await guardado(page)).filter((k) => k.startsWith('p:')).length).toBe(1);
+    await page.getByText('Mis aciertos').click();
+    await expect(page.locator('summary', { hasText: /^Progresiones$/ })).toBeVisible();
+  });
+
   test('guide tones: tres acordes con cuatro notas cada uno; al contestar los tres muestra la línea', async ({ page }) => {
     await page.goto('/#/oido');
     await page.getByRole('button', { name: 'Guide tones' }).click();

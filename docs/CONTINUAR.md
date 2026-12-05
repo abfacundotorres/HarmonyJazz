@@ -198,3 +198,8 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 ## Notas sobre los acordes (Transcribir)
 - `src/transcribe/funciones.ts`: `tramosDeAcordes` (filas guardadas → tramos de tiempo en concierto) y `funciones` (grado/papel de cada nota, tiempo fuerte, anticipación, resumen con guide tones al cambiar de acorde). UI: `NotasSobreAcordes.tsx` bajo «Ideas del solo»; usa los acordes guardados (corregidos) del audio.
 - No verificado con grabaciones reales: depende de que notas y acordes detectados sean buenos.
+
+## Oído: progresiones
+- `src/ear/core.ts`: `PROGS` (7 progresiones: ii–V–I mayor/menor, I–vi–ii–V, iii–VI7–ii–V, I–IV–V–I, sustitución tritonal, i–iv–V), `progQuestion` (bajo grave + acorde en posición cerrada, tonalidad al azar). Pantalla Oído: botón «Progresiones»; al contestar muestra los acordes en la lectura elegida. Entra en «Mis aciertos» y en el repaso.
+- Ojo: `sanitizeEarSet` valida `kind`; todo ejercicio nuevo hay que sumarlo ahí.
+- No verificado: cómo suena (voicings simples, piano de la app) en un teléfono.
