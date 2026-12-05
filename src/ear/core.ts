@@ -68,6 +68,8 @@ export interface Question {
   answer: string;
   /** Cómo sonaría cada opción con la misma nota de partida, para comparar la respuesta con la correcta. */
   optionEvents: Record<string, EarEvent[]>;
+  /** Acordes de la respuesta (cifrado de concierto), para mostrarlos al contestar. */
+  chords?: string[];
 }
 
 const between = (rng: Rng, lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
@@ -142,6 +144,58 @@ export function chordQuestion(set: ChordSet, mode: ChordMode, q: string, rng: Rn
   };
 }
 
+// ---------- progresiones ----------
+
+export interface ProgDef {
+  label: string;
+  /** Cada acorde: semitonos sobre la tónica, calidad (de QUALITY_DEFS) y sufijo para el cifrado. */
+  chords: { off: number; q: string; suffix: string }[];
+}
+/** Progresiones típicas del jazz; las opciones de la pregunta son todas. */
+export const PROGS: Record<string, ProgDef> = {
+  iivI: { label: 'ii–V–I mayor', chords: [{ off: 2, q: 'm7', suffix: 'm7' }, { off: 7, q: 'dom7', suffix: '7' }, { off: 0, q: 'maj7', suffix: 'maj7' }] },
+  iivIm: { label: 'ii–V–I menor', chords: [{ off: 2, q: 'm7b5', suffix: 'm7b5' }, { off: 7, q: 'dom7', suffix: '7' }, { off: 0, q: 'm7', suffix: 'm7' }] },
+  IviiiV: { label: 'I–vi–ii–V', chords: [{ off: 0, q: 'maj7', suffix: 'maj7' }, { off: 9, q: 'm7', suffix: 'm7' }, { off: 2, q: 'm7', suffix: 'm7' }, { off: 7, q: 'dom7', suffix: '7' }] },
+  iiiviiiV: { label: 'iii–VI7–ii–V', chords: [{ off: 4, q: 'm7', suffix: 'm7' }, { off: 9, q: 'dom7', suffix: '7' }, { off: 2, q: 'm7', suffix: 'm7' }, { off: 7, q: 'dom7', suffix: '7' }] },
+  IIVVI: { label: 'I–IV–V–I', chords: [{ off: 0, q: 'maj7', suffix: 'maj7' }, { off: 5, q: 'maj7', suffix: 'maj7' }, { off: 7, q: 'dom7', suffix: '7' }, { off: 0, q: 'maj7', suffix: 'maj7' }] },
+  sub: { label: 'ii–♭II7–I (sustitución tritonal)', chords: [{ off: 2, q: 'm7', suffix: 'm7' }, { off: 1, q: 'dom7', suffix: '7' }, { off: 0, q: 'maj7', suffix: 'maj7' }] },
+  imivV: { label: 'i–iv–V (menor)', chords: [{ off: 0, q: 'm7', suffix: 'm7' }, { off: 5, q: 'm7', suffix: 'm7' }, { off: 7, q: 'dom7', suffix: '7' }] },
+};
+export const PROG_IDS = Object.keys(PROGS);
+export const progId = (k: string) => `p:${k}`;
+
+const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+/** El bajo en el registro grave y las demás notas del acorde en posición cerrada sobre la zona central del piano. */
+const progEvents = (key: string, tonicPc: number, base: number): EarEvent[] => {
+  const out: EarEvent[] = [];
+  PROGS[key].chords.forEach((c, i) => {
+    const rootPc = (tonicPc + c.off) % 12;
+    const start = i * 1.7;
+    out.push({ midi: base + ((rootPc - base) % 12 + 12) % 12, start, dur: 1.6, voice: 'piano' });
+    const tones = QUALITY_DEFS[c.q].tones.slice(1).map((t) => {
+      const pc = (rootPc + t) % 12;
+      return 55 + ((pc - 55) % 12 + 12) % 12;
+    });
+    for (const m of tones) out.push({ midi: m, start, dur: 1.6, voice: 'piano' });
+  });
+  return out;
+};
+
+export function progQuestion(key: string, rng: Rng): Question {
+  const tonicPc = between(rng, 0, 11);
+  const base = 36;
+  return {
+    id: progId(key),
+    prompt: '¿Qué progresión es?',
+    events: progEvents(key, tonicPc, base),
+    options: PROG_IDS.map((k) => ({ id: k, label: PROGS[k].label })),
+    answer: key,
+    optionEvents: Object.fromEntries(PROG_IDS.map((k) => [k, progEvents(k, tonicPc, base)])),
+    chords: PROGS[key].chords.map((c) => NAMES[(tonicPc + c.off) % 12] + c.suffix),
+  };
+}
+
 // ---------- dictado de guide tones ----------
 
 export type GtDegree = '1' | '3' | '5' | '7';
@@ -209,6 +263,7 @@ export const GT_IDS = [gtId('3'), gtId('7')];
 export const ALL_ITEMS: { id: string; group: string; label: string }[] = [
   ...(['asc', 'desc', 'harm'] as const).flatMap((m) => INTERVAL_SEMIS.map((s) => ({ id: intervalId(m, s), group: `Intervalos · ${MODE_LABEL[m]}`, label: INTERVAL_NAMES[s] }))),
   ...(['arp', 'block'] as const).flatMap((m) => Object.keys(QUALITY_DEFS).map((q) => ({ id: chordId(m, q), group: `Acordes · ${CHORD_MODE_LABEL[m]}`, label: QUALITY_DEFS[q].label }))),
+  ...PROG_IDS.map((k) => ({ id: progId(k), group: 'Progresiones', label: PROGS[k].label })),
   { id: gtId('3'), group: 'Guide tones', label: 'Reconocer la 3ª' },
   { id: gtId('7'), group: 'Guide tones', label: 'Reconocer la 7ª' },
 ];

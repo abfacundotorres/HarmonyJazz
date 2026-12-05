@@ -159,3 +159,10 @@ describe('tema en estudio', () => {
     expect(sanitizeKey('temaestudio', 'x')).toBeNull();
   });
 });
+
+describe('ajustes del oído guardados', () => {
+  it('conservan los ejercicios válidos (también progresiones) y descartan los desconocidos', () => {
+    expect(sanitizeKey('earset', { kind: 'prog', intMode: 'asc' })).toEqual({ kind: 'prog', intMode: 'asc' });
+    expect(sanitizeKey('earset', { kind: 'dictado-que-no-existe' })).toEqual({});
+  });
+});

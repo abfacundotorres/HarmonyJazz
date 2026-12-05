@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../../audio/engine';
 import {
-  ALL_ITEMS, CHORD_MODE_LABEL, CHORD_SETS, type ChordMode, type ChordSet, chordId, chordQuestion, GT_DEGREES, GT_DEGREE_LABEL, type GtDegree,
+  ALL_ITEMS, CHORD_MODE_LABEL, CHORD_SETS, type ChordMode, type ChordSet, chordId, chordQuestion, GT_DEGREES, GT_DEGREE_LABEL, type GtDegree, PROG_IDS, progId, progQuestion,
   type GtQuestion, gtId, guideToneQuestion, INTERVAL_SEMIS, type IntervalMode, intervalId, intervalQuestion, MODE_LABEL, pickItem, type Question, rate, record, type EarStats,
 } from '../../ear/core';
 import { dayNum } from '../../state/progress';
@@ -12,8 +12,8 @@ import { CYCLE_OF_FOURTHS } from '../../theory/chart';
 import { BB_TRUMPET, INTERVAL, type Note, noteName, simplify, transposeNote } from '../../theory/notes';
 import { useSettings } from '../hooks';
 
-type Kind = 'int' | 'chord' | 'gt';
-const KINDS: [Kind, string][] = [['int', 'Intervalos'], ['chord', 'Calidades de acorde'], ['gt', 'Guide tones']];
+type Kind = 'int' | 'chord' | 'prog' | 'gt';
+const KINDS: [Kind, string][] = [['int', 'Intervalos'], ['chord', 'Calidades de acorde'], ['prog', 'Progresiones'], ['gt', 'Guide tones']];
 type IntMode = IntervalMode | 'mix';
 type ChMode = ChordMode | 'mix';
 
@@ -68,6 +68,9 @@ export function Ear() {
       item = pickItem(ids, stats, rng.current, last.current);
       const [, m, s] = item.split(':');
       question = intervalQuestion(m as IntervalMode, Number(s), rng.current);
+    } else if (k === 'prog') {
+      item = pickItem(PROG_IDS.map(progId), stats, rng.current, last.current);
+      question = progQuestion(item.slice(2), rng.current);
     } else {
       const modes: ChordMode[] = cm === 'mix' ? ['arp', 'block'] : [cm];
       const ids = modes.flatMap((m) => CHORD_SETS[cs].map((c) => chordId(m, c)));
@@ -152,6 +155,11 @@ export function Ear() {
             </div>
           </>
         )}
+        {kind === 'prog' && (
+          <p className="muted" style={{ marginTop: 8 }}>
+            Suena una progresión de cuatro o tres acordes en una tonalidad al azar (bajo y acorde en el piano). Elegí cuál es: lo que importa es el movimiento, no la tonalidad.
+          </p>
+        )}
         {kind === 'gt' && (
           <p className="muted" style={{ marginTop: 8 }}>
             ii–V–I mayor en una tonalidad al azar. El piano toca fundamental y quinta; la trompeta toca la 3ª o la 7ª de cada acorde. Elegí qué nota tocó en cada uno.
@@ -183,6 +191,7 @@ export function Ear() {
             </div>
             <p role="status" aria-live="polite">
               {picked === null ? '' : picked === question.answer ? 'Bien.' : `Era: ${question.options.find((o) => o.id === question.answer)!.label}.`}
+              {picked !== null && question.chords ? ` Sonó: ${question.chords.map((c) => chordSymbol(transposeChord(parseChord(c), iv), true)).join(' · ')}.` : ''}
             </p>
             {picked !== null && picked !== question.answer && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
