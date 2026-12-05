@@ -1216,3 +1216,31 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
   gap: 4px 8px;
   align-items: center;
 }
+
+/* «Ideas del solo»: densidad de notas a lo largo del solo (una barra por compás) */
+.ideas h4 {
+  margin: 12px 0 4px;
+}
+.dens {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 56px;
+}
+.dens button {
+  flex: 1 1 0;
+  min-width: 6px;
+  max-width: 24px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  text-decoration: none;
+}
+.dens span {
+  display: block;
+  width: 100%;
+  background: var(--accent, currentColor);
+  border-radius: 2px 2px 0 0;
+  opacity: 0.8;
+}
