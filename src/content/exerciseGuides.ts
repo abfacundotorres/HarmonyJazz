@@ -115,6 +115,45 @@ export const GUIDES: Record<string, ExerciseGuide> = {
       'Al bajar, evitá acelerar: la línea tiene que seguir el pulso.',
     ],
   },
+  tri: {
+    focus: 'La tríada de cada acorde, subiendo hasta la octava y bajando: la unidad más simple para armar una línea. Si la tríada sale limpia y a tempo en las doce tonalidades, todo lo demás se apoya en ella.',
+    steps: [
+      'Nombrá en voz alta las tres notas de cada tríada antes de tocar (fundamental, 3ª, 5ª) y fijate si es mayor, menor o disminuida.',
+      'Tocá cada tríada sola, en redondas, escuchando el color: la 3ª es la que dice si el acorde es mayor o menor.',
+      'Pasá a corcheas con el metrónomo en 2 y 4 y fijate que cada acorde arranca en la nota de la tríada más cercana a donde terminó el anterior: no saltes de octava sin motivo.',
+    ],
+    listen: 'Que la 3ª se oiga clara: en un acorde menor la tríada suena triste y en uno mayor, abierta. Si no se nota la diferencia, está desafinada.',
+    trumpet: [
+      'Los saltos de la tríada son de 3ª y 4ª: ligalos primero para sentir la posición de los labios y después articulá.',
+      'Cuidá la afinación de la 3ª, que en la trompeta tiende a quedar alta en los acordes mayores.',
+    ],
+  },
+  tri1: {
+    focus: 'La tríada más una nota de color. La tríada te mantiene adentro del acorde y la nota extra (la 9ª o la 13ª) le da el sonido moderno sin perder el camino.',
+    steps: [
+      'Tocá la tríada y después sumá sólo la nota de color arriba: escuchá cómo cambia el acorde al agregarla.',
+      'Cantá la línea completa sobre el play-along y marcá cuál es la nota de color en cada acorde (9ª en los impares, 13ª en los pares).',
+      'Tocala a tempo y probá empezar en otra nota de la tríada (la 3ª o la 5ª) para que la línea no suene siempre igual.',
+    ],
+    listen: 'La nota de color tiene que sonar como una tensión que resuelve a la tríada, no como una nota equivocada: bajala enseguida a la 5ª.',
+    trumpet: [
+      'La nota de color queda en el registro agudo de la célula: apoyate en el aire y no subas la presión.',
+      'Practicá la bajada desde la nota de color a la tríada como un arpegio ligado y sin acentuar.',
+    ],
+  },
+  cel: {
+    focus: 'La célula de cuatro notas más usada: 1-2-3-5 sobre acordes mayores y dominantes, 1-♭3-4-5 sobre acordes menores. Cuatro notas que se transportan a cualquier acorde y arman frases enteras.',
+    steps: [
+      'Tocá la célula en una sola tonalidad, subiendo y bajando, hasta que salga sin pensar en los nombres de las notas.',
+      'Fijate qué cambia entre una célula mayor y una menor: sólo se mueven la 3ª y la 2ª (que pasa a 4ª): el resto es igual.',
+      'Pasala acorde por acorde sobre el ii–V–I y cantá la primera nota de cada célula para oír cómo se conectan.',
+    ],
+    listen: 'Que la célula suene como una melodía y no como una escala: la 5ª es el punto de llegada y tiene que sentirse resuelta.',
+    trumpet: [
+      'Es una célula de cuatro notas seguidas: practicala ligada y después con picado suave para no tensar el cuerpo.',
+      'Empezala desde distintos tiempos del compás (el 1, el 2, el contratiempo) para que no quede siempre pegada al tiempo fuerte.',
+    ],
+  },
   triads: {
     focus: 'Pares de tríadas: dos tríadas sin notas en común que juntas dan una escala hexatónica, para un sonido moderno y compacto.',
     steps: [

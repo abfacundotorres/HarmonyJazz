@@ -422,8 +422,68 @@ const displaced: Generator = {
   run: (chart, opt) => displace(digital.run(chart, opt), chart.bars * 8, 1),
 };
 
+
+// ---------- líneas con tríadas y células de cuatro notas ----------
+
+/** Grado de la escala del acorde con ese número (2, 4, 6…): "2" o "b2", "4" o "#4", etc. */
+function scaleStep(c: Chord, n: number): string {
+  const deg = SCALES[qdef(c).scale].degrees;
+  return deg.find((d) => d.replace(/^[b#]+/, '') === String(n)) ?? String(n);
+}
+/** Nota de color de la tríada+1: la 9ª, o la 13ª en los acordes que van más con la 13ª. */
+function color13(c: Chord): string {
+  const d = qdef(c);
+  return d.tensions.find((t) => /13$/.test(t)) ?? (d.tones.includes('6') ? '6' : '13');
+}
+
+/** Ocho corcheas: sube cuatro notas y baja casi las mismas, terminando en una nota que apunta al acorde que viene. */
+const SUBE_BAJA: Dir[] = ['near', 'up', 'up', 'up', 'down', 'down', 'down', 'up'];
+
+const triadLine: Generator = {
+  id: 'tri',
+  name: 'Tríada del acorde (1-3-5)',
+  description: 'La tríada de cada acorde, subiendo hasta la octava y bajando. La unidad más simple para armar una línea sobre un acorde.',
+  recipe: 'Corcheas 1–3–5–8–5–3–1–3 sobre la tríada de cada acorde (mayor, menor, o disminuida en el m7♭5): sube hasta la octava y baja. Cada acorde arranca en la nota de la tríada más cercana a donde terminó el anterior.',
+  run: (chart, opt) =>
+    perChord(chart, opt, (cc) => {
+      const [r, t, f] = arpDegrees(cc.chord);
+      return fitDegrees(cc.chord, [r, t, f, r, f, t, r, t], SUBE_BAJA, cc.dur);
+    }),
+};
+
+const triadPlusOne: Generator = {
+  id: 'tri1',
+  name: 'Tríada + 1 (una nota de color)',
+  description: 'La tríada del acorde más una nota de la escala que le da color: la 9ª en los acordes que van con la 9ª y la 13ª (o 6ª) en los siguientes.',
+  recipe: 'Corcheas 1–3–5–9–5–3–1–3 en los acordes 1.º, 3.º…; 1–3–5–13–5–3–1–3 en los 2.º, 4.º… (la 13ª es la 6ª de arriba; en el m7♭5 es la ♭13). La tríada se oye "adentro" y la nota extra pinta el color del acorde.',
+  run: (chart, opt) =>
+    perChord(chart, opt, (cc, i) => {
+      const [r, t, f, , n] = arpDegrees(cc.chord);
+      // en los acordes sin 5ª (7alt, 7♭13) la "5ª" ya es la ♭13: la nota de color pasa a ser la 9ª para no repetirla
+      const c13 = color13(cc.chord);
+      const x = i % 2 === 0 || c13 === f ? n : c13;
+      return fitDegrees(cc.chord, [r, t, f, x, f, t, r, t], SUBE_BAJA, cc.dur);
+    }),
+};
+
+const cells: Generator = {
+  id: 'cel',
+  name: 'Células 1-2-3-5 (mayor) y 1-♭3-4-5 (menor)',
+  description: 'Cuatro notas de la escala del acorde: 1-2-3-5 sobre los acordes mayores y dominantes, 1-♭3-4-5 sobre los menores y el m7♭5. La célula que más se usa para armar frases.',
+  recipe: 'Corcheas con la célula subiendo y bajando: 1–2–3–5–3–2–1–2 en acordes mayores y dominantes (la 2 es la 9ª), 1–♭3–4–5–4–♭3–1–♭3 en acordes menores y m7♭5 (con ♭5 en vez de 5 en el m7♭5). Si la escala del acorde altera la 2ª o la 4ª, la célula las toma de esa escala.',
+  run: (chart, opt) =>
+    perChord(chart, opt, (cc) => {
+      const c = cc.chord;
+      const minor = qdef(c).family === 'minor' || qdef(c).family === 'halfdim' || qdef(c).family === 'dim';
+      const r = '1';
+      const [, t, f] = arpDegrees(c);
+      const a = minor ? [r, t, scaleStep(c, 4), f] : [r, scaleStep(c, 2), t, f];
+      return fitDegrees(c, [a[0], a[1], a[2], a[3], a[2], a[1], a[0], a[1]], SUBE_BAJA, cc.dur);
+    }),
+};
+
 export const GENERATORS: Generator[] = [
-  guideTones, guideTonesQuarter, arpeggio, arpeggioFrom3, digital, enclosure, bebop, triadPairs, pentatonic, sideSlip, displaced,
+  guideTones, guideTonesQuarter, arpeggio, arpeggioFrom3, digital, enclosure, bebop, triadPairs, pentatonic, sideSlip, displaced, triadLine, triadPlusOne, cells,
 ];
 
 export const generatorById = (id: string) => GENERATORS.find((g) => g.id === id)!;

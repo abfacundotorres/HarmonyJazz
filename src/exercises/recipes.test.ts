@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseChart } from '../theory/chart';
-import { mod, pc } from '../theory/notes';
+import { midi, mod, pc } from '../theory/notes';
 import { GENERATORS, generatorById } from './generators';
 import { analyzeLick } from './lickAnalysis';
 
@@ -100,5 +100,36 @@ describe('las recetas dicen lo que cada generador hace', () => {
     expect(n[0].pitch).toBeNull();
     expect(n[0].dur).toBe(1);
     expect(n[1].start).toBe(1);
+  });
+
+  it('tri: la tríada de cada acorde, 1–3–5–8–5–3–1–3', () => {
+    expect(degrees('tri', 1)).toEqual(['1', '♭3', '5', '1', '5', '♭3', '1', '♭3']);
+    expect(degrees('tri', 2)).toEqual(['1', '3', '5', '1', '5', '3', '1', '3']);
+    expect(degrees('tri', 3)).toEqual(['1', '3', '5', '1', '5', '3', '1', '3']);
+  });
+
+  it('tri1: la tríada más una nota de color, 9ª en los acordes impares y 13ª en los pares', () => {
+    expect(degrees('tri1', 1)).toEqual(['1', '♭3', '5', '9', '5', '♭3', '1', '♭3']);
+    expect(degrees('tri1', 2)).toEqual(['1', '3', '5', '13', '5', '3', '1', '3']);
+    expect(degrees('tri1', 3)).toEqual(['1', '3', '5', '9', '5', '3', '1', '3']);
+  });
+
+  it('cel: 1–2–3–5 en mayor y dominante, 1–♭3–4–5 en menor', () => {
+    expect(degrees('cel', 1)).toEqual(['1', '♭3', '11', '5', '11', '♭3', '1', '♭3']);
+    expect(degrees('cel', 2)).toEqual(['1', '9', '3', '5', '3', '9', '1', '9']);
+    expect(degrees('cel', 3)).toEqual(['1', '9', '3', '5', '3', '9', '1', '9']);
+  });
+
+  it('cel en el m7♭5 usa la ♭5 y en el 7alt toma la 2ª alterada de su escala', () => {
+    const c2 = parseChart('Dm7b5 | G7alt');
+    const rows = (bar: number) => analyzeLick(generatorById('cel').run(c2, OPT), c2).filter((r) => r.bar === bar).map((r) => r.degree);
+    expect(rows(1).slice(0, 4)).toEqual(['1', '♭3', '11', '♭5']);
+    expect(rows(2).slice(0, 4)).toEqual(['1', '♭9', '3', '♭13']);
+  });
+
+  it('tri, tri1 y cel quedan dentro del rango pedido', () => {
+    for (const id of ['tri', 'tri1', 'cel']) {
+      for (const n of generatorById(id).run(chart, OPT)) if (n.pitch) expect(midi(n.pitch)).toBeGreaterThanOrEqual(OPT.low - 1);
+    }
   });
 });

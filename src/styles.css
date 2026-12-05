@@ -1304,3 +1304,15 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 /* Hoy: el ▶ del ejercicio ya hace de viñeta (no se repite con el punto de la lista) */
 .block .bbody li:has(> details.exercise) { list-style: none; }
 .block .bbody ul:has(> li > details.exercise) { padding-left: 4px; }
+
+/* Camino de líneas */
+.lineas .pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.lineas .paso header { display: flex; align-items: center; gap: 10px; }
+.lineas .paso header h3 { margin: 0; flex: 1; }
+.lineas .paso .num { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface-2, var(--surface)); border: 1px solid var(--line, currentColor); font-weight: 700; }
+.lineas .paso .estado { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line, currentColor); }
+.lineas .paso .estado[data-estado='firme'] { background: var(--accent); color: var(--accent-ink, #fff); border-color: var(--accent); }
+.lineas .paso.actual { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lineas .claves { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin: 8px 0; }
+.lineas .claves span { text-align: center; font-size: 0.72rem; padding: 4px 0; border-radius: 4px; border: 1px solid var(--line, currentColor); opacity: 0.6; }
+.lineas .claves span.on { opacity: 1; background: var(--accent); color: var(--accent-ink, #fff); border-color: var(--accent); }
