@@ -86,3 +86,21 @@ test('los acordes corregidos se guardan con el audio y siguen la lectura (Si♭ 
   await page.getByRole('button', { name: 'Borrar los acordes' }).click();
   await expect(page.getByLabel('Acordes del compás 1')).toHaveCount(0);
 });
+
+test('las notas detectadas se leen sobre los acordes del audio', async ({ page }) => {
+  await openAudio(page, await makeWav());
+  await page.getByRole('button', { name: 'Espectrograma' }).click();
+  await abrir(page, 'Compases y marcadores');
+  await page.getByLabel('Tempo en negras por minuto').fill('100');
+  await abrir(page, 'Acordes del audio');
+  const panel = page.locator('details.panel', { hasText: 'Acordes del audio' });
+  await panel.getByRole('button', { name: 'Detectar acordes' }).click();
+  await expect(panel.getByLabel('Acordes del compás 1')).toBeVisible({ timeout: 30_000 });
+  await abrir(page, 'Notas: detectar');
+  await page.getByRole('button', { name: /Detectar notas/ }).click();
+  await expect(page.getByText(/notas detectadas/)).toBeVisible({ timeout: 30_000 });
+  const d = page.locator('details.ideas', { hasText: 'Notas sobre los acordes' });
+  await d.locator('summary').click();
+  await expect(d.getByText(/del acorde, .* tensiones/)).toBeVisible();
+  await expect(d.locator('ol.funciones li').first()).toContainText('sobre');
+});

@@ -194,3 +194,7 @@ Sin verificar: cómo lo muestra cada programa de partituras (MuseScore, Sibelius
 - Tests: `transponerCifrado` (acordes.test.ts), validación de la ficha (audioStore.test.ts) y e2e de ida y vuelta (corregir, recargar, cambiar la lectura, borrar).
 
 Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cromagrama por audio; no se midió el peso en IndexedDB con muchos audios).
+
+## Notas sobre los acordes (Transcribir)
+- `src/transcribe/funciones.ts`: `tramosDeAcordes` (filas guardadas → tramos de tiempo en concierto) y `funciones` (grado/papel de cada nota, tiempo fuerte, anticipación, resumen con guide tones al cambiar de acorde). UI: `NotasSobreAcordes.tsx` bajo «Ideas del solo»; usa los acordes guardados (corregidos) del audio.
+- No verificado con grabaciones reales: depende de que notas y acordes detectados sean buenos.
