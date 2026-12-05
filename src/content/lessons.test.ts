@@ -8,9 +8,9 @@ import { PROGRESSIONS } from './progressions';
 const texts = (l: (typeof LESSONS)[number]) => [l.title, l.summary, ...l.body, ...l.steps, ...l.why, ...l.trumpet, ...(l.listen ?? []), ...l.exercises.map((e) => e.label)];
 
 describe('lecciones', () => {
-  it('hay 12, con ids únicos', () => {
-    expect(LESSONS).toHaveLength(12);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(12);
+  it('hay 15, con ids únicos', () => {
+    expect(LESSONS).toHaveLength(15);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(15);
   });
 
   for (const l of LESSONS) {

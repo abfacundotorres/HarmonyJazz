@@ -3,7 +3,7 @@ import { abrirMenu, expect, irA, openBlock, test } from './helpers';
 const barra = (page: import('@playwright/test').Page) => page.getByRole('navigation', { name: 'Secciones' });
 
 test.describe('menú de pantallas', () => {
-  test('cerrado muestra sólo la pantalla actual; abierto lista las catorce, agrupadas', async ({ page }) => {
+  test('cerrado muestra sólo la pantalla actual; abierto lista todas, agrupadas', async ({ page }) => {
     await page.goto('/#/hoy');
     const boton = page.getByRole('button', { name: /\(menú de pantallas\)$/ });
     await expect(boton).toHaveText(/Plan/);
@@ -13,7 +13,7 @@ test.describe('menú de pantallas', () => {
     await expect(boton).toHaveAttribute('aria-expanded', 'true');
     await expect(barra(page).getByRole('link')).toHaveText([
       'Plan', 'Mi mes', 'Currícula', 'Progreso',
-      'Lecciones', 'Escalas', 'Vocabulario',
+      'Lecciones', 'Camino de líneas', 'Escalas', 'Vocabulario',
       'Play-along', 'Temas', 'Metrónomo',
       'Transcribir', 'Oído', 'Afinador',
       'Ajustes', 'Créditos',

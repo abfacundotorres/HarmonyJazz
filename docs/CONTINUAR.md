@@ -217,3 +217,9 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 
 ## Hoy en pantalla grande
 - `.blocks { align-items: start }`: los bloques cerrados ya no se estiran hasta el alto del abierto (antes quedaban como tarjetas vacías). El ▶ de cada ejercicio hace de viñeta (se quitó el punto de la lista). Se dejó a propósito «Tema de la semana» en el encabezado y en el bloque 3: uno es el dato, el otro la práctica.
+
+## Camino de líneas (paquete 1)
+- Generadores `tri` (tríada 1-3-5-8-5-3-1-3), `tri1` (tríada + 9.ª/13.ª alternando; en 7alt y 7♭13 la «5.ª» ya es la ♭13, así que el color pasa a la 9.ª) y `cel` (1-2-3-5 en mayor/dominante, 1-♭3-4-5 en menor/m7♭5, con la 2.ª y la 4.ª tomadas de la escala del acorde). Guías de práctica en `exerciseGuides.ts`.
+- Tres lecciones nuevas (`triadas-lineas`, `triada-mas-uno`, `celulas-1235`); ahora son 15. Ojo: Hoy rota las lecciones por día (`plan.ts`), así que cambia qué lección toca cada día.
+- `src/content/lineas.ts` + pantalla `#/lineas` (Estudiar → Camino de líneas): 7 pasos en orden (tríadas → tríada+1 → células → arpegios → pentatónicas → pares de tríadas → patrones digitales), estado por paso a partir de `mastery` (firme con 9 tonalidades marcadas), «Para seguir» con el ejercicio menos marcado y la primera tonalidad que falta.
+- Pendiente (paquete 2): Oído para reconocer estos patrones y generador de ejercicios por acorde con partitura. La matriz patrón × tonalidad ya sale en Progreso («Lecciones por tonalidad»), que incluye las lecciones nuevas.

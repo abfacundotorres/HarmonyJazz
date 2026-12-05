@@ -11,7 +11,7 @@ export interface Group {
 
 export const GROUPS: readonly Group[] = [
   { id: 'hoy', label: 'Hoy', pages: [['hoy', 'Plan'], ['mes', 'Mi mes'], ['curricula', 'Currícula'], ['progreso', 'Progreso']] },
-  { id: 'estudiar', label: 'Estudiar', pages: [['lecciones', 'Lecciones'], ['escalas', 'Escalas'], ['vocabulario', 'Vocabulario']] },
+  { id: 'estudiar', label: 'Estudiar', pages: [['lecciones', 'Lecciones'], ['lineas', 'Camino de líneas'], ['escalas', 'Escalas'], ['vocabulario', 'Vocabulario']] },
   { id: 'tocar', label: 'Tocar', pages: [['playalong', 'Play-along'], ['repertorio', 'Temas'], ['metronomo', 'Metrónomo']] },
   { id: 'escuchar', label: 'Escuchar', pages: [['transcribir', 'Transcribir'], ['oido', 'Oído'], ['escucha', 'Afinador']] },
   { id: 'mas', label: 'Más', pages: [['mas', 'Ajustes'], ['creditos', 'Créditos']] },
