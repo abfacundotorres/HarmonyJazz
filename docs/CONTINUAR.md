@@ -223,3 +223,7 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - Tres lecciones nuevas (`triadas-lineas`, `triada-mas-uno`, `celulas-1235`); ahora son 15. Ojo: Hoy rota las lecciones por día (`plan.ts`), así que cambia qué lección toca cada día.
 - `src/content/lineas.ts` + pantalla `#/lineas` (Estudiar → Camino de líneas): 7 pasos en orden (tríadas → tríada+1 → células → arpegios → pentatónicas → pares de tríadas → patrones digitales), estado por paso a partir de `mastery` (firme con 9 tonalidades marcadas), «Para seguir» con el ejercicio menos marcado y la primera tonalidad que falta.
 - Pendiente (paquete 2): Oído para reconocer estos patrones y generador de ejercicios por acorde con partitura. La matriz patrón × tonalidad ya sale en Progreso («Lecciones por tonalidad»), que incluye las lecciones nuevas.
+
+## Camino de líneas (paquete 2)
+- Oído → «Patrones de línea»: suena un acorde (piano) y una línea (trompeta) de `tri`, `tri1`, `cel`, `arp` o `pent` sobre un acorde mayor, menor o dominante al azar; se elige el patrón y las cinco opciones se pueden oír sobre el mismo acorde. Estadística `pt:*`; `sanitizeEarSet` acepta `pat`.
+- Camino de líneas → «Armá tu ejercicio» (`EjercicioPorAcorde.tsx`, `cartaPorAcorde` en `content/lineas.ts`): patrón × tipo de acorde (maj7, m7, 7, m7♭5) × tonalidad o «las doce» (un compás por tonalidad por el ciclo de cuartas), con partitura, play-along y «Salió limpio». Las marcas van con id `libre:patrón:tipo` (no entran al repaso ni a las matrices: sólo muestran la mejor marca ahí).

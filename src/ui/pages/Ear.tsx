@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../../audio/engine';
 import {
-  ALL_ITEMS, CHORD_MODE_LABEL, CHORD_SETS, type ChordMode, type ChordSet, chordId, chordQuestion, GT_DEGREES, GT_DEGREE_LABEL, type GtDegree, PROG_IDS, progId, progQuestion, DICT_DEGREES, DICT_LEN, dictadoQuestion, dictId, type DictQuestion,
+  ALL_ITEMS, CHORD_MODE_LABEL, CHORD_SETS, type ChordMode, type ChordSet, chordId, chordQuestion, GT_DEGREES, GT_DEGREE_LABEL, type GtDegree, PROG_IDS, progId, progQuestion, DICT_DEGREES, DICT_LEN, PATRON_IDS, patronId, patronQuestion, dictadoQuestion, dictId, type DictQuestion,
   type GtQuestion, gtId, guideToneQuestion, INTERVAL_SEMIS, type IntervalMode, intervalId, intervalQuestion, MODE_LABEL, pickItem, type Question, rate, record, type EarStats,
 } from '../../ear/core';
 import { dayNum } from '../../state/progress';
@@ -12,8 +12,8 @@ import { CYCLE_OF_FOURTHS } from '../../theory/chart';
 import { BB_TRUMPET, INTERVAL, type Note, noteName, parseNote, simplify, transposeNote } from '../../theory/notes';
 import { useSettings } from '../hooks';
 
-type Kind = 'int' | 'chord' | 'prog' | 'dict' | 'gt';
-const KINDS: [Kind, string][] = [['int', 'Intervalos'], ['chord', 'Calidades de acorde'], ['prog', 'Progresiones'], ['dict', 'Dictado melódico'], ['gt', 'Guide tones']];
+type Kind = 'int' | 'chord' | 'prog' | 'pat' | 'dict' | 'gt';
+const KINDS: [Kind, string][] = [['int', 'Intervalos'], ['chord', 'Calidades de acorde'], ['prog', 'Progresiones'], ['pat', 'Patrones de línea'], ['dict', 'Dictado melódico'], ['gt', 'Guide tones']];
 type IntMode = IntervalMode | 'mix';
 type ChMode = ChordMode | 'mix';
 
@@ -80,6 +80,9 @@ export function Ear() {
       item = pickItem(ids, stats, rng.current, last.current);
       const [, m, s] = item.split(':');
       question = intervalQuestion(m as IntervalMode, Number(s), rng.current);
+    } else if (k === 'pat') {
+      item = pickItem(PATRON_IDS.map(patronId), stats, rng.current, last.current);
+      question = patronQuestion(item.slice(3), rng.current);
     } else if (k === 'prog') {
       item = pickItem(PROG_IDS.map(progId), stats, rng.current, last.current);
       question = progQuestion(item.slice(2), rng.current);
@@ -180,6 +183,11 @@ export function Ear() {
         {kind === 'prog' && (
           <p className="muted" style={{ marginTop: 8 }}>
             Suena una progresión de cuatro o tres acordes en una tonalidad al azar (bajo y acorde en el piano). Elegí cuál es: lo que importa es el movimiento, no la tonalidad.
+          </p>
+        )}
+        {kind === 'pat' && (
+          <p className="muted" style={{ marginTop: 8 }}>
+            Suena un acorde (piano) y la trompeta toca una línea sobre él: tríada, tríada + 1, célula 1-2-3-5 (mayor) o 1-♭3-4-5 (menor), arpegio de 7ª o pentatónica. Elegí cuál es: son los patrones del Camino de líneas.
           </p>
         )}
         {kind === 'dict' && (

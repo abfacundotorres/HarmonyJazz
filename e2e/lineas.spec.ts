@@ -35,3 +35,20 @@ test.describe('camino de líneas', () => {
     }
   });
 });
+
+test('«Armá tu ejercicio»: elegís patrón, acorde y tonalidad, y sale la línea; con «las doce» recorre todas', async ({ page }) => {
+  await page.goto('/#/lineas');
+  const sec = page.locator('#por-acorde');
+  await expect(sec.getByRole('heading', { name: 'Armá tu ejercicio' })).toBeVisible();
+  await sec.locator('.formgrid select').nth(0).selectOption('cel');
+  await sec.locator('.formgrid select').nth(1).selectOption('m7');
+  await sec.locator('.formgrid select').nth(2).selectOption('D');
+  await expect(sec.getByRole('heading', { name: /Células 1-2-3-5.* sobre menor \(m7\)/ })).toBeVisible();
+  await expect(sec.locator('svg').first()).toBeVisible({ timeout: 15_000 });
+  await expect(sec.getByText(/tonalidades dominadas/)).toBeVisible();
+  // por las doce: se marca para «todas»
+  await sec.locator('.formgrid select').nth(2).selectOption('doce');
+  await expect(sec.getByRole('button', { name: /Salió limpio a \d+ bpm \(todas las tonalidades\)/ })).toBeVisible();
+  await sec.getByRole('button', { name: /Salió limpio/ }).click();
+  await expect(sec.getByText(/Mejor marca: \d+ bpm/)).toBeVisible();
+});

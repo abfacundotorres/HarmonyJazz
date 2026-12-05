@@ -54,3 +54,34 @@ describe('camino de líneas', () => {
     expect(proximoPaso(estadoPasos(todo))).toBeNull();
   });
 });
+
+describe('ejercicio por acorde', () => {
+  it('una tonalidad: cuatro compases del mismo acorde', async () => {
+    const { cartaPorAcorde } = await import('./lineas');
+    expect(cartaPorAcorde('m7', 'D')).toBe('Dm7 | Dm7 | Dm7 | Dm7');
+    expect(cartaPorAcorde('7', 'Bb')).toBe('Bb7 | Bb7 | Bb7 | Bb7');
+  });
+
+  it('las doce: un compás por tonalidad, por el ciclo de cuartas', async () => {
+    const { cartaPorAcorde } = await import('./lineas');
+    const c = cartaPorAcorde('maj7', 'doce').split(' | ');
+    expect(c).toHaveLength(12);
+    expect(c.slice(0, 3)).toEqual(['Cmaj7', 'Fmaj7', 'Bbmaj7']);
+  });
+
+  it('todos los patrones y tipos generan una línea sin huecos sobre su carta', async () => {
+    const { cartaPorAcorde, PATRONES_LIBRES, TIPOS_ACORDE } = await import('./lineas');
+    const { parseChart } = await import('../theory/chart');
+    const { generatorById } = await import('../exercises/generators');
+    for (const p of PATRONES_LIBRES) {
+      for (const t of TIPOS_ACORDE) {
+        for (const raiz of ['C', 'F#', 'doce'] as const) {
+          const chart = parseChart(cartaPorAcorde(t.id, raiz));
+          const notes = generatorById(p).run(chart, { low: 55, high: 77 });
+          const total = notes.reduce((a, n) => a + n.dur, 0);
+          expect(total, `${p} ${t.id} ${raiz}`).toBe(chart.bars * 8);
+        }
+      }
+    }
+  });
+});
