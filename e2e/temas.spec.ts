@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test } from './helpers';
+import { abrirSeccion, expect, test } from './helpers';
 
 const axeSrc = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const THEMES = ['vintage', 'club', 'partitura', 'bn-azul', 'bn-naranja', 'bn-rojo', 'oled', 'verde-estudio', 'noche-azul', 'alto-contraste'];
@@ -8,6 +8,7 @@ const ROUTES = ['#/hoy', '#/mas', '#/playalong', '#/lecciones/guide-tones', '#/e
 
 test('el tema se elige en Más, se aplica al instante y se recuerda al recargar', async ({ page }) => {
   await page.goto('/#/mas');
+  await abrirSeccion(page, 'Apariencia');
   const html = page.locator('html');
   await expect(html).not.toHaveAttribute('data-theme', /.+/);
   await page.getByRole('radio', { name: 'Blue Note · azul' }).click();
@@ -22,6 +23,7 @@ test('el tema se elige en Más, se aplica al instante y se recuerda al recargar'
 
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'bn-azul');
+  await abrirSeccion(page, 'Apariencia'); // al recargar, la sección vuelve a arrancar cerrada en el celular
   await expect(page.getByRole('radio', { name: 'Blue Note · azul' })).toHaveAttribute('aria-checked', 'true');
 
   await page.getByRole('radio', { name: 'Papel de partitura' }).click();
@@ -74,6 +76,7 @@ for (const theme of THEMES.filter((t) => !['vintage', 'club'].includes(t))) {
 
 test('los temas nuevos se eligen en Más: negro puro, estudio verde, noche azul y alto contraste', async ({ page }) => {
   await page.goto('/#/mas');
+  await abrirSeccion(page, 'Apariencia');
   const html = page.locator('html');
   const casos: [string, string, string][] = [
     ['Negro puro', 'oled', 'rgb(0, 0, 0)'],

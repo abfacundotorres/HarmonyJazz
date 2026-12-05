@@ -1,4 +1,4 @@
-import { expect, test } from './helpers';
+import { abrirSeccion, expect, test } from './helpers';
 
 test.describe('copia de seguridad', () => {
   const card = (page: import('@playwright/test').Page) => page.locator('.card', { has: page.getByRole('heading', { name: 'Copia de seguridad' }) });
@@ -94,6 +94,7 @@ test.describe('modo atril', () => {
 test.describe('modo atril: el tamaño de la letra está en Ajustes y la pantalla es para la grilla', () => {
   test('el tamaño se cambia en Más → Ajustes y el atril lo usa', async ({ page }) => {
     await page.goto('/#/mas');
+    await abrirSeccion(page, 'Modo atril');
     const barra = page.getByLabel('Tamaño de la letra del atril');
     await barra.fill('3');
     await expect(page.getByText('Tamaño de la letra del atril: 3.0')).toBeVisible();

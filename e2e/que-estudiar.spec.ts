@@ -1,4 +1,4 @@
-import { expect, test } from './helpers';
+import { abrirSeccion, expect, test } from './helpers';
 import type { Page } from '@playwright/test';
 
 // Qué estudiar: los standards más repetidos en cuatro listas, en etapas; dice cuáles ya están en Mis temas y lleva a buscar el resto en la
@@ -48,6 +48,7 @@ test.describe('qué estudiar', () => {
   test('los créditos citan las listas de las que sale', async ({ page }) => {
     await page.goto('/#/creditos');
     await expect(page.getByRole('heading', { name: 'Listas de temas para estudiar' })).toBeVisible();
+    await abrirSeccion(page, 'Listas de temas para estudiar');
     await expect(page.getByRole('link', { name: /JazzFuel/ })).toBeVisible();
   });
 });
