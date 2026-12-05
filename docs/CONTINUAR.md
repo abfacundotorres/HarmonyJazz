@@ -214,3 +214,6 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 ## Secciones plegables (celular)
 - `Plegable.tsx`: tarjeta con título que se pliega; abierta en pantalla ancha (≥720 px), cerrada en el celular salvo `abierta`. Usada en Créditos (todas las secciones), Progreso (matrices de lecciones y escalas) y Ajustes (Apariencia, Modo atril). Copia de seguridad, Cómo se lee y Sonido siguen abiertas.
 - Alturas a 390 px de ancho: Créditos 3395 → 943, Más 2297 → 1675, Progreso (vacío) 1935 → 844. Los e2e corren a 390 px: usar `abrirSeccion(page, 'Título')` de `e2e/helpers.ts`.
+
+## Hoy en pantalla grande
+- `.blocks { align-items: start }`: los bloques cerrados ya no se estiran hasta el alto del abierto (antes quedaban como tarjetas vacías). El ▶ de cada ejercicio hace de viñeta (se quitó el punto de la lista). Se dejó a propósito «Tema de la semana» en el encabezado y en el bloque 3: uno es el dato, el otro la práctica.
