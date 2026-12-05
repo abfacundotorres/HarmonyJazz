@@ -1244,3 +1244,28 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
   border-radius: 2px 2px 0 0;
   opacity: 0.8;
 }
+
+/* «Acordes del audio»: un casillero por compás; los dudosos y los que no se entienden se marcan */
+.compases-acordes {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.compases-acordes li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.compases-acordes input {
+  width: 100%;
+  min-width: 0;
+}
+.compases-acordes li.dudoso input {
+  outline: 2px dashed var(--accent, currentColor);
+}
+.compases-acordes input[aria-invalid='true'] {
+  outline: 2px solid #c0392b;
+}

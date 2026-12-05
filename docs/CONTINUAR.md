@@ -157,3 +157,15 @@ Sin verificar: con grabaciones reales (los umbrales salen de pruebas sintéticas
 - Tests `ideas.test.ts` (12) y e2e `ideas-solo.spec.ts`. Capturas 390×844 y 1440×900 revisadas.
 
 Sin verificar: con solos reales (los umbrales salen de fixtures sintéticos; los errores de transcripción generan motivos falsos o los esconden); no relaciona las notas con acordes (eso viene con acordes y forma).
+
+## Acordes del audio (PR 1 de «acordes y forma»)
+
+`src/transcribe/acordes.ts` + `Acordes.tsx` (panel «Acordes del audio») + `src/separar/mono.ts`.
+- Por cada tiempo de la grilla: espectro (ventana de 8192 muestras, o 4096 si el tiempo dura < 0,7 s) → picos con frecuencia refinada → cromagrama (12 notas) y cromagrama de graves. Se estima la afinación del disco (promedio circular de lo que cada pico se aparta de su nota; si no se juntan, 0) y se compensa. Los picos que son 3.er o 5.º armónico de otro más fuerte y grave se atenúan (si no, un si grave «suena» a fa♯ y un m7♭5 parece m7).
+- Plantillas: maj7, 7, m7, m7b5, dim7 y tríadas (con un prior a favor de las séptimas), coseno + bonus por el bajo en la raíz; Viterbi con costo por cambiar de acorde (menos en el primer tiempo). Los tiempos con energía < 10 % de la típica mantienen el acorde. Confianza = margen sobre las raíces distintas (< 0,12 se marca «dudoso»).
+- Los tiempos se juntan en lo que admite el cifrado (1–4 acordes en 4/4; 1–3 en 3/4). Sólo grillas de 3 o 4 tiempos. Nombres con bemoles, en concierto.
+- Fuente: si el tema está separado, «Otros» + «Bajo» (sin batería ni voz); si no, la mezcla. Corre en el hilo principal pero cediendo cada 12 tiempos.
+- UI: un casillero por compás (editable, valida cada acorde con `parseChord`), clic en el número lleva al compás, «Pasar a Mis temas» crea un tema propio (`validateTune`) con el tempo de la grilla. Lo editado no se guarda al cerrar.
+- Tests: `acordes.test.ts` (9: ii–V–I sintético, disco +35 ¢ con ruido, otro timbre con voicings sin quinta, 3/4, tramo, cifrado válido) y e2e `acordes-audio.spec.ts`. Capturas revisadas.
+
+Sin verificar: con grabaciones reales (los fixtures son síntesis con parciales armónicos; en discos reales la batería, el solista, el rubato y los voicings densos bajan la precisión); la detección de séptimas/extensiones es el punto débil conocido. Falta el PR 2: la forma (A/B, coros) que usa esto.
