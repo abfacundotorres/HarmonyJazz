@@ -10,6 +10,7 @@ import { usePersistent } from '../../../state/storage';
 import { Separar } from './Separar';
 import { RevisarNotas } from './RevisarNotas';
 import { IdeasSolo } from './IdeasSolo';
+import { Acordes } from './Acordes';
 import { aWav, mezclar, PISTAS, TODAS, type Ganancias, type Separado } from '../../../separar/mezcla';
 import { elegirSolista } from '../../../transcribe/melodia';
 import { aFrecuenciaDelModelo, notasConModelo } from '../../../transcribe/modelo';
@@ -1018,6 +1019,21 @@ function Loaded({
 
       <Panel title="Separar instrumentos" open={!!pistas.sep}>
         <Separar pistaId={pistaId} original={original} tramo={region} usando={usando} aplicar={aplicarMezcla} {...pistas} />
+      </Panel>
+
+      <Panel title="Acordes del audio">
+        <Acordes
+          mono={engine.analysis?.mono ?? null}
+          sampleRate={engine.analysis?.sampleRate ?? 11025}
+          sep={pistas.sep}
+          grid={grid}
+          region={region}
+          duration={duration}
+          nombre={meta.name}
+          tunes={lib.tunes}
+          setTunes={(tunes) => setLib({ tunes })}
+          onIr={seek}
+        />
       </Panel>
 
       <Panel title="Aislar solista (si dudás de las notas)">
