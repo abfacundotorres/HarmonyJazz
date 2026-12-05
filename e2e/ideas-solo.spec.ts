@@ -6,7 +6,7 @@ test('«Ideas del solo» resume lo detectado y se puede ir a cada motivo', async
   await page.locator('details.panel', { hasText: 'Notas: detectar' }).locator('summary').first().click();
   await page.getByRole('button', { name: /Detectar notas/ }).click();
   await expect(page.getByText(/notas detectadas/)).toBeVisible({ timeout: 30_000 });
-  const ideas = page.locator('details.ideas');
+  const ideas = page.locator('details.ideas', { hasText: 'Ideas del solo' });
   await ideas.locator('summary').click();
   await expect(ideas.getByText(/notas en \d+ frases? ·/)).toBeVisible();
   await expect(ideas.getByText(/Registro: de .* a /)).toBeVisible();
