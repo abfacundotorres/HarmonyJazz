@@ -5,6 +5,7 @@ import { usePersistent } from '../../state/storage';
 import { EarReview, useEarReview } from '../components/EarReview';
 import { RepertorioReview, useRepasoRepertorio } from '../components/RepertorioReview';
 import { ReviewList } from '../components/ReviewList';
+import { TranscribirProgreso } from '../components/TranscribirProgreso';
 import { useMastery, useReading, useSeen, useTemasDeRepertorio } from '../hooks';
 import { lessonRows, phraseNames, scaleRows, showable } from '../progressItems';
 
@@ -114,7 +115,7 @@ export function Progress() {
     <div className="page progress">
       <section className="card">
         <h2>Tu progreso</h2>
-        <p className="muted">Lo que marcás con «Salió limpio» en Lecciones, Escalas y Vocabulario y lo que fallás en Oído: qué repasar y qué tonalidades trabajaste menos.</p>
+        <p className="muted">Lo que marcás con «Salió limpio» en Lecciones, Escalas y Vocabulario lo que fallás en Oído y lo que trabajás en Transcribir: qué repasar y qué tonalidades trabajaste menos.</p>
       </section>
 
       <section className="card" id="repaso">
@@ -133,6 +134,8 @@ export function Progress() {
         {ear.due && <EarReview review={ear.review} />}
         {rpt.due && <RepertorioReview items={rpt.items} />}
       </section>
+
+      <TranscribirProgreso />
 
       <section className="card">
         <h3>Balance por tonalidad</h3>
