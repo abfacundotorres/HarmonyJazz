@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DOMINIO_PUBLICO } from '../../content/dominioPublico';
 import { FUENTES } from '../../content/estudio';
+import { Plegable } from '../components/Plegable';
 
 const ext = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
@@ -25,8 +26,7 @@ export function Credits() {
         </p>
       </section>
 
-      <section className="card">
-        <h3>Sonido</h3>
+      <Plegable titulo="Sonido">
         <ul>
           <li>
             <b>Piano:</b> Salamander Grand Piano V3, de Alexander Holm.{' '}
@@ -47,10 +47,9 @@ export function Credits() {
             <a href="https://creativecommons.org/licenses/by-sa/4.0/" {...ext}>CC BY-SA 4.0</a>. Se recortaron seis golpes, se les reconstruyó el pico recortado y se igualó el nivel; las muestras adaptadas conservan esa licencia.
           </li>
         </ul>
-      </section>
+      </Plegable>
 
-      <section className="card" id="dominio-publico">
-        <h3>Temas de dominio público</h3>
+      <Plegable id="dominio-publico" titulo="Temas de dominio público">
         <p>
           En Play-along hay unos pocos temas tradicionales de dominio público: la composición es anónima y de más de un siglo, o es libre en EE. UU. (publicada hasta 1930)
           y sus autores murieron hace más de 70 años. Se incluye <b>sólo la armonía</b>, sin melodía ni letra, y es una <b>armonización propia, escrita de memoria y sin verificar</b>
@@ -63,10 +62,9 @@ export function Credits() {
             </li>
           ))}
         </ul>
-      </section>
+      </Plegable>
 
-      <section className="card" id="listas-de-estudio">
-        <h3>Listas de temas para estudiar</h3>
+      <Plegable id="listas-de-estudio" titulo="Listas de temas para estudiar">
         <p>
           «Qué estudiar y en qué orden» (Mi repertorio) toma de estas cuatro listas publicadas <b>sólo los títulos y compositores</b> de los temas y cuántas listas coinciden en cada uno.
           No incluye acordes, melodías ni textos de esas páginas. El orden en etapas es criterio propio de la app.
@@ -78,28 +76,25 @@ export function Credits() {
             </li>
           ))}
         </ul>
-      </section>
+      </Plegable>
 
-      <section className="card">
-        <h3>Transcripción con modelo de IA</h3>
+      <Plegable titulo="Transcripción con modelo de IA">
         <p>
           «Aislar solista con el modelo» (Transcribir) usa <b>Basic Pitch</b>, de Spotify (Copyright Spotify AB; paquete <code>@spotify/basic-pitch</code>), bajo la{' '}
           <a href="https://www.apache.org/licenses/LICENSE-2.0" {...ext}>licencia Apache 2.0</a>, con TensorFlow.js (Apache 2.0). El modelo se distribuye con la app y corre en este aparato:
           el audio no se envía a ningún lado. <a href="./licenses/BasicPitch-Apache-2.0.txt" {...ext}>Texto de la licencia</a>.
         </p>
-      </section>
+      </Plegable>
 
-      <section className="card">
-        <h3>Separar instrumentos</h3>
+      <Plegable titulo="Separar instrumentos">
         <p>
           «Separar instrumentos» (Transcribir) usa el motor <b>ONNX Runtime Web</b> (Microsoft, licencia MIT) y código adaptado de la librería <b>demucs-web</b> (Copyright 2024, licencia MIT; <a href="./licenses/demucs-web-MIT.txt" {...ext}>texto</a>), que ejecutan
           <b> HTDemucs</b> (Meta, licencia MIT). El modelo <b>no viene con la app</b>: lo elige el usuario y queda sólo en su navegador; todo corre en el aparato y el audio no
           se envía a ningún lado.
         </p>
-      </section>
+      </Plegable>
 
-      <section className="card">
-        <h3>Tipografía</h3>
+      <Plegable titulo="Tipografía">
         <p>
           Los títulos usan <b>DM Serif Display</b>. Copyright 2014–2017 Adobe Systems Incorporated (nombre reservado "Source") y 2019 Google LLC, bajo la{' '}
           <a href="https://openfontlicense.org/" {...ext}>SIL Open Font License 1.1</a>. Se distribuye con la app a través del paquete <code>@fontsource/dm-serif-display</code>.{' '}
@@ -111,14 +106,13 @@ export function Credits() {
           <a href="./licenses/Barlow-Condensed-OFL.txt" {...ext}>licencia</a>) en los temas Blue Note, y <b>Libre Baskerville</b> (Copyright 2012 The Libre Baskerville Project Authors; paquete{' '}
           <code>@fontsource/libre-baskerville</code>; <a href="./licenses/Libre-Baskerville-OFL.txt" {...ext}>licencia</a>) en el tema Papel de partitura.
         </p>
-      </section>
+      </Plegable>
 
-      <section className="card">
-        <h3>Programas</h3>
+      <Plegable titulo="Programas">
         <p>
           La app está hecha con React, Vite, Tone.js (síntesis y reproducción) y abcjs (partituras), todos de código abierto con licencia MIT.
         </p>
-      </section>
+      </Plegable>
 
       <section className="card">
         <details onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>

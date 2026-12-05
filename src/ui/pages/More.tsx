@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Plegable } from '../components/Plegable';
 import { BackupCard } from '../components/BackupCard';
 import { ThemeCard } from '../components/ThemeCard';
 import { ATRIL_SIZE, clampAtrilSize } from '../../state/atril';
@@ -117,8 +118,7 @@ export function More() {
         </p>
       </section>
 
-      <section className="card" id="atril">
-        <h2 className="h3like">Modo atril</h2>
+      <Plegable id="atril" titulo="Modo atril" nivel={2}>
         <div className="settingslist">
           <label>
             Tamaño de la letra del atril: {size.toFixed(1)}
@@ -134,7 +134,7 @@ export function More() {
           <span>A-7</span>
         </div>
         <p className="muted small">Así se ven los acordes en el modo atril del Play-along (pantalla completa para leer a distancia). Cuanto más grande, menos compases entran.</p>
-      </section>
+      </Plegable>
 
       <BackupCard />
     </div>
