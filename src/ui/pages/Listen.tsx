@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { engine } from '../../audio/engine';
 import { listen, MicListener, PitchFrame } from '../../pitch/mic';
 import { byDay, type LongNote, trend } from '../../state/longnotes';
+import { lectura } from '../../pitch/afinador';
 import { freqToMidi, midiName } from '../../theory/notes';
 import { useReading, useSettings } from '../hooks';
 import { useWakeLock } from '../wakeLock';
@@ -90,6 +91,7 @@ export function Listen() {
   const m = frame?.midi ?? null;
   const n = m !== null ? Math.round(m) : null;
   const cents = m !== null && n !== null ? Math.round((m - n) * 100) : 0;
+  const lec = m !== null ? lectura(m, writtenOffset) : null;
 
   return (
     <div className="page listen-page">
@@ -115,6 +117,11 @@ export function Listen() {
               {n !== null && <b style={{ left: `${50 + cents}%` }} />}
             </div>
             <div className="cents">{n !== null ? `${cents > 0 ? '+' : ''}${cents} cents` : ''}</div>
+            {lec?.vecina && (
+              <div className="muted small" role="status">
+                También: {lec.vecina.nombre} {lec.vecina.cents > 0 ? '+' : ''}{lec.vecina.cents} cents ({lec.vecina.cents > 0 ? 'alta' : 'baja'})
+              </div>
+            )}
           </div>
         </div>
         <div className="row">
