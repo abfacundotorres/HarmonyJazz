@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { engine } from '../../audio/engine';
 import { listen, MicListener, PitchFrame } from '../../pitch/mic';
 import { byDay, type LongNote, trend } from '../../state/longnotes';
-import { lectura } from '../../pitch/afinador';
+import { anguloAguja, estado, lectura } from '../../pitch/afinador';
+import { Velocimetro } from '../components/Velocimetro';
 import { freqToMidi, midiName } from '../../theory/notes';
 import { useReading, useSettings } from '../hooks';
 import { useWakeLock } from '../wakeLock';
@@ -92,6 +93,7 @@ export function Listen() {
   const n = m !== null ? Math.round(m) : null;
   const cents = m !== null && n !== null ? Math.round((m - n) * 100) : 0;
   const lec = m !== null ? lectura(m, writtenOffset) : null;
+  const est = estado(n !== null ? cents : null);
 
   return (
     <div className="page listen-page">
@@ -101,21 +103,13 @@ export function Listen() {
           {on ? <button onClick={stop}>Apagar</button> : <button className="primary" onClick={start}>Activar micrófono</button>}
         </header>
         {error && <p className="error">{error}</p>}
-        <div className={`dial ${n === null ? 'idle' : Math.abs(cents) <= 5 ? 'good' : Math.abs(cents) <= 15 ? 'ok' : 'bad'}`}>
+        <div className={`dial ${est}`}>
           <div className="note">{n !== null ? midiName(n + writtenOffset, false) : '—'}</div>
           <div className="octave muted">
             {n !== null ? `${view === 'Bb' ? 'escrita' : 'concierto'} · ${midiName(n + writtenOffset)} · ${frame?.freq?.toFixed(1)} Hz` : on ? 'Tocá una nota' : 'Micrófono apagado'}
           </div>
           <div className="meter">
-            <div className="scale">
-              <span>−50</span>
-              <span>0</span>
-              <span>+50</span>
-            </div>
-            <div className="track">
-              <i className="zero" />
-              {n !== null && <b style={{ left: `${50 + cents}%` }} />}
-            </div>
+            <Velocimetro grados={anguloAguja(n !== null ? cents : null)} estado={est} />
             <div className="cents">{n !== null ? `${cents > 0 ? '+' : ''}${cents} cents` : ''}</div>
             {lec?.vecina && (
               <div className="muted small" role="status">

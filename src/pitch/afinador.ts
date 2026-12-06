@@ -17,3 +17,17 @@ export function lectura(midi: number, offset: number): Lectura {
   const v = cents > 0 ? n + 1 : n - 1;
   return { nombre, cents, vecina: { nombre: midiName(v + offset, false), cents: Math.round((midi - v) * 100) } };
 }
+
+export type Estado = 'idle' | 'perfect' | 'good' | 'ok' | 'bad';
+
+/** Qué tan afinado está: perfecta ≤ 5 cents, buena ≤ 10, pasable ≤ 15, fuera de eso mal. */
+export function estado(cents: number | null): Estado {
+  if (cents === null) return 'idle';
+  const a = Math.abs(cents);
+  return a <= 5 ? 'perfect' : a <= 10 ? 'good' : a <= 15 ? 'ok' : 'bad';
+}
+
+/** Ángulo de la aguja en grados: −50 cents = −70°, 0 = vertical, +50 cents = +70° (más allá se queda en el tope). */
+export function anguloAguja(cents: number | null): number {
+  return (Math.max(-50, Math.min(50, cents ?? 0)) * 70) / 50;
+}
