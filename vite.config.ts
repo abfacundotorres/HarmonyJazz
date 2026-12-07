@@ -47,7 +47,7 @@ const csp = (): Plugin => ({
  */
 /** Lo de la IA (motores y modelos) que no entra en la instalación; ver `offline`. */
 const IA_RUTAS = /^(ort|models\/basic-pitch)\//;
-const IA_PAQUETES = /node_modules\/(@spotify\/basic-pitch|@tensorflow|onnxruntime-web)\//;
+const IA_PAQUETES = /node_modules\/(@spotify\/basic-pitch|@tensorflow|onnxruntime-web|pdfjs-dist)\//;
 
 const offline = (): Plugin => {
   let cfg: ResolvedConfig;
@@ -74,7 +74,7 @@ const offline = (): Plugin => {
       // lo de la IA (motor de «Separar instrumentos», TensorFlow.js de «Aislar solista», sus workers y modelos: varios MB) no entra en la
       // instalación: el service worker lo guarda la primera vez que se usa
       const ia = Object.entries(bundle)
-        .filter(([k, b]) => /\.worker-|ort-wasm/.test(k) || (b.type === 'chunk' && !b.isEntry && b.moduleIds.some((m) => IA_PAQUETES.test(m))))
+        .filter(([k, b]) => /\.worker-|ort-wasm|pdf\.worker/.test(k) || (b.type === 'chunk' && !b.isEntry && b.moduleIds.some((m) => IA_PAQUETES.test(m))))
         .map(([k]) => k);
       const esIA = (f: string) => ia.includes(f) || IA_RUTAS.test(f);
       const files = [...new Set(['./', 'index.html', ...Object.keys(bundle), ...pub.map((f) => f.rel)])].filter((f) => f !== 'sw.js' && !esIA(f)).sort();
