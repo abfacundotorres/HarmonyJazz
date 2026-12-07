@@ -1330,7 +1330,7 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .velo .marca.cero { stroke: var(--text); stroke-width: 2.6; }
 .velo .rotulo { fill: var(--muted); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .velo .extremo { fill: var(--muted); font-size: 9.5px; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
-.velo .aguja { transform-box: view-box; transform-origin: 120px 118px; transition: transform .09s linear; }
+.velo .aguja { transform-box: view-box; transform-origin: 120px 118px; transition: transform .12s ease-out; }
 .velo .aguja .cuerpo, .velo .aguja .cola { fill: var(--accent); stroke: var(--surface); stroke-width: .6; stroke-linejoin: round; }
 .velo .eje { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
 .velo .eje-centro { fill: var(--accent); }

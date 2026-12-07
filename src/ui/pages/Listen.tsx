@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { engine } from '../../audio/engine';
 import { listen, MicListener, PitchFrame } from '../../pitch/mic';
 import { byDay, type LongNote, trend } from '../../state/longnotes';
-import { anguloAguja, estado, lectura } from '../../pitch/afinador';
+import { anguloAguja, estado, lectura, Suavizador } from '../../pitch/afinador';
 import { Velocimetro } from '../components/Velocimetro';
 import { freqToMidi, midiName } from '../../theory/notes';
 import { useReading, useSettings } from '../hooks';
@@ -25,6 +25,7 @@ export function Listen() {
   const [hold, setHold] = useState<{ note: number; cents: number[]; start: number } | null>(null);
   const [results, setResults] = useState<{ note: string; secs: number; spread: number; offset: number }[]>([]);
   const mic = useRef<MicListener | null>(null);
+  const suave = useRef(new Suavizador());
   const holdRef = useRef(hold);
   holdRef.current = hold;
 
@@ -45,7 +46,8 @@ export function Listen() {
   const onFrame = (raw: PitchFrame) => {
     // el detector mide contra La = 440: se corrige a la afinación elegida
     const f = raw.freq && raw.midi !== null ? { ...raw, midi: freqToMidi((raw.freq * 440) / a4Ref.current) } : raw;
-    setFrame(f);
+    // la pantalla (nota, cents, aguja) usa la altura suavizada; las notas largas miden con la altura sin suavizar
+    setFrame({ ...f, midi: suave.current.push(f.midi) });
     const h = holdRef.current;
     if (f.midi === null) {
       if (h && performance.now() - h.start > 1500 && h.cents.length > 30) finishHold(h);
