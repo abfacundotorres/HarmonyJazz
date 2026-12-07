@@ -1,8 +1,9 @@
 import type { Estado } from '../../pitch/afinador';
 
-const CX = 100;
-const CY = 100;
-const R = 84;
+const CX = 120;
+const CY = 118;
+const R = 100;
+const ANCHO = 15;
 /** grados desde la vertical (−70 … +70) → punto sobre un círculo de radio r */
 const punto = (g: number, r: number) => {
   const a = (g * Math.PI) / 180;
@@ -26,39 +27,48 @@ const ZONAS: { de: number; a: number; clase: string }[] = [
   { de: 10, a: 15, clase: 'ok' },
   { de: 15, a: 50, clase: 'bad' },
 ];
-const MARCAS = [-50, -40, -30, -20, -10, 0, 10, 20, 30, 40, 50];
+/** marcas cada 5 cents; las de cada 10 son más largas */
+const MARCAS = Array.from({ length: 21 }, (_, i) => -50 + i * 5);
+const ROTULOS = [-50, -25, 0, 25, 50];
 
-/** Velocímetro del afinador: la aguja va de izquierda (bajo) a derecha (alto) y la nota justa está en el centro. */
+/** Velocímetro del afinador: la aguja va de izquierda (baja) a derecha (alta) y la nota justa está en el centro. */
 export function Velocimetro({ grados, estado }: { grados: number; estado: Estado }) {
   return (
-    <svg className={`velo ${estado}`} viewBox="0 0 200 118" role="img" aria-label="Velocímetro de afinación: bajo a la izquierda, alto a la derecha, nota justa en el centro">
+    <svg className={`velo ${estado}`} viewBox="0 0 240 142" role="img" aria-label="Velocímetro de afinación: bajo a la izquierda, alto a la derecha, nota justa en el centro">
       <defs>
         <radialGradient id="velo-halo">
           <stop offset="0%" className="h0" />
           <stop offset="100%" className="h1" />
         </radialGradient>
       </defs>
-      <circle className="halo" cx={CX} cy={CY - R + 4} r="34" fill="url(#velo-halo)" />
+      {/* cuadrante con borde */}
+      <path className="borde" d={arco(deg(-50) - 9, deg(50) + 9, R + ANCHO / 2 + 10)} />
+      <circle className="halo" cx={CX} cy={CY - R} r="46" fill="url(#velo-halo)" />
       {ZONAS.map((z) => (
         <path key={`${z.de}:${z.a}`} className={`zona ${z.clase}`} d={arco(deg(z.de), deg(z.a), R)} />
       ))}
       {MARCAS.map((c) => {
-        const [x1, y1] = punto(deg(c), R - 8);
-        const [x2, y2] = punto(deg(c), R + 5);
-        return <line key={c} className={`marca ${c === 0 ? 'cero' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2} />;
+        const mayor = c % 10 === 0;
+        const [x1, y1] = punto(deg(c), R - ANCHO / 2 - (mayor ? 9 : 5));
+        const [x2, y2] = punto(deg(c), R - ANCHO / 2 - 1);
+        return <line key={c} className={`marca ${mayor ? 'mayor' : ''} ${c === 0 ? 'cero' : ''}`} x1={x1} y1={y1} x2={x2} y2={y2} />;
       })}
-      {[-50, 0, 50].map((c) => {
-        const [x, y] = punto(deg(c), R - 18);
+      {ROTULOS.map((c) => {
+        const [x, y] = punto(deg(c), R - ANCHO / 2 - 20);
         return (
           <text key={c} className="rotulo" x={x} y={y + 3} textAnchor="middle">
-            {c > 0 ? `+${c}` : c}
+            {c > 0 ? `+${c}` : c < 0 ? `−${-c}` : c}
           </text>
         );
       })}
+      <text className="extremo" x={CX - 62} y={CY + 17} textAnchor="end">♭ baja</text>
+      <text className="extremo" x={CX + 62} y={CY + 17} textAnchor="start">alta ♯</text>
       <g className="aguja" style={{ transform: `rotate(${grados}deg)` }}>
-        <line x1={CX} y1={CY} x2={CX} y2={CY - R + 4} />
-        <circle cx={CX} cy={CY} r="6" />
+        <polygon className="cuerpo" points={`${CX - 4.4},${CY} ${CX + 4.4},${CY} ${CX + 1.5},${CY - R + ANCHO / 2 + 2} ${CX - 1.5},${CY - R + ANCHO / 2 + 2}`} />
+        <polygon className="cola" points={`${CX - 4.4},${CY} ${CX + 4.4},${CY} ${CX + 2.6},${CY + 13} ${CX - 2.6},${CY + 13}`} />
       </g>
+      <circle className="eje" cx={CX} cy={CY} r="9" />
+      <circle className="eje-centro" cx={CX} cy={CY} r="3.4" />
     </svg>
   );
 }

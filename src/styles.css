@@ -385,7 +385,7 @@ textarea { width: 100%; font-family: ui-monospace, monospace; cursor: text; }
 .dial.ok .note { color: var(--ok); }
 .dial.bad .note { color: var(--bad); }
 .dial.idle .note { color: var(--line); }
-.meter { max-width: 520px; margin: 16px auto 0; }
+.meter { max-width: 620px; margin: 8px auto 0; }
 .meter .scale { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
 .track { position: relative; height: 14px; background: var(--surface-2); border-radius: 7px; margin: 4px 0; }
 .track .zero { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--muted); }
@@ -1318,31 +1318,45 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .lineas .claves span.on { opacity: 1; background: var(--accent); color: var(--accent-ink, #fff); border-color: var(--accent); }
 
 /* velocímetro del afinador */
-.velo { display: block; width: 100%; max-width: 420px; margin: 8px auto 0; overflow: visible; }
-.velo .zona { fill: none; stroke-width: 9; stroke-linecap: butt; opacity: .55; }
+.velo { display: block; width: 100%; max-width: 600px; margin: 6px auto 0; overflow: visible; }
+.velo .borde { fill: none; stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
+.velo .zona { fill: none; stroke-width: 15; stroke-linecap: butt; opacity: .5; transition: opacity .15s; }
 .velo .zona.bad { stroke: var(--bad); }
 .velo .zona.ok { stroke: var(--ok); }
 .velo .zona.good, .velo .zona.perfect { stroke: var(--good); }
-.velo .zona.perfect { opacity: .95; stroke-width: 12; }
-.velo .marca { stroke: var(--muted); stroke-width: 1.2; }
-.velo .marca.cero { stroke: var(--text); stroke-width: 2.2; }
-.velo .rotulo { fill: var(--muted); font-size: 9px; }
-.velo .aguja { transform-box: view-box; transform-origin: 100px 100px; transition: transform .09s linear; }
-.velo .aguja line { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
-.velo .aguja circle { fill: var(--accent); }
+.velo .zona.perfect { opacity: .95; stroke-width: 19; }
+.velo .marca { stroke: var(--muted); stroke-width: 1; opacity: .8; }
+.velo .marca.mayor { stroke-width: 1.8; opacity: 1; }
+.velo .marca.cero { stroke: var(--text); stroke-width: 2.6; }
+.velo .rotulo { fill: var(--muted); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.velo .extremo { fill: var(--muted); font-size: 9.5px; letter-spacing: .04em; text-transform: uppercase; opacity: .85; }
+.velo .aguja { transform-box: view-box; transform-origin: 120px 118px; transition: transform .09s linear; }
+.velo .aguja .cuerpo, .velo .aguja .cola { fill: var(--accent); stroke: var(--surface); stroke-width: .6; stroke-linejoin: round; }
+.velo .eje { fill: var(--surface); stroke: var(--accent); stroke-width: 3; }
+.velo .eje-centro { fill: var(--accent); }
 .velo .halo { opacity: 0; transition: opacity .15s; pointer-events: none; }
 .velo .h0 { stop-color: var(--good); stop-opacity: .9; }
 .velo .h1 { stop-color: var(--good); stop-opacity: 0; }
-.velo.idle .aguja { opacity: .35; }
-.velo.ok .aguja line, .velo.ok .aguja circle { stroke: var(--ok); fill: var(--ok); }
-.velo.bad .aguja line, .velo.bad .aguja circle { stroke: var(--bad); fill: var(--bad); }
-.velo.good .aguja line, .velo.good .aguja circle, .velo.perfect .aguja line, .velo.perfect .aguja circle { stroke: var(--good); fill: var(--good); }
+.velo.idle .aguja { opacity: .3; }
+.velo.idle .eje { stroke: var(--line); }
+.velo.ok .aguja .cuerpo, .velo.ok .aguja .cola, .velo.ok .eje-centro { fill: var(--ok); }
+.velo.ok .eje { stroke: var(--ok); }
+.velo.bad .aguja .cuerpo, .velo.bad .aguja .cola, .velo.bad .eje-centro { fill: var(--bad); }
+.velo.bad .eje { stroke: var(--bad); }
+.velo.good .aguja .cuerpo, .velo.good .aguja .cola, .velo.good .eje-centro, .velo.perfect .aguja .cuerpo, .velo.perfect .aguja .cola, .velo.perfect .eje-centro { fill: var(--good); }
+.velo.good .eje, .velo.perfect .eje { stroke: var(--good); }
 .velo.good .aguja { filter: drop-shadow(0 0 3px var(--good)); }
 .velo.good .halo { opacity: .45; }
 .velo.perfect .aguja { filter: drop-shadow(0 0 5px var(--good)) drop-shadow(0 0 10px var(--good)); }
 .velo.perfect .halo { opacity: 1; animation: velo-pulso 1.1s ease-in-out infinite; }
-.velo.perfect .zona.perfect { filter: drop-shadow(0 0 4px var(--good)); }
+.velo.perfect .zona.perfect { filter: drop-shadow(0 0 5px var(--good)); }
+.velo.perfect .eje { filter: drop-shadow(0 0 6px var(--good)); }
 @keyframes velo-pulso { 50% { opacity: .5; } }
+.dial .note { font-size: clamp(5rem, 24vw, 9.5rem); letter-spacing: -.02em; }
+.dial .cents { font-size: clamp(1.4rem, 6vw, 2rem); font-weight: 700; margin-top: -4px; }
+.dial.perfect .cents, .dial.good .cents { color: var(--good); }
+.dial.ok .cents { color: var(--ok); }
+.dial.bad .cents { color: var(--bad); }
 .dial.good .note { text-shadow: 0 0 14px color-mix(in srgb, var(--good) 55%, transparent); }
 .dial.perfect .note { color: var(--good); text-shadow: 0 0 18px var(--good), 0 0 36px color-mix(in srgb, var(--good) 60%, transparent); }
 @media (prefers-reduced-motion: reduce) {
