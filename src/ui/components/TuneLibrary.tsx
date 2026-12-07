@@ -243,7 +243,9 @@ function BulkImport({ existing, onImport }: { existing: UserTune[]; onImport: (t
   const [text, setText] = useState('');
   const [entries, setEntries] = useState<BulkEntry[] | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [avisosXml, setAvisosXml] = useState<string[]>([]);
   const file = useRef<HTMLInputElement>(null);
+  const xmlFile = useRef<HTMLInputElement>(null);
 
   const seen = new Set(existing.map((t) => t.name + '\u0000' + t.chart));
   const status = (e: BulkEntry) => (e.error ? 'error' : e.tune && seen.has(e.tune.name + '\u0000' + e.tune.chart) ? 'dup' : 'ok');
@@ -257,7 +259,7 @@ function BulkImport({ existing, onImport }: { existing: UserTune[]; onImport: (t
     <details className="bulk">
       <summary>Carga masiva: muchos temas de una vez</summary>
       <p className="muted small">
-        Pegá un texto o subí un archivo <code>.txt</code>. Cada tema empieza con una línea <code>#</code> y su nombre; los datos opcionales van en líneas
+        Pegá un texto, subí un archivo <code>.txt</code> o importá un <b>MusicXML</b> (<code>.musicxml</code>, <code>.xml</code> o <code>.mxl</code>, de MuseScore u otra app de partituras): trae el nombre, la tonalidad, los acordes y la melodía, y lo revisás antes de guardar. Cada tema empieza con una línea <code>#</code> y su nombre; los datos opcionales van en líneas
         <code> tonalidad:</code>, <code>tempo:</code>, <code>estilo:</code> y <code>compositor:</code>; los saltos de línea separan compases. Escribí el cifrado
         <b> expandido</b> (sin repeticiones ni finales 1ª/2ª). Por defecto va en <b>concierto</b>; si lo copiás de un libro para Si♭, agregá <code>lectura: Bb</code>
         y la app pasa el cifrado, la tonalidad y la melodía a concierto. La melodía es opcional: una línea <code>melodía:</code> con las notas
@@ -278,6 +280,32 @@ function BulkImport({ existing, onImport }: { existing: UserTune[]; onImport: (t
       <div className="row">
         <button className="primary" onClick={() => review(text)} disabled={!text.trim()}>Revisar</button>
         <button onClick={() => file.current?.click()}>Subir archivo…</button>
+        <button onClick={() => xmlFile.current?.click()}>Importar un MusicXML…</button>
+        <input
+          ref={xmlFile}
+          type="file"
+          accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,application/xml,text/xml"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            setAvisosXml([]);
+            if (f.size > 8_000_000) return setFileError('El archivo es demasiado grande (máximo 8 MB)');
+            try {
+              const { musicXmlATexto, leerMxl } = await import('../../content/musicxml');
+              const xml = /\.mxl$/i.test(f.name) ? await leerMxl(await f.arrayBuffer()) : await f.text();
+              const r = musicXmlATexto(xml, f.name);
+              if (typeof r === 'string') return setFileError(r);
+              setFileError(null);
+              setAvisosXml(r.avisos);
+              setText(r.texto);
+              review(r.texto);
+            } catch (err) {
+              setFileError((err as Error).message || 'No pude leer el archivo');
+            }
+          }}
+        />
         <input
           ref={file}
           type="file"
@@ -296,6 +324,11 @@ function BulkImport({ existing, onImport }: { existing: UserTune[]; onImport: (t
         />
       </div>
       {fileError && <p className="error">{fileError}</p>}
+      {avisosXml.length > 0 && (
+        <ul className="muted small">
+          {avisosXml.map((a) => <li key={a}>{a}</li>)}
+        </ul>
+      )}
 
       {entries && (
         <>
