@@ -4,6 +4,8 @@ import { ChartDoc, compileDoc, docFromChart } from '../../content/chartDoc';
 import { BulkEntry, MAX_CHART_CHARS, parseBulk, UserTune } from '../../content/library';
 import { CONCERT_KEYS } from '../../theory/chart';
 import { useReading } from '../hooks';
+import { type Calco, CALCO_VACIO } from './Calco';
+import { CalcoPartitura } from './CalcoPartitura';
 import { ChartEditor } from './ChartEditor';
 
 export interface Draft {
@@ -75,6 +77,9 @@ export function TuneLibrary({
   const { keyLabel } = useReading();
   const file = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  // la partitura calcada es de este borrador: al cargar otro tema se descarta
+  const [calco, setCalco] = useState<Calco>(CALCO_VACIO);
+  useEffect(() => setCalco(CALCO_VACIO), [editorKey]);
   // «＋ Cargar un tema» (arriba del Play-along): abre esta sección y la deja a la vista, sin tener que recorrer toda la pantalla
   const seccion = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -144,8 +149,14 @@ export function TuneLibrary({
           <button className={doc ? 'on' : ''} onClick={() => onDoc(docFromText(chartText))}>Grilla</button>
           <button className={!doc ? 'on' : ''} onClick={() => { if (doc) { onChartText(unrolledText(doc)); onDoc(null); } }}>Texto</button>
         </div>
+        {doc && (
+          <details className="calco-det" id="calco">
+            <summary>Calcar de una partitura (PDF o foto)</summary>
+            <CalcoPartitura doc={doc} onDoc={onDoc} calco={calco} onCalco={setCalco} />
+          </details>
+        )}
         {doc ? (
-          <ChartEditor key={editorKey} doc={doc} onChange={onDoc} tempo={draft.tempo} style={draft.style} />
+          <ChartEditor key={editorKey} doc={doc} onChange={onDoc} tempo={draft.tempo} style={draft.style} calco={calco} onCalco={setCalco} />
         ) : (
           <textarea
             rows={5}
