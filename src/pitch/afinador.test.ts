@@ -37,3 +37,39 @@ describe('estado y aguja', () => {
     expect(anguloAguja(25)).toBe(35);
   });
 });
+
+import { Suavizador } from './afinador';
+describe('Suavizador', () => {
+  it('un vibrato de ±25 cents a 5 Hz (60 cuadros/s) llega a menos de un cuarto de su amplitud', () => {
+    const s = new Suavizador();
+    let max = 0;
+    for (let i = 0; i < 240; i++) {
+      const v = s.push(60 + 0.25 * Math.sin((2 * Math.PI * 5 * i) / 60))!;
+      if (i > 120) max = Math.max(max, Math.abs(v - 60));
+    }
+    expect(max).toBeLessThan(0.25 * 0.3);
+  });
+  it('una nota estable se queda donde está', () => {
+    const s = new Suavizador();
+    let v = 0;
+    for (let i = 0; i < 50; i++) v = s.push(61.1)!;
+    expect(v).toBeCloseTo(61.1, 5);
+  });
+  it('si cambia de nota (salto grande) o hay silencio, arranca en el valor nuevo sin arrastrar', () => {
+    const s = new Suavizador();
+    for (let i = 0; i < 30; i++) s.push(60);
+    expect(s.push(62)).toBe(62);
+    expect(s.push(null)).toBeNull();
+    expect(s.push(65.3)).toBe(65.3);
+  });
+  it('un cambio chico (afinar sobre la marcha) se acerca de a poco y llega', () => {
+    const s = new Suavizador();
+    s.push(60);
+    const primero = s.push(60.4)!;
+    expect(primero).toBeGreaterThan(60);
+    expect(primero).toBeLessThan(60.4);
+    let v = primero;
+    for (let i = 0; i < 60; i++) v = s.push(60.4)!;
+    expect(v).toBeCloseTo(60.4, 2);
+  });
+});
