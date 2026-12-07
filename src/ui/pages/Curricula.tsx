@@ -29,7 +29,7 @@ export function Curricula() {
   const empezar = (m: Materia) => {
     setMp({ month: monthOf(new Date()), tech: m.tech, lang: m.lang, rep: formaDe(m.n), startDay: dayNum(), nivel: m.sem });
     setProg((p) => ({ ...p, actual: m.n }));
-    navigate('#/hoy');
+    navigate('#/plan');
   };
 
   return (

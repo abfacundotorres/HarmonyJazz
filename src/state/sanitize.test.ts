@@ -157,6 +157,10 @@ describe('tema en estudio', () => {
     expect(sanitizeKey('temaestudio', { id: 5 })).toEqual({});
     expect(sanitizeKey('temaestudio', { id: 'x'.repeat(200) })).toEqual({ id: 'x'.repeat(80) });
     expect(sanitizeKey('temaestudio', 'x')).toBeNull();
+    expect(sanitizeKey('temaestudio', { id: 'ii-v-i', patron: 'tri1' })).toEqual({ id: 'ii-v-i', patron: 'tri1' });
+    expect(sanitizeKey('temaestudio', { patron: 'tri' })).toEqual({ patron: 'tri' });
+    expect(sanitizeKey('temaestudio', { id: 'a', patron: 'No Válido!' })).toEqual({ id: 'a' });
+    expect(sanitizeKey('temaestudio', { id: 'a', patron: 5 })).toEqual({ id: 'a' });
   });
 });
 

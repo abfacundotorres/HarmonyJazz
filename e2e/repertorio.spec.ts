@@ -69,7 +69,7 @@ test.describe('mi repertorio', () => {
       const hoy = Math.floor(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) / 86400000);
       localStorage.setItem('harmonyjazz:repertorio', JSON.stringify({ 'u:hoja': { hechos: [0, 1], ultimo: hoy - 9, inicio: hoy - 20 } }));
     });
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     const repaso = page.locator('#repaso');
     await expect(repaso).toContainText('Tema · Hojas de otoño');
     await expect(repaso).toContainText('Hace 9 días que no lo tocás');
@@ -87,7 +87,7 @@ test.describe('mi repertorio', () => {
       const hoy = Math.floor(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) / 86400000);
       localStorage.setItem('harmonyjazz:repertorio', JSON.stringify({ 'u:hoja': { hechos: [0], ultimo: hoy - 3, inicio: hoy - 5 } }));
     });
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     await expect(page.locator('.hero')).toBeVisible();
     await expect(page.locator('#repaso')).toHaveCount(0);
   });
@@ -117,7 +117,7 @@ test.describe('ejercicios sobre un tema', () => {
     await abrirPasos(page);
     const tema = await abrirEjercicios(page);
     const botones = tema.getByRole('group', { name: 'Ejercicio' }).getByRole('button');
-    await expect(botones).toHaveCount(6);
+    await expect(botones).toHaveCount(11);
     await expect(tema.locator('.exercise')).toHaveCount(0); // sin elegir nada no se arma ninguna partitura
     await tema.getByRole('button', { name: 'Guide tones del tema', exact: true }).click();
     const ej = tema.locator('.exercise');
@@ -178,7 +178,7 @@ test.describe('ejercicios sobre un tema', () => {
     await fila.click();
     await expect(page.getByRole('region', { name: 'Hojas de otoño' }).locator('.exercise').getByRole('heading')).toContainText('Guide tones del tema');
     // y en Hoy
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     await expect(page.locator('.reviewlist a', { hasText: 'Hojas de otoño' })).toBeVisible();
   });
 
@@ -354,7 +354,7 @@ test.describe('Temas: estados, orden y tema en estudio', () => {
     await expect(page.locator('.tema-nombre').first()).toHaveText('Tema nuevo'); // pasa arriba de todo
     await expect(page.getByRole('region', { name: 'Tema nuevo' })).toContainText('en estudio');
     await expect(page.getByRole('region', { name: 'Tema nuevo' }).getByRole('button', { name: 'Estudiar este' })).toHaveCount(0);
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     await expect(page.getByRole('region', { name: 'Tema en estudio' })).toContainText('Tema nuevo');
     await page.goto('/#/repertorio');
     await abrirPasos(page);
@@ -415,7 +415,7 @@ test.describe('compases flojos: se ven en Temas y en Hoy y se practican con un t
 
   test('en Hoy, «Para repasar» muestra los flojos y deja practicarlos directo', async ({ page }) => {
     await preparar(page);
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     await expect(page.locator('#repaso')).toContainText('te cuestan los compases 2–3 y 6');
     await page.locator('#repaso').getByRole('link', { name: 'Practicar solo los compases flojos de Hojas de otoño' }).click();
     await expect(page).toHaveURL(/flojos=1/);
@@ -448,7 +448,7 @@ test.describe('Temas: mapa de las doce tonalidades', () => {
   test('en Hoy, el tema en estudio dice cuántas tonalidades lleva y cuál probar', async ({ page }) => {
     await conTema(page);
     await page.addInitScript(() => localStorage.setItem('harmonyjazz:temaestudio', JSON.stringify({ id: 'u:hoja' })));
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     const t = page.getByRole('region', { name: 'Tema en estudio' });
     await expect(t).toContainText('Tonalidades: 0 de 12');
     await t.getByRole('link', { name: /probá en/ }).click();

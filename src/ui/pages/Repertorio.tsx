@@ -80,8 +80,8 @@ export function Repertorio() {
           flojos={flojos[t.id] ?? []}
           tonica={progresionDeTema(t.id, lib)?.key ?? null}
           setRep={setRep}
-          onEstudiar={() => setEstudio(() => ({ id: t.id }))}
-          onDejar={() => setEstudio(() => ({}))}
+          onEstudiar={() => setEstudio((e) => ({ ...e, id: t.id }))}
+          onDejar={() => setEstudio((e) => ({ patron: e.patron }))}
           query={query}
           lib={lib}
         />

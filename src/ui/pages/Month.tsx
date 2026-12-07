@@ -148,7 +148,7 @@ export function Month() {
     // si son los de la materia que toca en la currícula, queda en curso
     if (sig && sig.tech === t && sig.lang === l) setProg((p) => ({ ...p, actual: sig.n }));
     setEditing(false);
-    navigate('#/hoy');
+    navigate('#/plan');
   };
   const forms = PROGRESSIONS.filter((p) => p.category !== 'Mis temas');
 
@@ -173,7 +173,7 @@ export function Month() {
           </div>
           <p className="muted">La sesión se cuenta sola: un día cuenta si abriste Hoy. Si te saltaste días o querés repetir, corregila acá. Cada sesión trabaja un solo foco, técnica o lenguaje alternando, y cada semana trae tres tareas por foco; el repertorio acompaña todos los días. Después de 24 sesiones se repite la última semana para consolidar.</p>
           <div className="row">
-            <a className="button primary" href="#/hoy">Ir al plan</a>
+            <a className="button primary" href="#/plan">Ir al plan</a>
             <a className="button" href="#/curricula">Currícula</a>
             <button onClick={() => setEditing(true)}>Cambiar los focos</button>
           </div>

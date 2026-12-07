@@ -42,6 +42,8 @@ export const useRepertorio = () => usePersistent<Repertorio>('repertorio', {});
 /** El tema que se está estudiando ahora (sólo su id). Vacío si no hay ninguno. */
 export interface TemaEstudio {
   id?: string;
+  /** Qué se toca encima del tema (id de un ejercicio de `ejerciciosTema`: tríadas, tríada + 1, 1-2-3-5…). */
+  patron?: string;
 }
 export const useTemaEstudio = () => usePersistent<TemaEstudio>('temaestudio', {});
 export const useSeen = () => usePersistent<Seen>('seen', {});

@@ -216,11 +216,12 @@ export const sanitizeCurricula: Sanitizer = (raw) => {
   return { aprobadas: ints(raw.aprobadas, 1, 36), actual, checks };
 };
 
-/** El tema que se está estudiando ahora: sólo su identificador (el nombre sale de la lista de temas, que puede cambiar). */
+/** El tema que se está estudiando ahora (su identificador; el nombre sale de la lista de temas, que puede cambiar) y el patrón elegido para tocar encima. */
 export const sanitizeTemaEstudio: Sanitizer = (raw) => {
   if (!isObj(raw)) return null;
   const id = str(raw.id, 80);
-  return id ? { id } : {};
+  const patron = typeof raw.patron === 'string' && /^[a-z0-9]{1,20}$/.test(raw.patron) ? raw.patron : undefined;
+  return { ...(id ? { id } : {}), ...(patron ? { patron } : {}) };
 };
 
 /** Mi repertorio: por tema, pasos logrados, último día que se tocó y día en que se empezó. */

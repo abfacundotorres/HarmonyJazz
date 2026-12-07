@@ -6,19 +6,19 @@ test.describe('menú de pantallas', () => {
   test('cerrado muestra sólo la pantalla actual; abierto lista todas, agrupadas', async ({ page }) => {
     await page.goto('/#/hoy');
     const boton = page.getByRole('button', { name: /\(menú de pantallas\)$/ });
-    await expect(boton).toHaveText(/Plan/);
+    await expect(boton).toHaveText(/Hoy/);
     await expect(boton).toHaveAttribute('aria-expanded', 'false');
     await expect(barra(page).getByRole('link')).toHaveCount(0);
     await boton.click();
     await expect(boton).toHaveAttribute('aria-expanded', 'true');
     await expect(barra(page).getByRole('link')).toHaveText([
-      'Plan', 'Mi mes', 'Currícula', 'Progreso',
+      'Hoy', 'Plan del día', 'Mi mes', 'Currícula', 'Progreso',
       'Lecciones', 'Camino de líneas', 'Escalas', 'Vocabulario',
       'Play-along', 'Temas', 'Metrónomo',
       'Transcribir', 'Oído', 'Afinador',
       'Ajustes', 'Créditos',
     ]);
-    await expect(barra(page).getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(barra(page).getByRole('link', { name: 'Hoy', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(barra(page).locator('.menutit')).toHaveText(['Hoy', 'Estudiar', 'Tocar', 'Escuchar', 'Más']);
   });
 
@@ -112,8 +112,8 @@ test.describe('menú de pantallas', () => {
 });
 
 test.describe('pantallas más cortas', () => {
-  test('Hoy: tres bloques, el primero abierto, sin casilleros ni temporizador', async ({ page }) => {
-    await page.goto('/#/hoy');
+  test('Plan del día: tres bloques, el primero abierto, sin casilleros ni temporizador', async ({ page }) => {
+    await page.goto('/#/plan');
     const heads = page.locator('article.block .bhead');
     await expect(heads).toHaveCount(3);
     await expect(heads.nth(0)).toHaveAttribute('aria-expanded', 'true');

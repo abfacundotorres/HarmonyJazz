@@ -57,7 +57,7 @@ test('el Play-along sin tema pedido abre el que se está estudiando, y se puede 
 
 test('sin tema en estudio no hay tarjeta; si el tema ya no existe se puede quitar sin romper nada', async ({ page }) => {
   await page.goto('/#/hoy');
-  await expect(page.locator('.hero')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Qué standard estás estudiando?' })).toBeVisible();
   await expect(tarjeta(page)).toHaveCount(0);
 
   await desde(page, { temaestudio: { id: 'u:ya-no-esta' } });

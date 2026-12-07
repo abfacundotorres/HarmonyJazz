@@ -48,7 +48,7 @@ test('si una pantalla falla, se muestra un recuadro de recuperación en lugar de
     };
   });
   // Hoy usa esa función al dibujarse (no se espera el cierre del menú: la pantalla en blanco se lo lleva)
-  await (await abrirMenu(page)).getByRole('link', { name: 'Plan', exact: true }).click();
+  await (await abrirMenu(page)).getByRole('link', { name: 'Hoy', exact: true }).click();
   await expect(page.getByText('Algo falló en esta pantalla')).toBeVisible();
   await expect(page.getByText('falla de prueba')).toBeVisible();
   // la copia de rescate conserva los datos

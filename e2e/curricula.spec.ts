@@ -53,7 +53,7 @@ test.describe('currícula de tres años', () => {
     await m3.locator('summary').click();
     await expect(m3).toContainText('Correlativas: Tríadas mayores');
     await m3.getByRole('button', { name: 'Empezar este mes' }).click();
-    await expect(page).toHaveURL(/#\/hoy$/);
+    await expect(page).toHaveURL(/#\/plan$/);
     const mes = await page.evaluate(() => JSON.parse(localStorage.getItem('harmonyjazz:month')!));
     expect(mes).toMatchObject({ lang: 'l-triadas-menores', tech: 't-boquilla-buzzing', rep: 'ii-v-i-minor', nivel: 1 });
     expect((await guardado(page)).actual).toBe(3);

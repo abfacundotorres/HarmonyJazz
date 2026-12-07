@@ -11,14 +11,14 @@ async function alSegundoDia(page: import('@playwright/test').Page) {
     localStorage.setItem('harmonyjazz:month', JSON.stringify(mes));
     localStorage.setItem('harmonyjazz:log', JSON.stringify({ [iso(ayer)]: { done: ['hoy'], minutes: 0 } }));
   });
-  await page.goto('/#/hoy');
+  await page.goto('/#/plan');
   await page.reload();
 }
 
 
 test.describe('el mes con focos', () => {
   test('sin focos elegidos Hoy sigue con el plan de siempre, sin avisos del mes, y Mi mes está en la subbarra', async ({ page }) => {
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     await expect(page.locator('.notice.monthbar')).toHaveCount(0);
     await expect(page.locator('.hero')).toContainText('Tema de la semana');
     await expect(page.locator('article.block .bhead')).toHaveCount(3);
@@ -38,7 +38,7 @@ test.describe('el mes con focos', () => {
     await abrirFocos(page);
     await page.locator('#f-t-ritmo-precision').check();
     await page.getByRole('button', { name: 'Empezar el mes con estos focos' }).click();
-    await expect(page).toHaveURL(/#\/hoy$/);
+    await expect(page).toHaveURL(/#\/plan$/);
     await expect(page.locator('article.block .bhead').nth(1)).toContainText('Técnica: Ritmo, síncopa y tresillos');
     await alSegundoDia(page);
     await expect(page.locator('article.block .bhead').nth(1)).toContainText('Lenguaje: Células 1-2-3-5');
@@ -102,7 +102,7 @@ test.describe('el mes con focos', () => {
     // el tema: sin temas propios se ofrece una forma incluida y se explica cómo cargar uno
     await expect(page.getByText(/cargá su cifrado en Temas → Mis temas/)).toBeVisible();
     await page.getByRole('button', { name: 'Empezar el mes con estos focos' }).click();
-    await expect(page).toHaveURL(/#\/hoy$/);
+    await expect(page).toHaveURL(/#\/plan$/);
 
     await expect(page.locator('.notice.monthbar')).toHaveCount(0);
     // Hoy ya no muestra semana ni sesión (se ven y se corrigen en Mi mes)
@@ -152,7 +152,7 @@ test.describe('el mes con focos', () => {
       localStorage.setItem('harmonyjazz:month', JSON.stringify({ month: mes, tech: 't-largas-artic', lang: 'l-triadas-mayores', rep: 'ii-v-i', startDay: dia(antes) }));
       localStorage.setItem('harmonyjazz:log', JSON.stringify({ [iso(antes)]: { done: ['hoy'], minutes: 0 }, [iso(ayer)]: { done: ['hoy'], minutes: 0 } }));
     });
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     const tecnica = await openBlock(page, 'Técnica: Nota larga y articulación');
     // la sesión 3 es la segunda vez que toca técnica: la segunda tarea del foco (ataques suaves)
     await expect(tecnica.locator('details.exercise summary')).toContainText('Ataques suaves');
@@ -162,7 +162,7 @@ test.describe('el mes con focos', () => {
     await page.addInitScript(() => {
       localStorage.setItem('harmonyjazz:month', JSON.stringify({ month: '2020-01', tech: 't-flexibilidad', lang: 'l-guide-tones', rep: 'ii-v-i', startDay: 18000 }));
     });
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     await expect(page.locator('.notice.monthbar')).toHaveCount(0);
     await expect(page.locator('.hero')).toContainText('Tema de la semana'); // vuelve al plan de siempre mientras tanto
     await expect(page.locator('article.block .bhead')).toHaveCount(3);

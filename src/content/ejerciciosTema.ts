@@ -20,6 +20,11 @@ export const EJERCICIOS_TEMA: EjercicioTema[] = [
   { id: 'arp3', generator: 'arp3', titulo: 'Arpegios desde la 3ª' },
   { id: 'enclosure', generator: 'enclosure', titulo: 'Aproximaciones al acorde que sigue' },
   { id: 'digital', generator: 'digital', titulo: 'Patrón 1-2-3-5 en cada acorde' },
+  { id: 'tri', generator: 'tri', titulo: 'Tríadas en cada acorde' },
+  { id: 'tri1', generator: 'tri1', titulo: 'Tríada + una nota de color' },
+  { id: 'cel', generator: 'cel', titulo: 'Células 1-2-3-5 y 1-♭3-4-5' },
+  { id: 'pent', generator: 'pent', titulo: 'Pentatónica de cada acorde' },
+  { id: 'triads', generator: 'triads', titulo: 'Pares de tríadas' },
 ];
 
 export const ejercicioTemaById = (id: string) => EJERCICIOS_TEMA.find((e) => e.id === id);

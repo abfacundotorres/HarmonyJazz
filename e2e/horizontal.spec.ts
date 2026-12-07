@@ -5,7 +5,7 @@ const TAMANOS = [
   { width: 844, height: 390 },
   { width: 740, height: 360 },
 ];
-const RUTAS = ['#/hoy', '#/mes', '#/progreso', '#/playalong', '#/lecciones', '#/escalas', '#/vocabulario', '#/transcribir', '#/oido', '#/mas'];
+const RUTAS = ['#/hoy', '#/plan', '#/mes', '#/progreso', '#/playalong', '#/lecciones', '#/escalas', '#/vocabulario', '#/transcribir', '#/oido', '#/mas'];
 
 test.describe('celular apaisado', () => {
   for (const t of TAMANOS) {

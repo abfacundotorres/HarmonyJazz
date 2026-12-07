@@ -69,7 +69,7 @@ test('el enlace de un repaso abre ese ejercicio en esa tonalidad', async ({ page
 
 test('Hoy muestra los primeros tres repasos y lleva a Progreso', async ({ page }) => {
   await page.addInitScript(seed);
-  await page.goto('/#/hoy');
+  await page.goto('/#/plan');
   await expect(page.locator('#repaso .reviewlist li')).toHaveCount(2);
   await expect(page.locator('#repaso').getByRole('link', { name: 'Ver mi progreso →' })).toBeVisible();
   await page.locator('#repaso').getByRole('link', { name: 'Ver mi progreso →' }).click();
@@ -96,7 +96,7 @@ test('sin datos: mensajes de bienvenida y sin tablas vacías de repaso', async (
   await page.goto('/#/progreso');
   await expect(page.getByText(/Cuando marques ejercicios con "Salió limpio"/)).toBeVisible();
   await expect(page.getByText('Todavía no marcaste ninguna tonalidad.')).toBeVisible();
-  await page.goto('/#/hoy');
+  await page.goto('/#/plan');
   await expect(page.locator('#repaso')).toHaveCount(0);
 });
 

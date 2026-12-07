@@ -1,7 +1,7 @@
 import { expect, test } from './helpers';
 
 // En el celular el contenido tiene que ocupar el ancho y no dejar aire de más: márgenes y relleno chicos, tarjetas casi pegadas.
-const RUTAS = ['#/hoy', '#/mes', '#/curricula', '#/progreso', '#/playalong', '#/repertorio', '#/lecciones', '#/escalas', '#/vocabulario', '#/oido', '#/mas'];
+const RUTAS = ['#/hoy', '#/plan', '#/mes', '#/curricula', '#/progreso', '#/playalong', '#/repertorio', '#/lecciones', '#/escalas', '#/vocabulario', '#/oido', '#/mas'];
 
 test.describe('celular: contenido compacto', () => {
   for (const r of RUTAS) {

@@ -25,6 +25,7 @@ const PAGES = {
   lineas: () => import('./pages/Lineas').then((m) => ({ default: m.Lineas })),
   repertorio: () => import('./pages/Repertorio').then((m) => ({ default: m.Repertorio })),
   mes: () => import('./pages/Month').then((m) => ({ default: m.Month })),
+  plan: () => import('./pages/PlanDelDia').then((m) => ({ default: m.PlanDelDia })),
 };
 const Progress = lazy(PAGES.progreso);
 const PlayAlong = lazy(PAGES.playalong);
@@ -40,6 +41,7 @@ const Curricula = lazy(PAGES.curricula);
 const Lineas = lazy(PAGES.lineas);
 const Repertorio = lazy(PAGES.repertorio);
 const Month = lazy(PAGES.mes);
+const PlanDelDia = lazy(PAGES.plan);
 const Metronome = lazy(PAGES.metronomo);
 
 
@@ -115,6 +117,7 @@ export function App() {
         <h1 className="sr">{page === 'creditos' ? 'Créditos y licencias' : pageLabel(page)}</h1>
         <Suspense fallback={<p className="muted" role="status">Cargando…</p>}>
           {page === 'hoy' && <Today />}
+          {page === 'plan' && <PlanDelDia />}
           {page === 'progreso' && <Progress />}
           {page === 'mes' && <Month />}
           {page === 'curricula' && <Curricula />}
