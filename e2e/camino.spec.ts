@@ -61,7 +61,7 @@ test.describe('camino sugerido', () => {
     });
     await page.goto('/#/mes');
     await page.getByRole('button', { name: 'Empezar el mes con estos focos' }).click();
-    await expect(page).toHaveURL(/#\/hoy$/);
+    await expect(page).toHaveURL(/#\/plan$/);
     const camino = await page.evaluate(() => JSON.parse(localStorage.getItem('harmonyjazz:camino')!));
     expect(camino.done.sort()).toEqual(['l-triadas-mayores', 't-largas-artic']);
   });
