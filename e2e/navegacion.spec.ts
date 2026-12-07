@@ -168,3 +168,14 @@ test.describe('pantallas más cortas', () => {
     await expect(page.locator('#ex-3[open]')).toBeVisible();
   });
 });
+
+test.describe('actualización', () => {
+  test('Ajustes: «Buscar actualización» busca y dice el resultado', async ({ page }) => {
+    await page.goto('/#/mas');
+    // el service worker del sitio publicado queda registrado: sin cambios, ya estás al día
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.getByRole('button', { name: 'Buscar actualización' }).click();
+    await expect(page.locator('#actualizar [role=status]')).toHaveText(/Ya tenés la última versión/, { timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Buscar actualización' })).toBeEnabled();
+  });
+});
