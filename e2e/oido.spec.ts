@@ -117,7 +117,7 @@ test.describe('el oído en el repaso', () => {
 
   test('lo flojo aparece en Hoy y en Progreso, con enlace a Oído', async ({ page }) => {
     await page.addInitScript((s) => localStorage.setItem('harmonyjazz:ear', s), stats);
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     const repaso = page.locator('#repaso');
     await expect(repaso).toContainText('Oído');
     await expect(repaso).toContainText('Te cuestan: 4ª justa (25 %), Tritono (33 %)');
@@ -128,7 +128,7 @@ test.describe('el oído en el repaso', () => {
   });
 
   test('sin datos de oído no aparece, y con todo firme avisa sólo si hace días que no se practica', async ({ page }) => {
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     await expect(page.locator('#repaso')).toHaveCount(0);
     await page.addInitScript(() => {
       const hoy = Math.floor(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()) / 86400000);

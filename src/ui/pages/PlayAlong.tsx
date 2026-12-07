@@ -435,7 +435,7 @@ export function PlayAlong() {
         {selected.listen && <p className="muted small">Escuchá: {selected.listen.join(' · ')}</p>}
         <div className="acciones">
           <button onClick={() => setAtril(true)}>Modo atril (pantalla grande)</button>
-          <button className={esEstudio ? 'on' : ''} aria-pressed={esEstudio} onClick={() => setTemaEstudio(() => (esEstudio ? {} : { id: selected.id }))}>
+          <button className={esEstudio ? 'on' : ''} aria-pressed={esEstudio} onClick={() => setTemaEstudio((t) => (esEstudio ? { patron: t.patron } : { ...t, id: selected.id }))}>
             {esEstudio ? 'Es tu tema en estudio · dejar de estudiarlo' : 'Estudiar este tema ahora'}
           </button>
         </div>

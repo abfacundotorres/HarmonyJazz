@@ -24,7 +24,7 @@ export function TemaEnEstudio() {
       <section className="card temaestudio" aria-label="Tema en estudio">
         <h2 className="h3like">Tema en estudio</h2>
         <p className="muted">El tema que estabas estudiando ya no está en tu lista.</p>
-        <p><button onClick={() => setEstudio(() => ({}))}>Quitarlo</button></p>
+        <p><button onClick={() => setEstudio((t) => ({ patron: t.patron }))}>Quitarlo</button></p>
       </section>
     );
   }
@@ -60,7 +60,7 @@ export function TemaEnEstudio() {
         <a className="button primary" href={`#/playalong?${q}`}>Tocarlo</a>
         <a className="button" href={`#/playalong?${q}&estudio=1`}>Estudiarlo</a>
         <a className="button" href="#/repertorio">Sus pasos</a>
-        <button onClick={() => setEstudio(() => ({}))}>Dejar de estudiarlo</button>
+        <button onClick={() => setEstudio((t) => ({ patron: t.patron }))}>Dejar de estudiarlo</button>
       </div>
     </section>
   );

@@ -44,7 +44,7 @@ export function TemaEjercicios({ prog, abierto = false, ejInicial = null, keyIni
   );
 }
 
-function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId: string; keyInicial: string | null }) {
+export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId: string; keyInicial?: string | null }) {
   const [settings] = useSettings();
   const e = ejercicioTemaById(exId)!;
   // la tonalidad que viene en un enlace se valida: un valor suelto no puede romper la pantalla

@@ -8,7 +8,7 @@ const DIA_TERCERAS = diaTecnica(0);
 test.describe('ejercicios de práctica con explicación completa', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(DIA);
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
   });
 
   test('cada ejercicio se despliega con su explicación y su pentagrama, y respeta Si♭ o concierto', async ({ page }) => {
@@ -45,7 +45,7 @@ test.describe('ejercicios de práctica con explicación completa', () => {
 test.describe('técnica del día: el pentagrama sale en la tonalidad del día', () => {
   test('escala en terceras, escrita para Si♭ y en concierto', async ({ page }) => {
     await page.clock.setFixedTime(DIA_TERCERAS);
-    await page.goto('/#/hoy');
+    await page.goto('/#/plan');
     await openBlock(page, 'Técnica en la tonalidad del día');
     const ex = page.locator('details.exercise', { hasText: 'Escala mayor de la tonalidad del día en terceras' });
     await ex.locator('summary').click();
@@ -84,7 +84,7 @@ test.describe('técnica rítmica y de ligaduras', () => {
     const titulos = ['Ritmo: corchea con puntillo', 'Síncopas sostenidas', 'Ligaduras con pistones', 'Ataque con acento y nota larga', 'Cierres de frase', 'Arpegio de 7ª disminuida', 'Tresillos parejos', 'Cromática ligada muy suave', 'Resistencia: escala en grupos', 'Melodía con arpegios'];
     for (const [i, dia] of dias.entries()) {
       await page.clock.setFixedTime(dia);
-      await page.goto('/#/hoy');
+      await page.goto('/#/plan');
       await page.reload();
       await openBlock(page, 'Técnica en la tonalidad del día');
       const ex = page.locator('details.exercise', { hasText: titulos[i] }).first();
