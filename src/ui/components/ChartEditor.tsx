@@ -9,6 +9,7 @@ import { prettyAcc as pretty } from '../../theory/notes';
 import { usePersistent } from '../../state/storage';
 import { useSettings } from '../hooks';
 import { usePosition } from '../usePosition';
+import { type Calco, dividirItem, RecorteCompas, unirItems } from './Calco';
 
 const valid = (c: string) => {
   if (c === '%') return true;
@@ -33,7 +34,7 @@ const split = (s: string) => {
  */
 const OWNER = 'editor';
 
-export function ChartEditor({ doc, onChange, tempo = 120, style = 'swing' }: { doc: ChartDoc; onChange: (d: ChartDoc) => void; tempo?: number; style?: Style }) {
+export function ChartEditor({ doc, onChange, tempo = 120, style = 'swing', calco, onCalco }: { doc: ChartDoc; onChange: (d: ChartDoc) => void; tempo?: number; style?: Style; calco?: Calco; onCalco?: (c: Calco) => void }) {
   const [sel, setSel] = useState(0);
   const [anchor, setAnchor] = useState(0);
   const [rangeMode, setRangeMode] = useState(false);
@@ -273,6 +274,22 @@ export function ChartEditor({ doc, onChange, tempo = 120, style = 'swing' }: { d
           {played !== null && played !== bars.length ? ` · se tocan ${played} (con repeticiones)` : ''}
         </span>
       </div>
+
+      {calco && onCalco && calco.items.length > 0 && (() => {
+        const k = cur + calco.desfase;
+        return (
+          <div className="calco-barra" aria-label="Partitura del compás">
+            <div className="row">
+              <span className="muted small">Compás {cur + 1} · imagen {k + 1} de {calco.items.length}</span>
+              <button onClick={() => onCalco({ ...calco, desfase: calco.desfase - 1 })} disabled={k <= 0} aria-label="Mostrar el compás anterior de la imagen">◀ imagen</button>
+              <button onClick={() => onCalco({ ...calco, desfase: calco.desfase + 1 })} disabled={k >= calco.items.length - 1} aria-label="Mostrar el compás siguiente de la imagen">imagen ▶</button>
+              <button onClick={() => onCalco({ ...calco, items: unirItems(calco.items, k) })} disabled={!calco.items[k + 1]}>Unir con el siguiente</button>
+              <button onClick={() => onCalco({ ...calco, items: dividirItem(calco.items, k) })} disabled={!calco.items[k]}>Dividir en dos</button>
+            </div>
+            <RecorteCompas item={calco.items[k]} etiqueta={`Recorte de la partitura para el compás ${cur + 1}`} />
+          </div>
+        );
+      })()}
 
       <div className="ced-grid" role="group" aria-label="Compases de la grilla">
         {bars.map((b, i) => {
