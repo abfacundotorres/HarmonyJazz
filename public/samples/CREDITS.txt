@@ -57,6 +57,12 @@ las genera el motor de audio por interpolación.
    fundido de salida, se igualó su nivel nota por nota al del contrabajo de la carpeta bass/, se pasaron a mono y a MP3.
    El texto de la licencia MIT de abajo rige también para MuseScore_General, con ese titular de derechos.
 
+6) Pianos y bajos eléctricos alternativos (carpetas piano-rhodes/, piano-dx/, piano-egrand/, piano-bright/, bass-dedos/ y bass-pua/;
+   se eligen en Ajustes → Piano y Contrabajo)
+   FluidR3 SoundFont, instrumentos "Electric Piano 1", "Electric Piano 2", "Electric Grand Piano", "Bright Acoustic Piano",
+   "Electric Bass (finger)" y "Electric Bass (pick)". Mismo origen, licencia y cambios que el punto 2 (MIT, texto abajo): MP3 por nota
+   del paquete npm "soundfont-for-samplers"; se usa una selección de notas.
+
 --------------------------------------------------------------------------------
 MIT License - FluidR3 SoundFont
 

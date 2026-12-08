@@ -25,7 +25,7 @@ export interface UserTune {
 
 export const MAX_TUNES = 500;
 export const MAX_CHART_CHARS = 20000;
-const STYLES: Style[] = ['swing', 'two', 'ballad', 'bossa', 'latin'];
+const STYLES: Style[] = ['swing', 'two', 'slow', 'bebop', 'shuffle', 'funk', 'ballad', 'balladRide', 'balladBrush', 'bossa', 'samba', 'latin'];
 
 export interface Library {
   tunes: UserTune[];
@@ -162,7 +162,14 @@ function parseStyleSpec(spec: string): Style | null {
   const t = spec.trim().toLowerCase();
   if (/^(swing|walking)$/.test(t)) return 'swing';
   if (/^(two|en ?2|swing en 2|2)$/.test(t)) return 'two';
+  if (/^(slow|lento|swing lento|blues|slow swing)$/.test(t)) return 'slow';
+  if (/^(bebop|bop|up ?tempo|swing r[aá]pido|fast)$/.test(t)) return 'bebop';
+  if (/^(shuffle)$/.test(t)) return 'shuffle';
+  if (/^(funk|jazz ?funk|8ths|even ?8ths)$/.test(t)) return 'funk';
   if (/^(ballad|balada)$/.test(t)) return 'ballad';
+  if (/^(balada con ride|ballad ride|balladride)$/.test(t)) return 'balladRide';
+  if (/^(balada con escobillas|ballad brush|balladbrush|escobillas|brushes)$/.test(t)) return 'balladBrush';
+  if (/^(samba)$/.test(t)) return 'samba';
   if (/^(bossa|bossa ?nova)$/.test(t)) return 'bossa';
   if (/^(latin|latino|latin jazz|afro ?cuban[oa]?)$/.test(t)) return 'latin';
   return null;

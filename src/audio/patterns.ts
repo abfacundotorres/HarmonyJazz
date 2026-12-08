@@ -9,7 +9,15 @@ import { degreePc, mod, pc } from '../theory/notes';
 import { SCALES } from '../theory/scales';
 import { buildVoicing } from '../theory/voicings';
 
-export type Style = 'swing' | 'two' | 'ballad' | 'bossa' | 'latin';
+export type Style =
+  | 'swing' | 'two' | 'slow' | 'bebop' | 'shuffle' | 'funk'
+  | 'ballad' | 'balladRide' | 'balladBrush'
+  | 'bossa' | 'samba' | 'latin';
+
+/** Las baladas (la base y sus variantes) comparten el bajo en 2 y el piano sostenido. */
+export const isBallad = (s: Style) => s === 'ballad' || s === 'balladRide' || s === 'balladBrush';
+/** Estilos con corcheas rectas (sin swing). */
+export const isStraight = (s: Style) => s === 'bossa' || s === 'latin' || s === 'samba' || s === 'funk';
 
 // ---------- azar con semilla ----------
 
@@ -36,7 +44,7 @@ function weighted<T>(r: Rng, items: [T, number][]): T {
 }
 
 /** En 3/4 y 6/8 hay swing (vals y 6/8) y balada; los demás estilos de 4/4 se tocan como swing. */
-export const meterStyle = (style: Style, meter?: Meter): Style => (!meter || style === 'ballad' ? style : 'swing');
+export const meterStyle = (style: Style, meter?: Meter): Style => (!meter ? style : isBallad(style) ? 'ballad' : 'swing');
 
 // ---------- swing ----------
 
@@ -45,7 +53,8 @@ export const meterStyle = (style: Style, meter?: Meter): Style => (!meter || sty
  * a ritmo lento se acerca al tresillo y a ritmo rápido casi a corcheas iguales. `amount` es el ajuste del usuario.
  */
 export function effectiveSwing(tempo: number, amount: number, style: Style): number {
-  if (style === 'bossa' || style === 'latin') return 0.5;
+  if (isStraight(style)) return 0.5;
+  if (style === 'shuffle') return 0.67; // tresillo fijo: es lo que define al shuffle
   const pts: [number, number][] = [[80, 1.15], [100, 1.1], [160, 0.9], [200, 0.65], [260, 0.35], [320, 0.25]];
   let f = pts[pts.length - 1][1];
   for (let i = 0; i < pts.length - 1; i++) {
@@ -60,7 +69,8 @@ export function effectiveSwing(tempo: number, amount: number, style: Style): num
       break;
     }
   }
-  return Math.max(0.5, Math.min(0.72, 0.5 + (amount - 0.5) * f));
+  const v = Math.max(0.5, Math.min(0.72, 0.5 + (amount - 0.5) * f));
+  return style === 'slow' ? Math.max(0.64, v) : v;
 }
 
 // ---------- bajo ----------
@@ -177,6 +187,8 @@ export function walkBar(chord: Chord, next: Chord, prev: number, r: Rng): [numbe
   return [b1, b2, b3, b4];
 }
 
+const QUALITY_MINOR3 = (c: Chord) => qdef(c).family === 'minor' || qdef(c).family === 'halfdim' || qdef(c).family === 'dim';
+
 export function bassLine(chart: Chart, style: Style, r: Rng, prev: number): { hits: BassHit[]; last: number } {
   if (chart.meter) return bassLineMeter(chart, meterStyle(style, chart.meter), r, prev);
   const hits: BassHit[] = [];
@@ -209,7 +221,39 @@ export function bassLine(chart: Chart, style: Style, r: Rng, prev: number): { hi
       last = beats >= 4 ? upper : root;
       return;
     }
-    if (style === 'two' || style === 'ballad') {
+    if (style === 'funk') {
+      // groove sincopado sobre la fundamental: 1, "y" de 2 (octava), 3 corto y la quinta que anticipa el 4
+      const root = place(c.root, last);
+      const upper = place(c.root, root + 12 > BASS_HIGH ? root : root + 12);
+      const fifth = place(mod(c.root + 7, 12), root + 4);
+      const spec: [number, number, number, number][] =
+        beats >= 4 ? [[0, 1.5, root, 0.95], [3, 0.8, upper, 0.75], [4, 1.2, root, 0.85], [6, 0.8, fifth, 0.8], [7, 0.8, root, 0.7]] : beats >= 2 ? [[0, 1.5, root, 0.95], [3, 0.8, upper, 0.75]] : [[0, 1.5, root, 0.9]];
+      for (const [e, d, m, v] of spec) hits.push({ e: cc.start + e, dur: d, midi: m, vel: v });
+      last = root;
+      return;
+    }
+    if (style === 'samba') {
+      // el surdo en el bajo: fundamental larga en 1, quinta en el 2 y la fundamental anticipando el 3
+      const root = place(c.root, last);
+      const fifth = place(mod(c.root + 7, 12), root + 5);
+      const spec: [number, number, number, number][] =
+        beats >= 4 ? [[0, 3, root, 0.92], [3, 1, fifth, 0.78], [4, 2.6, root, 0.88], [7, 1, fifth, 0.75]] : beats >= 2 ? [[0, 3, root, 0.92], [3, 1, fifth, 0.78]] : [[0, 2, root, 0.9]];
+      for (const [e, d, m, v] of spec) hits.push({ e: cc.start + e, dur: d, midi: m, vel: v });
+      last = root;
+      return;
+    }
+    if (style === 'shuffle' && beats >= 4) {
+      // clásico de blues: fundamental, 3.ª, 5.ª, 6.ª, 5.ª, 3.ª con el tresillo del shuffle (una nota por negra, se camina entre acordes)
+      const root = place(c.root, last);
+      const third = place(mod(c.root + (QUALITY_MINOR3(cc.chord) ? 3 : 4), 12), root + 3);
+      const fifth = place(mod(c.root + 7, 12), root + 6);
+      const sixth = place(mod(c.root + 9, 12), root + 8);
+      const seq = [root, third, fifth, i % 2 ? sixth : third];
+      seq.forEach((m, k) => hits.push({ e: cc.start + k * 2, dur: 1.85, midi: m, vel: k % 2 === 0 ? between(r, 0.88, 0.98) : between(r, 0.7, 0.82) }));
+      last = seq[3];
+      return;
+    }
+    if (style === 'two' || isBallad(style)) {
       const root = place(c.root, last);
       const fifth = place(mod(c.root + 7, 12), root + 4);
       if (beats >= 4) {
@@ -283,9 +327,34 @@ export function compLine(chart: Chart, style: Style, r: Rng, chorus: number, st:
     st.voicing = v;
     const push = (e: number, dur: number, vel: number) => hits.push({ e: Math.max(0, cc.start + e), dur, midis: v, vel: Math.min(1, vel * intensity) });
 
-    if (style === 'ballad') {
+    if (isBallad(style)) {
       push(0, cc.dur * 0.97, between(r, 0.3, 0.4));
-      if (cc.dur >= 8 && r() < 0.4) push(5, 3, between(r, 0.22, 0.3));
+      if (cc.dur >= 8 && r() < (style === 'balladRide' ? 0.6 : 0.4)) push(style === 'balladRide' ? 3 : 5, 3, between(r, 0.22, 0.3));
+      return;
+    }
+    if (style === 'funk') {
+      // stabs cortos y secos sobre las corcheas rectas
+      if (cc.dur >= 8) {
+        const cell = weighted(r, [
+          [[[1, 1], [3, 1], [4, 1], [7, 1]], 3],
+          [[[0, 1], [3, 1], [6, 1]], 2],
+          [[[1, 1], [2, 1], [5, 1], [7, 1]], 2],
+        ] as [[number, number][], number][]);
+        cell.forEach(([e, d]) => push(e, d * 0.5, between(r, 0.42, 0.58)));
+      } else push(0, 1, between(r, 0.42, 0.52));
+      return;
+    }
+    if (style === 'samba') {
+      if (cc.dur >= 8) {
+        const cell = weighted(r, [[[[0, 1], [3, 1], [4, 1], [7, 1]], 3], [[[1, 1], [3, 1], [5, 1], [7, 1]], 2]] as [[number, number][], number][]);
+        cell.forEach(([e, d]) => push(e, d * 0.7, between(r, 0.38, 0.5)));
+      } else push(0, 1, between(r, 0.4, 0.5));
+      return;
+    }
+    if (style === 'shuffle') {
+      // golpes en el «y» de cada tiempo (las corcheas largas del tresillo), como el piano de un shuffle
+      if (cc.dur >= 8) [1, 3, 5, 7].forEach((e) => { if (r() < 0.85) push(e, 1, between(r, 0.34, 0.5) + (e === 3 || e === 7 ? 0.06 : 0)); });
+      else push(1, 1, between(r, 0.38, 0.48));
       return;
     }
     if (style === 'latin') {
@@ -308,19 +377,25 @@ export function compLine(chart: Chart, style: Style, r: Rng, chorus: number, st:
       } else push(0, 2, between(r, 0.38, 0.5));
       return;
     }
-    // swing
+    // swing (y sus variantes: lento = pocos golpes largos; bebop = poco y corto, deja aire)
+    const pesos: [string, number][] = style === 'slow'
+      ? [['charleston', 3], ['andOfTwo', 2], ['sparse', 3], ['reverseCharleston', 1]]
+      : style === 'bebop'
+        ? [['andOfTwo', 3], ['sparse', 3], ['antic', 1.5], ['twoStabs', 1]]
+        : CELL_WEIGHTS;
+    const aire = style === 'bebop' ? 0.35 : style === 'slow' ? 0.18 : 0.12;
     if (cc.dur >= 8) {
       // no repetir la misma célula más de dos veces seguidas; dejar aire de vez en cuando
-      const rest = r() < 0.12 && st.lastCell !== 'rest';
-      let name = rest ? 'rest' : weighted(r, CELL_WEIGHTS);
-      if (name === st.lastCell && st.repeats >= 2) name = weighted(r, CELL_WEIGHTS.filter(([n]) => n !== st.lastCell));
+      const rest = r() < aire && st.lastCell !== 'rest';
+      let name = rest ? 'rest' : weighted(r, pesos);
+      if (name === st.lastCell && st.repeats >= 2) name = weighted(r, pesos.filter(([n]) => n !== st.lastCell));
       st.repeats = name === st.lastCell ? st.repeats + 1 : 1;
       st.lastCell = name;
       if (name === 'rest') return;
       CELLS_BAR[name].forEach(([e, d]) => {
         if (e < 0 && idx === 0 && chorus === 0) return; // sin compás anterior en el primer chorus
         const accent = e < 0 || e === 3 ? 0.07 : 0;
-        push(e, d * 0.55, between(r, 0.4, 0.58) + accent);
+        push(e, d * (style === 'slow' ? 0.8 : style === 'bebop' ? 0.4 : 0.55), between(r, 0.4, 0.58) + accent);
       });
     } else if (cc.dur >= 4) {
       const cell = weighted(r, [[[[0, 2]], 3], [[[1, 1]], 1.5], [[[0, 1], [3, 1]], 1]] as [[number, number][], number][]);
@@ -384,6 +459,63 @@ export function drumLine(chart: Chart, style: Style, r: Rng, chorus: number): Dr
       continue;
     }
 
+    if (style === 'funk') {
+      // hi-hat en corcheas rectas, caja en 2 y 4 y bombo sincopado
+      for (let e = 0; e < 8; e++) add('hatc', e0 + e, e % 2 ? between(r, 0.28, 0.38) : between(r, 0.46, 0.58));
+      add('snare', e0 + 2, between(r, 0.52, 0.64));
+      add('snare', e0 + 6, between(r, 0.55, 0.68));
+      for (const [e, v] of [[0, 0.6], [3, 0.4], [4, 0.3], [5, 0.5]] as const) add('kick', e0 + e, v + between(r, -0.05, 0.05));
+      if (r() < 0.3) add('ghost', e0 + weighted(r, [[1, 1], [5, 1], [7, 1]]), between(r, 0.18, 0.28));
+      if (fillP > 0 && r() < fillP) {
+        add('snare', e0 + 5, between(r, 0.4, 0.5));
+        add('snare', e0 + 7, between(r, 0.58, 0.7));
+      }
+      continue;
+    }
+    if (style === 'samba') {
+      // hi-hat de corcheas, bombo (surdo) en cada tiempo con el 2 más suave y palito (tamborim) sincopado
+      for (let e = 0; e < 8; e++) add('hatc', e0 + e, e % 2 ? between(r, 0.26, 0.34) : between(r, 0.4, 0.5));
+      for (const k of [0, 2, 4, 6]) add('kick', e0 + k, k === 0 || k === 4 ? between(r, 0.46, 0.56) : between(r, 0.28, 0.36));
+      for (const e of [0, 3, 4, 6]) add('stick', e0 + e, between(r, 0.4, 0.52));
+      if (fillP > 0 && r() < fillP) {
+        add('ghost', e0 + 6, between(r, 0.3, 0.4));
+        add('snare', e0 + 7, between(r, 0.5, 0.62));
+      }
+      continue;
+    }
+    if (style === 'shuffle') {
+      // ride en el patrón del tresillo, pedal en 2 y 4, caja suave de contratiempo y bombo en 1 y 3
+      for (const k of [0, 2, 4, 6]) add('ride', e0 + k, k === 2 || k === 6 ? between(r, 0.62, 0.74) : between(r, 0.5, 0.6));
+      for (const e of [1, 3, 5, 7]) add('ride', e0 + e, between(r, 0.34, 0.44));
+      add('snare', e0 + 2, between(r, 0.34, 0.44));
+      add('snare', e0 + 6, between(r, 0.36, 0.48));
+      add('kick', e0, between(r, 0.3, 0.4));
+      add('kick', e0 + 4, between(r, 0.26, 0.36));
+      if (fillP > 0 && r() < fillP) {
+        add('snare', e0 + 5, between(r, 0.4, 0.5));
+        add('snare', e0 + 7, between(r, 0.56, 0.68));
+      }
+      continue;
+    }
+    if (style === 'balladRide') {
+      // ballad con pulso: ride de negras y "y" de 2 y 4 muy suaves (swing tranquilo), pedal en 2 y 4
+      for (const k of [0, 2, 4, 6]) add('ride', e0 + k, k === 2 || k === 6 ? between(r, 0.34, 0.42) : between(r, 0.28, 0.36));
+      for (const e of [3, 7]) add('ride', e0 + e, between(r, 0.2, 0.28));
+      add('chick', e0 + 2, between(r, 0.32, 0.4));
+      add('chick', e0 + 6, between(r, 0.32, 0.4));
+      add('kick', e0, between(r, 0.1, 0.18));
+      if (r() < 0.25) add('ghost', e0 + weighted(r, [[3, 1], [5, 1], [7, 1]]), between(r, 0.12, 0.2));
+      continue;
+    }
+    if (style === 'balladBrush') {
+      // escobillas: barrido continuo (golpes suaves en cada corchea que el kit «escobillas» convierte en barrido) y pedal en 2 y 4
+      for (let e = 0; e < 8; e++) add('ride', e0 + e, e % 2 === 0 ? (e === 2 || e === 6 ? between(r, 0.3, 0.38) : between(r, 0.24, 0.3)) : between(r, 0.14, 0.2));
+      add('chick', e0 + 2, between(r, 0.26, 0.34));
+      add('chick', e0 + 6, between(r, 0.26, 0.34));
+      add('kick', e0, between(r, 0.06, 0.12));
+      if (fillP > 0 && r() < fillP * 0.6) add('snare', e0 + 6, between(r, 0.22, 0.3));
+      continue;
+    }
     if (style === 'ballad') {
       // sin escobillas en la biblioteca: ride muy suave, pedal en 2 y 4, golpes fantasma de caja
       for (const k of [0, 2, 4, 6]) add('ride', e0 + k, between(r, 0.28, 0.36));
@@ -397,7 +529,7 @@ export function drumLine(chart: Chart, style: Style, r: Rng, chorus: number): Dr
     }
 
     // swing y swing en 2: ride "spang-a-lang", pedal en 2 y 4, bombo apenas audible y caja que comenta
-    const light = style === 'two' ? 0.85 : 1;
+    const light = style === 'two' ? 0.85 : style === 'bebop' ? 1.08 : 1;
     for (const k of [0, 2, 4, 6]) add('ride', e0 + k, (k === 2 || k === 6 ? between(r, 0.66, 0.78) : between(r, 0.5, 0.62)) * light);
     // nota de salto (el "y" de 2 y 4), la que da el swing
     for (const e of [3, 7]) if (r() < 0.96) add('ride', e0 + e, between(r, 0.4, 0.52) * light);
@@ -405,8 +537,15 @@ export function drumLine(chart: Chart, style: Style, r: Rng, chorus: number): Dr
     add('chick', e0 + 6, between(r, 0.5, 0.62));
     for (const k of [0, 2, 4, 6]) add('kick', e0 + k, between(r, 0.14, 0.24));
 
-    // la caja comenta: golpes fantasma y algún acento anticipando el cambio de acorde
-    const comment = weighted(r, [['none', 3], ['ghost', 3], ['accent', 1.5], ['two', 1]] as [string, number][]);
+    // swing lento: la caja marca el 2 y el 4 muy suave (backbeat de blues)
+    if (style === 'slow') {
+      add('ghost', e0 + 2, between(r, 0.2, 0.3));
+      add('ghost', e0 + 6, between(r, 0.2, 0.3));
+    }
+    // la caja comenta: golpes fantasma y algún acento anticipando el cambio de acorde (en bebop, más «bombas»)
+    const comment = weighted(r, style === 'bebop'
+      ? ([['none', 2], ['ghost', 2], ['accent', 3.5], ['two', 1]] as [string, number][])
+      : ([['none', 3], ['ghost', 3], ['accent', 1.5], ['two', 1]] as [string, number][]));
     if (comment === 'ghost') add('ghost', e0 + weighted(r, [[1, 1], [3, 1], [5, 1], [7, 1]]), between(r, 0.2, 0.34));
     if (comment === 'accent') {
       add('snare', e0 + weighted(r, [[3, 2], [5, 1], [7, 2]]), between(r, 0.38, 0.5));

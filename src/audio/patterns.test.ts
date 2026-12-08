@@ -396,3 +396,69 @@ describe('compases de 3/4 y 6/8', () => {
     expect(bassLine(c, 'swing', mulberry32(1), 40).hits.map((h) => h.e)).toEqual([0, 2, 4, 6, 8, 10, 12, 14]);
   });
 });
+
+describe('estilos nuevos (swing, balada y latinos)', () => {
+  const NUEVOS = ['slow', 'bebop', 'shuffle', 'funk', 'balladRide', 'balladBrush', 'samba'] as const;
+  const ch = chartOf('ii-v-i');
+
+  for (const style of NUEVOS) {
+    it(`${style}: bajo, piano y batería en rango, dentro de la forma y con intensidad válida`, () => {
+      for (let seed = 1; seed <= 6; seed++) {
+        const bass = bassLine(ch, style, mulberry32(seed), 40).hits;
+        expect(bass.length).toBeGreaterThanOrEqual(ch.bars);
+        for (const h of bass) {
+          expect(h.e).toBeGreaterThanOrEqual(0);
+          expect(h.e).toBeLessThan(ch.bars * 8);
+          expect(h.midi).toBeGreaterThanOrEqual(BASS_LOW);
+          expect(h.midi).toBeLessThanOrEqual(BASS_HIGH);
+          expect(h.vel).toBeGreaterThan(0);
+          expect(h.vel).toBeLessThanOrEqual(1);
+        }
+        const st = newCompState();
+        for (const h of compLine(ch, style, mulberry32(seed), 1, st)) {
+          expect(h.e).toBeGreaterThanOrEqual(0);
+          expect(h.e).toBeLessThan(ch.bars * 8);
+          expect(h.midis.length).toBeGreaterThan(0);
+          expect(h.vel).toBeGreaterThan(0);
+          expect(h.vel).toBeLessThanOrEqual(1);
+        }
+        const dr = drumLine(ch, style, mulberry32(seed), 2);
+        expect(dr.length).toBeGreaterThan(ch.bars);
+        for (const x of dr) {
+          expect(x.vel).toBeGreaterThan(0);
+          expect(x.vel).toBeLessThanOrEqual(1);
+          expect(x.e).toBeGreaterThanOrEqual(0);
+          expect(x.e).toBeLessThan(ch.bars * 8);
+        }
+      }
+    });
+  }
+
+  it('el shuffle es tresillo fijo, el funk y la samba van rectos y el swing lento no baja de 0,64', () => {
+    for (const t of [70, 140, 220]) expect(effectiveSwing(t, 0.5, 'shuffle')).toBeCloseTo(0.67);
+    expect(effectiveSwing(120, 0.72, 'funk')).toBe(0.5);
+    expect(effectiveSwing(120, 0.72, 'samba')).toBe(0.5);
+    expect(effectiveSwing(100, 0.5, 'slow')).toBeGreaterThanOrEqual(0.64);
+  });
+
+  it('las baladas conservan su sentido en 3/4 y 6/8 y el resto se toca como swing', () => {
+    expect(meterStyle('balladBrush', '3/4')).toBe('ballad');
+    expect(meterStyle('balladRide', '6/8')).toBe('ballad');
+    expect(meterStyle('bebop', '3/4')).toBe('swing');
+    expect(meterStyle('samba', '6/8')).toBe('swing');
+  });
+
+  it('la balada con ride toca ride y la de escobillas barre en cada corchea', () => {
+    const rid = drumLine(ch, 'balladRide', mulberry32(3), 1);
+    expect(rid.some((x) => x.voice === 'ride')).toBe(true);
+    const bru = drumLine(ch, 'balladBrush', mulberry32(3), 1);
+    expect(bru.filter((x) => x.voice === 'ride' && x.e < 8)).toHaveLength(8);
+  });
+
+  it('el funk marca la caja en 2 y 4 y la samba el bombo en cada tiempo', () => {
+    const f = drumLine(ch, 'funk', mulberry32(3), 1);
+    expect(f.filter((x) => x.voice === 'snare' && x.e < 8).map((x) => x.e)).toEqual(expect.arrayContaining([2, 6]));
+    const s = drumLine(ch, 'samba', mulberry32(3), 1);
+    expect(s.filter((x) => x.voice === 'kick' && x.e < 8).map((x) => x.e)).toEqual([0, 2, 4, 6]);
+  });
+});

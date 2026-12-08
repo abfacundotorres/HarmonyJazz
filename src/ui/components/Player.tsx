@@ -135,6 +135,8 @@ export function Player({ chart, tempo, onTempo, melody, style: initialStyle = 's
   useEffect(() => engine.setVolume(settings.volume), [settings.volume]);
   useEffect(() => engine.setMixer(settings.mixer), [settings.mixer]);
   useEffect(() => engine.setBassKit(settings.bass), [settings.bass]);
+  useEffect(() => engine.setPianoKit(settings.piano), [settings.piano]);
+  useEffect(() => engine.setDrumKit(settings.drums), [settings.drums]);
   useEffect(() => {
     const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
     const mode = settings.output === 'auto' ? (touch ? 'phone' : 'normal') : settings.output;
