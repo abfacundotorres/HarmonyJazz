@@ -50,7 +50,7 @@ test('6/8: dos pulsos, el tempo marca la negra con puntillo y suena sin errores'
 
 test('una progresión de 4/4 no cambia: cuatro tiempos, todos los estilos y "Sólo 2 y 4"', async ({ page }) => {
   await page.goto('/#/playalong?p=ii-v-i');
-  await expect(style(page).locator('option')).toHaveCount(5);
+  await expect(style(page).locator('option')).toHaveCount(12);
   await expect(page.getByRole('button', { name: 'Sólo 2 y 4' })).toBeVisible();
   await expect(page.locator('.player-note', { hasText: /Compás de [36]\/[48]/ })).toHaveCount(0);
   await page.getByRole('button', { name: /Modo atril/ }).click();
