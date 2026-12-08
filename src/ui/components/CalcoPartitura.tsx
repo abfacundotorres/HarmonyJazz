@@ -5,6 +5,7 @@ import { abrirArchivo, type Archivo } from '../../omr/cargar';
 import { analizarPagina, type Gris, hallarCasillas, type Pagina } from '../../omr/pagina';
 import type { Avance, PaginaLeida } from '../../omr/leer';
 import { type Calco, canvasDeBin } from './Calco';
+import { type Borrador, RevisionLectura } from './RevisionLectura';
 
 const hayAcordes = (d: ChartDoc) => d.bars.some((b) => b.chords.some((c) => c.trim() !== ''));
 
@@ -29,7 +30,7 @@ const aPng = (g: Gris): Promise<Blob> => {
   return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No pude preparar la imagen'))), 'image/png'));
 };
 
-export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: ChartDoc; onDoc: (d: ChartDoc) => void; calco: Calco; onCalco: (c: Calco) => void; onLeido?: (r: PaginaLeida, nombre: string) => ResumenLectura | string }) {
+export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido, onGuardarLectura }: { doc: ChartDoc; onDoc: (d: ChartDoc) => void; calco: Calco; onCalco: (c: Calco) => void; onLeido?: (r: PaginaLeida, nombre: string) => Borrador | string; onGuardarLectura?: (b: Borrador, doc: ChartDoc, soloAcordes: boolean) => ResumenLectura | string }) {
   const archivo = useRef<Archivo | null>(null);
   const [nombre, setNombre] = useState('');
   const [paginas, setPaginas] = useState(0);
@@ -41,6 +42,7 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: C
   const [lectura, setLectura] = useState<Avance | null>(null);
   const [aviso, setAviso] = useState('');
   const [resumen, setResumen] = useState<ResumenLectura | null>(null);
+  const [borrador, setBorrador] = useState<Borrador | null>(null);
   const vista = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => () => archivo.current?.cerrar(), []);
@@ -110,6 +112,7 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: C
     if (!archivo.current) return;
     setAviso('');
     setResumen(null);
+    setBorrador(null);
     setLectura({ etapa: 'preparando', hecho: 0, total: 1 });
     try {
       const png = await aPng(await archivo.current.pagina(n));
@@ -122,7 +125,7 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: C
         const compasesVistos = res ? res.p.pentagramas.map((pt, i) => ({ y: pt.lineas[0] / res.p.bin.h, n: res.p.compases.filter((c) => c.sistema === i).length })) : [];
         const out = onLeido?.({ ...r, casillas, compasesVistos }, nombre);
         if (typeof out === 'string') setAviso(out);
-        else if (out) setResumen(out);
+        else if (out) setBorrador(out);
       }
     } catch (e) {
       setAviso(e instanceof Error ? e.message : 'No pude leer la partitura.');
@@ -175,10 +178,23 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: C
               </div>
               {lectura && <p className="muted" role="status">Leyendo con el lector de partituras… {lectura.etapa} {lectura.total > 1 ? `${lectura.hecho}/${lectura.total}` : ''} (la primera vez baja ~190 MB y tarda un par de minutos)</p>}
               {aviso && <p className="error" role="alert">{aviso}</p>}
+              {borrador && res && (
+                <RevisionLectura
+                  borrador={borrador}
+                  fuente={res.fuente}
+                  onDescartar={() => setBorrador(null)}
+                  onGuardar={(d, solo) => {
+                    const out = onGuardarLectura?.(borrador, d, solo);
+                    if (typeof out === 'string') return out;
+                    if (out) setResumen(out);
+                    setBorrador(null);
+                  }}
+                />
+              )}
               {resumen && (
                 <div className="notice" role="status">
                   <p>
-                    Leí «{resumen.nombre}»: <b>{resumen.compases}</b> compases, con notas y acordes. Ya está guardado en Mis temas y abierto abajo para corregirlo.
+                    Leí «{resumen.nombre}»: <b>{resumen.compases}</b> compases, con notas y acordes. Ya está guardado en Mis temas y abierto abajo para seguir corrigiéndolo.
                   </p>
                   <ul className="small">{resumen.avisos.map((a) => <li key={a}>{a}</li>)}</ul>
                   {resumen.dudas.length > 0 && (

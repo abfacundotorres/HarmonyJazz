@@ -8,6 +8,7 @@ import { type Calco, CALCO_VACIO } from './Calco';
 import { armarTemaLeido } from '../../omr/armar';
 import type { PaginaLeida } from '../../omr/leer';
 import { CalcoPartitura, type ResumenLectura } from './CalcoPartitura';
+import type { Borrador } from './RevisionLectura';
 import { ChartEditor } from './ChartEditor';
 
 export interface Draft {
@@ -83,20 +84,20 @@ export function TuneLibrary({
   const [calco, setCalco] = useState<Calco>(CALCO_VACIO);
   useEffect(() => setCalco(CALCO_VACIO), [editorKey]);
   // lo que leyó el lector de partituras: se guarda como tema y se abre en el editor para corregirlo
-  const alLeer = (r: PaginaLeida, nombre: string): ResumenLectura | string => {
+  const alLeer = (r: PaginaLeida, nombre: string): Borrador | string => {
     const t = armarTemaLeido(r, nombre);
     if (typeof t === 'string') return t;
     const e = parseBulk(t.texto)[0];
     if (!e?.tune) return e?.error ?? 'No pude armar el tema con lo que leí.';
-    // con repeticiones y casillas, el tema se guarda con su grilla (|: :| y 1.ª/2.ª) para editarlo como está escrito
-    let tema = e.tune;
-    if (t.doc) {
-      const v = validateTune({ ...e.tune, doc: t.doc });
-      if (typeof v !== 'string') tema = v;
-    }
-    onBulkImport([tema]);
-    onEdit(tema);
-    return { nombre: tema.name, compases: t.compases, avisos: [...t.avisos, ...e.notes], dudas: t.dudas };
+    return { tema: e.tune, doc: t.doc ?? { bars: [{ chords: [''] }] }, zonas: t.zonas, avisos: [...t.avisos, ...e.notes], dudas: t.dudas, conMelodia: t.conMelodia };
+  };
+  // ya revisado: se guarda como tema (con su grilla: |: :| y 1.ª/2.ª) y se abre en el editor
+  const alGuardarLectura = (b: Borrador, d: ChartDoc, soloAcordes: boolean): ResumenLectura | string => {
+    const v = validateTune({ ...b.tema, doc: d, ...(soloAcordes ? { melody: undefined } : {}) });
+    if (typeof v === 'string') return v;
+    onBulkImport([v]);
+    onEdit(v);
+    return { nombre: v.name, compases: d.bars.length, avisos: [], dudas: [] };
   };
   // «＋ Cargar un tema» (arriba del Play-along): abre esta sección y la deja a la vista, sin tener que recorrer toda la pantalla
   const seccion = useRef<HTMLElement>(null);
@@ -170,7 +171,7 @@ export function TuneLibrary({
         {doc && (
           <details className="calco-det" id="calco">
             <summary>Calcar de una partitura (PDF o foto)</summary>
-            <CalcoPartitura doc={doc} onDoc={onDoc} calco={calco} onCalco={setCalco} onLeido={alLeer} />
+            <CalcoPartitura doc={doc} onDoc={onDoc} calco={calco} onCalco={setCalco} onLeido={alLeer} onGuardarLectura={alGuardarLectura} />
           </details>
         )}
         {doc ? (

@@ -99,7 +99,12 @@ function partirCompas(m: Nodo, lleno: number, k: number): Nodo[] | null {
   return actual === k - 1 && Math.abs(acum - lleno * k) <= 0.15 * lleno * k ? piezas : null;
 }
 
+/** Dónde está un compás en la página (fracciones 0–1 de la imagen leída), con lugar arriba para los acordes. */
+export interface Zona { x0: number; x1: number; y0: number; y1: number }
+
 export interface TemaLeido extends TemaMusicXml {
+  /** Una zona por compás de la grilla (vacía si no se pudieron ubicar). */
+  zonas: Zona[];
   /** Lo que se leyó del papel donde hubo dudas, por compás. */
   dudas: string[];
 }
@@ -316,5 +321,20 @@ export function armarTemaLeido(l: PaginaLeida, nombreArchivo = '', yaDividido = 
   const sinAcorde = acordes.filter((a, i) => !a.length && !omitir.has(i)).length;
   if (sinAcorde) av.push(`${sinAcorde} compases no tienen símbolo leído: siguen con el acorde anterior (revisalos con la partitura al lado)`);
   av.push('La lectura es automática y puede equivocarse (con letra manuscrita sobre todo en las notas): repasá notas y acordes contra la partitura antes de usarla');
-  return { ...r, avisos: [...av, ...r.avisos], dudas };
+  // dónde está cada compás de la grilla en la página (para mostrar el recorte al revisar)
+  const zonas: Zona[] = [];
+  if (renglones) {
+    const lista: { idx: number; z: Zona }[] = [];
+    renglones.forEach((rg, s) => {
+      const p = l.pentagramas[s];
+      const yc = cy0 + p.cy * (cy1 - cy0), h = p.h * (cy1 - cy0);
+      rg.sis.forEach((m, i) => {
+        if (omitir.has(m.idx)) return;
+        lista.push({ idx: m.idx, z: { x0: i === 0 ? rg.izq : rg.corte(i - 1), x1: rg.corte(i), y0: Math.max(0, yc - h * 2.1), y1: Math.min(1, yc + h * 0.75) } });
+      });
+    });
+    lista.sort((a, b) => a.idx - b.idx);
+    if (lista.length === (r.doc?.bars.length ?? -1)) zonas.push(...lista.map((x) => x.z));
+  }
+  return { ...r, avisos: [...av, ...r.avisos], dudas, zonas };
 }
