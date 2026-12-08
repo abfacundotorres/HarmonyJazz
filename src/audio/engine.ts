@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { BASS_KITS, DRUM_KITS, PIANO_KITS, type BassKit, type DrumKitId, type PianoKit } from './kits';
 import { barLen, beatsPerBar, Chart, pulseLen } from '../theory/chart';
 import { midi, midiToFreq, mod } from '../theory/notes';
 import type { MelNote } from '../exercises/generators';
@@ -25,19 +26,21 @@ export type { Style };
 
 /** "phone" compensa la falta de graves de un altavoz chico; "normal" es la respuesta completa (auriculares, parlantes). */
 export type OutputMode = 'phone' | 'normal';
-/** Contrabajo: 'fluid' = el de siempre (FluidR3); 'vsco' y 'vscoc' = pizzicato de la biblioteca VSCO 2 CE (CC0). */
-export type BassKit = 'fluid' | 'vsco' | 'vscoc';
-export const BASS_KITS: readonly { id: BassKit; dir: string; label: string }[] = [
-  { id: 'fluid', dir: 'bass', label: 'A · Actual (FluidR3)' },
-  { id: 'vsco', dir: 'bass-vsco', label: 'B · Pizzicato de contrabajo (VSCO)' },
-  { id: 'vscoc', dir: 'bass-vscoc', label: 'C · Pizzicato de cuerdas graves (VSCO)' },
-];
+export type { BassKit, PianoKit, DrumKitId };
+export { BASS_KITS, PIANO_KITS, DRUM_KITS };
 
 export const STYLE_LABEL: Record<Style, string> = {
   swing: 'Swing (walking)',
   two: 'Swing en 2',
+  slow: 'Swing lento (blues)',
+  bebop: 'Swing rápido (bebop)',
+  shuffle: 'Shuffle (blues en tresillo)',
+  funk: 'Jazz-funk (corcheas rectas)',
   ballad: 'Balada',
+  balladRide: 'Balada con ride',
+  balladBrush: 'Balada con escobillas',
   bossa: 'Bossa nova',
+  samba: 'Samba',
   latin: 'Latin (clave y montuno)',
 };
 
@@ -106,6 +109,12 @@ const SAMPLE_BASE = () => new URL('samples/', location.href.split('#')[0]).href;
 const PIANO_SAMPLES: Record<string, string> = Object.fromEntries(
   ['A2', 'C3', 'D#3', 'F#3', 'A3', 'C4', 'D#4', 'F#4', 'A4', 'C5', 'D#5', 'F#5', 'A5'].map((n) => [n, n.replace('#', 's') + '.mp3']),
 );
+/** Pianos de FluidR3: mismas notas que el de cola, con los nombres de bemol de las muestras (Eb3, Gb3…). */
+const PIANO_FLAT_SAMPLES: Record<string, string> = Object.fromEntries(
+  ['A2', 'C3', 'Eb3', 'Gb3', 'A3', 'C4', 'Eb4', 'Gb4', 'A4', 'C5', 'Eb5', 'Gb5', 'A5'].map((n) => [n, n + '.mp3']),
+);
+/** Ajuste de nivel (dB) de cada piano respecto del de cola, para que cambiar de piano no cambie el volumen. */
+const PIANO_TRIM_DB: Record<PianoKit, number> = { salamander: 0, rhodes: -1, dx: -3, egrand: 0, bright: -1 };
 const BASS_SAMPLES: Record<string, string> = Object.fromEntries(
   ['E1', 'G1', 'Bb1', 'Db2', 'E2', 'G2', 'Bb2', 'Db3', 'E3', 'G3'].map((n) => [n, n + '.mp3']),
 );
@@ -128,7 +137,20 @@ class DrumKit {
   private buffers: Partial<Record<DrumGroup, Tone.ToneAudioBuffer[]>> = {};
   private lastIdx: Partial<Record<DrumGroup, number>> = {};
   loaded = false;
-  constructor(private out: Tone.ToneAudioNode) {}
+  /** Carácter del kit: afinación (velocidad de reproducción) y un filtro que apaga los agudos. */
+  private rate = 1;
+  private tone: Tone.Filter;
+  private level = 1;
+  constructor(out: Tone.ToneAudioNode) {
+    this.tone = new Tone.Filter({ type: 'lowpass', frequency: 20000, rolloff: -12 }).connect(out);
+  }
+
+  setCharacter(kit: DrumKitId) {
+    const c = { natural: { rate: 1, lp: 20000, db: 0 }, seco: { rate: 1.1, lp: 20000, db: -1 }, calido: { rate: 0.92, lp: 4800, db: 1.5 }, escobillas: { rate: 1, lp: 9000, db: 0 } }[kit];
+    this.rate = c.rate;
+    this.tone.frequency.value = c.lp;
+    this.level = Tone.dbToGain(c.db);
+  }
 
   async load(baseUrl: string): Promise<void> {
     const jobs: Promise<void>[] = [];
@@ -156,7 +178,8 @@ class DrumKit {
     if (list.length > 1 && i === this.lastIdx[group]) i = (i + 1) % list.length;
     this.lastIdx[group] = i;
     const src = new Tone.ToneBufferSource({ url: list[i] });
-    const gain = new Tone.Gain(Tone.dbToGain(DRUM_DB[group]) * Math.pow(Math.max(0.05, vel), 1.1)).connect(this.out);
+    src.playbackRate.value = this.rate;
+    const gain = new Tone.Gain(Tone.dbToGain(DRUM_DB[group]) * this.level * Math.pow(Math.max(0.05, vel), 1.1)).connect(this.tone);
     src.connect(gain);
     src.onended = () => {
       src.dispose();
@@ -230,6 +253,9 @@ class Instruments {
   kick: Tone.MembraneSynth;
   snare: Tone.NoiseSynth;
   drums: DrumKit;
+  private brush: Tone.NoiseSynth;
+  private sweep: Tone.NoiseSynth;
+  private drumKitId: DrumKitId = 'natural';
   /** Sintetizador para las notas de referencia del afinador (sostenido y estable). */
   lead: Tone.MonoSynth;
   click: Tone.Synth;
@@ -248,6 +274,10 @@ class Instruments {
   private presence: Tone.Filter;
   private exciter: Tone.Volume;
   private bassBase = 0;
+  private pianoKits: Partial<Record<PianoKit, Voice>> = {};
+  private pianoKit: PianoKit = 'salamander';
+  private pianoWanted: PianoKit = 'salamander';
+  private pianoLoading: Partial<Record<PianoKit, Promise<Voice>>> = {};
   private bassKits: Partial<Record<BassKit, Tone.Sampler>> = {};
   private bassKit: BassKit = 'fluid';
   /** El último que se pidió: si el banco anterior termina de bajar después, no pisa al más nuevo. */
@@ -356,6 +386,13 @@ class Instruments {
       new Tone.Filter(2500, 'bandpass').connect(new Tone.Volume(-20).connect(this.drumBus)),
     );
     this.drums = new DrumKit(this.drumBus);
+    // escobillas sintetizadas: un barrido corto (ride) y uno largo (caja)
+    this.brush = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.012, decay: 0.16, sustain: 0, release: 0.04 } }).connect(
+      new Tone.Filter(6200, 'bandpass', -12).connect(new Tone.Volume(-17).connect(this.drumBus)),
+    );
+    this.sweep = new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: 0.06, decay: 0.34, sustain: 0, release: 0.08 } }).connect(
+      new Tone.Filter(3800, 'bandpass', -12).connect(new Tone.Volume(-15).connect(this.drumBus)),
+    );
 
     this.lead = new Tone.MonoSynth({
       oscillator: { type: 'sawtooth' },
@@ -426,6 +463,7 @@ class Instruments {
     this.hornBus.volume.value = BUS_DB.real.horn;
     const layered = new LayeredPiano(piano, this.pianoBus);
     this.piano = layered;
+    this.pianoKits.salamander = layered;
     layered.loadLayers(baseUrl);
     this.bass = bass;
     this.bassKits.fluid = bass;
@@ -484,8 +522,59 @@ class Instruments {
     this.bassKit = kit;
   }
 
+  /** Baja un piano alternativo (una sola capa de velocidad). */
+  private loadPiano(kit: PianoKit): Promise<Voice> {
+    const dir = PIANO_KITS.find((k) => k.id === kit)?.dir ?? 'piano';
+    return (this.pianoLoading[kit] ??= new Promise<Voice>((res, rej) => {
+      const sm: Tone.Sampler = new Tone.Sampler({
+        urls: PIANO_FLAT_SAMPLES,
+        baseUrl: SAMPLE_BASE() + dir + '/',
+        release: 1.2,
+        onload: () => res(sm),
+        onerror: (e) => {
+          sm.dispose();
+          rej(e);
+        },
+      });
+      setTimeout(() => rej(new Error('piano sin cargar')), 15000);
+    }).then(
+      (sm) => {
+        (sm as Tone.Sampler).volume.value = PIANO_TRIM_DB[kit];
+        (sm as Tone.Sampler).connect(this.pianoBus);
+        return (this.pianoKits[kit] = sm as Voice);
+      },
+      (e) => {
+        delete this.pianoLoading[kit];
+        throw e;
+      },
+    ));
+  }
+
+  /** Cambia el piano (baja el banco la primera vez; volver al anterior es instantáneo). Sin muestras reales no hace nada. */
+  async usePiano(kit: PianoKit): Promise<void> {
+    if (!this.pianoKits.salamander) return;
+    this.pianoWanted = kit;
+    if (kit === this.pianoKit) return;
+    const next = this.pianoKits[kit] ?? (await this.loadPiano(kit));
+    if (this.pianoWanted !== kit || kit === this.pianoKit) return;
+    this.piano.releaseAll?.();
+    this.piano = next;
+    this.pianoKit = kit;
+  }
+
+  /** Carácter de la batería. «Escobillas» cambia ride y caja por barridos sintetizados. */
+  setDrumKit(kit: DrumKitId) {
+    this.drumKitId = kit;
+    this.drums.setCharacter(kit);
+  }
+
   /** Un golpe de batería: con el kit real si cargó y, si no, con los sintetizadores. */
   drumHit(voice: DrumVoice, time: number, vel: number) {
+    if (this.drumKitId === 'escobillas') {
+      if (voice === 'ride') return void this.brush.triggerAttackRelease(0.14, time, Math.min(1, vel * 1.15));
+      if (voice === 'snare' || voice === 'ghost') return void this.sweep.triggerAttackRelease(0.34, time, Math.min(1, vel * 1.2));
+      if (voice === 'kick') vel *= 0.6;
+    }
     if (this.drums.hit(voice, time, vel)) return;
     if (voice === 'ride') this.ride.triggerAttackRelease('16n', time, vel);
     else if (voice === 'chick' || voice === 'hatc') this.hat.triggerAttackRelease('32n', time, Math.min(1, vel * 1.4));
@@ -575,6 +664,8 @@ export class JazzEngine {
   private outputMode: OutputMode = 'normal';
   private mixer: Mixer = defaultMixer();
   private bassKit: BassKit = 'fluid';
+  private pianoKit: PianoKit = 'salamander';
+  private drumKit: DrumKitId = 'natural';
 
   /** Crea los instrumentos y empieza a bajar las muestras. No necesita un gesto del usuario. */
   private ensure(): Instruments {
@@ -584,6 +675,7 @@ export class JazzEngine {
       inst.trim.volume.value = BASE_TRIM_DB + this.volumeDb;
       inst.setOutput(this.outputMode);
       inst.setMixer(this.mixer);
+      inst.setDrumKit(this.drumKit);
       this.meter = new Tone.Meter({ smoothing: 0.7 });
       Tone.getDestination().connect(this.meter);
       this.samples = 'loading';
@@ -593,6 +685,7 @@ export class JazzEngine {
           this.samples = 'ready';
           // el contrabajo elegido en Ajustes (si no es el de siempre); si no carga, queda el de siempre
           await inst.useBass(this.bassKit).catch((e) => console.warn('No se pudo cargar el contrabajo elegido.', e));
+          await inst.usePiano(this.pianoKit).catch((e) => console.warn('No se pudo cargar el piano elegido.', e));
         })
         .catch((e) => {
           console.warn('No se pudieron cargar las muestras; se usan sintetizadores.', e);
@@ -627,6 +720,53 @@ export class JazzEngine {
   setBassKit(kit: BassKit) {
     this.bassKit = kit;
     if (this.inst && this.samples === 'ready') void this.inst.useBass(kit).catch((e) => console.warn('No se pudo cargar el contrabajo elegido.', e));
+  }
+
+  /** Piano elegido (se aplica cuando las muestras reales están cargadas). */
+  setPianoKit(kit: PianoKit) {
+    this.pianoKit = kit;
+    if (this.inst && this.samples === 'ready') void this.inst.usePiano(kit).catch((e) => console.warn('No se pudo cargar el piano elegido.', e));
+  }
+
+  /** Carácter de la batería elegido. */
+  setDrumKit(kit: DrumKitId) {
+    this.drumKit = kit;
+    this.inst?.setDrumKit(kit);
+  }
+
+  /** Toca tres acordes con el piano elegido, para compararlos sin ir al play-along. */
+  async previewPiano(onEnd?: () => void) {
+    this.stopLine();
+    await this.init();
+    const inst = this.inst!;
+    await inst.usePiano(this.pianoKit).catch(() => {});
+    const chords = [[50, 53, 57, 60], [43, 47, 50, 53], [48, 52, 55, 59], [48, 52, 55, 59]];
+    chords.forEach((c, i) => {
+      this.lineTimers.push(window.setTimeout(() => inst.piano.triggerAttackRelease(c.map(midiToFreq), i === 3 ? 1.8 : 0.9, undefined, 0.62), 60 + i * 950));
+    });
+    this.lineTimers.push(window.setTimeout(() => onEnd?.(), chords.length * 950 + 1200));
+  }
+
+  /** Dos compases de batería con el kit elegido (ride, pedal, bombo y caja fantasma). */
+  async previewDrums(onEnd?: () => void) {
+    this.stopLine();
+    await this.init();
+    const inst = this.inst!;
+    inst.setDrumKit(this.drumKit);
+    const beat = 0.5;
+    const t0 = Tone.now() + 0.12;
+    for (let b = 0; b < 2; b++) {
+      for (let k = 0; k < 4; k++) {
+        const t = t0 + (b * 4 + k) * beat;
+        inst.drumHit('ride', t, k % 2 ? 0.7 : 0.55);
+        inst.drumHit('ride', t + beat * 0.66, 0.42);
+        if (k % 2) inst.drumHit('chick', t, 0.6);
+        if (k % 2 === 0) inst.drumHit('kick', t, 0.2);
+      }
+    }
+    inst.drumHit('ghost', t0 + 3.5 * beat, 0.3);
+    inst.drumHit('snare', t0 + 7.5 * beat, 0.55);
+    this.lineTimers.push(window.setTimeout(() => onEnd?.(), 8 * beat * 1000 + 800));
   }
 
   /** Toca ocho notas de bajo caminante con el contrabajo elegido, para compararlos sin ir al play-along. */
@@ -1166,6 +1306,7 @@ export class JazzEngine {
       const clicks = bpb === 4 ? [1, 3] : bpb === 3 ? [1, 2] : [1];
       for (let b = 0; b < opts.chart.bars; b++) for (const k of clicks) defer(at(b * bl + k * pulse), (t) => inst.drumHit('chick', t, 0.9));
     } else {
+      inst.setDrumKit(opts.style === 'balladBrush' ? 'escobillas' : this.drumKit); // la balada con escobillas fuerza el kit de escobillas
       if (mix.drums) {
         // pequeñas variaciones de tiempo según el instrumento (la caja un poco atrás, el ride justo)
         const lag: Record<DrumVoice, [number, number]> = {

@@ -7,7 +7,7 @@ import { ATRIL_SIZE, clampAtrilSize } from '../../state/atril';
 import { usePersistent } from '../../state/storage';
 import { VOLUME } from '../../state/volume';
 import { useReading, useSettings } from '../hooks';
-import type { BassKit } from '../../audio/engine';
+import { BASS_KITS, DRUM_KITS, PIANO_KITS, type BassKit } from '../../audio/kits';
 
 /** Ajustes: apariencia, sonido, lectura y copia de seguridad (antes repartidos entre Hoy y el reproductor). */
 export function More() {
@@ -16,6 +16,28 @@ export function More() {
   const [atril, setAtril] = usePersistent<{ size: number; tira?: boolean }>('atril', { size: ATRIL_SIZE.default });
   const size = clampAtrilSize(atril.size);
   const [probando, setProbando] = useState(false);
+  const [probandoPiano, setProbandoPiano] = useState(false);
+  const [probandoBat, setProbandoBat] = useState(false);
+  const probarPiano = async () => {
+    setProbandoPiano(true);
+    try {
+      const { engine } = await import('../../audio/engine');
+      engine.setPianoKit(settings.piano);
+      await engine.previewPiano(() => setProbandoPiano(false));
+    } catch {
+      setProbandoPiano(false);
+    }
+  };
+  const probarBateria = async () => {
+    setProbandoBat(true);
+    try {
+      const { engine } = await import('../../audio/engine');
+      engine.setDrumKit(settings.drums);
+      await engine.previewDrums(() => setProbandoBat(false));
+    } catch {
+      setProbandoBat(false);
+    }
+  };
   /** El motor (Tone.js) se carga recién al probar: Ajustes sigue abriendo liviana. */
   const probarBajo = async (kit: BassKit) => {
     setProbando(true);
@@ -85,13 +107,31 @@ export function More() {
             <label>
               Contrabajo
               <select value={settings.bass} onChange={(e) => setSettings({ bass: e.target.value as typeof settings.bass })}>
-                <option value="fluid">A · Actual (FluidR3)</option>
-                <option value="vsco">B · Pizzicato de contrabajo (VSCO)</option>
-                <option value="vscoc">C · Pizzicato de cuerdas graves (VSCO)</option>
+                {BASS_KITS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
               </select>
             </label>
             <button disabled={probando} onClick={() => void probarBajo(settings.bass)}>{probando ? 'Sonando…' : 'Probar contrabajo'}</button>
-            <p className="muted small">Cambialo y tocá «Probar»: suenan ocho notas de bajo caminante. La primera vez que elegís B o C se descargan sus muestras (~280 KB).</p>
+            <p className="muted small">Cambialo y tocá «Probar»: suenan ocho notas de bajo caminante. La primera vez que elegís otro banco se descargan sus muestras (~200–300 KB).</p>
+          </div>
+          <div>
+            <label>
+              Piano
+              <select value={settings.piano} onChange={(e) => setSettings({ piano: e.target.value as typeof settings.piano })}>
+                {PIANO_KITS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+              </select>
+            </label>
+            <button disabled={probandoPiano} onClick={() => void probarPiano()}>{probandoPiano ? 'Sonando…' : 'Probar piano'}</button>
+            <p className="muted small">Suenan cuatro acordes (ii–V–I). Los pianos B–E se descargan la primera vez que los elegís (~300 KB).</p>
+          </div>
+          <div>
+            <label>
+              Batería
+              <select value={settings.drums} onChange={(e) => setSettings({ drums: e.target.value as typeof settings.drums })}>
+                {DRUM_KITS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+              </select>
+            </label>
+            <button disabled={probandoBat} onClick={() => void probarBateria()}>{probandoBat ? 'Sonando…' : 'Probar batería'}</button>
+            <p className="muted small">Suenan dos compases de swing. La «Balada con escobillas» usa siempre las escobillas, elijas lo que elijas acá.</p>
           </div>
           <label>
             Estilo de cifrado

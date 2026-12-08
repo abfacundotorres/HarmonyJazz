@@ -170,3 +170,13 @@ describe('ajustes del oído guardados', () => {
     expect(sanitizeKey('earset', { kind: 'dictado-que-no-existe' })).toEqual({});
   });
 });
+
+describe('sanitize: piano y batería', () => {
+  it('acepta los bancos conocidos y descarta los demás', () => {
+    const s = sanitizeKey('settings', { piano: 'rhodes', drums: 'escobillas', bass: 'dedos' }) as Record<string, string>;
+    expect([s.piano, s.drums, s.bass]).toEqual(['rhodes', 'escobillas', 'dedos']);
+    const m = sanitizeKey('settings', { piano: 'otro', drums: 'nada' }) as Record<string, string>;
+    expect(m.piano).toBeUndefined();
+    expect(m.drums).toBeUndefined();
+  });
+});
