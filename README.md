@@ -29,6 +29,14 @@ npm run build    # sitio estático en dist/
 
 El workflow `.github/workflows/deploy.yml` publica `dist/` en cada push a `main`. Hay que activarlo una vez: **Settings → Pages → Source: GitHub Actions**. Para usarla en el celular, abrí la URL y elegí "Agregar a pantalla de inicio".
 
+## Licencia
+
+HarmonyJazz se distribuye bajo la **GNU AGPL v3** ([`LICENSE`](LICENSE)): la función «Leer notas y acordes» usa [homr](https://github.com/liebharc/homr) (Christian Liebhardt, AGPL-3.0) a través de [homr-web](https://github.com/jymen/homr-web), y esa licencia se extiende a la app. El código fuente completo es este repositorio. Detalles y otros créditos (rapidocr, PaddleOCR, OpenCV, ONNX Runtime) en [`public/licenses/homr-web-NOTICE.txt`](public/licenses/homr-web-NOTICE.txt).
+
+## Leer una partitura (PDF o foto)
+
+En **Mis temas → Calcar de una partitura** se elige un PDF o una foto y, con «Leer notas y acordes de esta página», la app la lee sola (reconocimiento óptico de música, en el navegador, sin enviar nada a ningún servidor): arma el tema con compases, melodía y acordes y lo deja abierto para corregirlo. En partituras impresas la melodía sale casi exacta; con letra manuscrita se equivoca más (sobre todo en las notas y en símbolos como `-`, `Δ`, `ø`). Los modelos (~180 MB) no están en el repositorio: `bash scripts/modelos-omr.sh` los baja a `public/omr/` (lo hace el deploy), y el navegador los guarda la primera vez que se usa la función (hace falta conexión esa vez).
+
 ## Créditos de audio
 
 - Piano: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3), Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

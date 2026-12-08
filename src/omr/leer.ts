@@ -18,7 +18,9 @@ export interface PaginaLeida {
   textos: TextoLeido[];
   /** Posición de cada `<note>` del MusicXML (x normalizada), o null. */
   columnas: (number | null)[];
-  /** Pentagramas (cx, cy, w, h normalizados), de arriba abajo. */
+  /** Parte de la página que leyó el lector: las columnas y los pentagramas están normalizados por este recorte. */
+  recorte: { x0: number; x1: number; y0: number; y1: number };
+  /** Pentagramas (cx, cy, w, h normalizados por el recorte), de arriba abajo. */
   pentagramas: { cx: number; cy: number; w: number; h: number }[];
 }
 export interface Avance {
@@ -60,16 +62,17 @@ export async function leerPartitura(imagen: Blob, alAvanzar?: (a: Avance) => voi
       not_music: 'No encontré pentagramas ni notas en la imagen.',
       bad_input: 'No pude abrir la imagen.',
       tablature_only: 'La página es sólo tablatura: no tiene notas para leer.',
-      engine_missing: 'Faltan los archivos del lector de partituras (modelos). Probá de nuevo con conexión.',
+      engine_missing: `Faltan los archivos del lector de partituras (modelos). Probá de nuevo con conexión. ${String(res.log).slice(-300)}`,
       cancelled: 'Lectura cancelada.',
       busy: 'Ya estoy leyendo otra página.',
     };
-    return msg[res.error] ?? `No pude leer la partitura (${res.error}).`;
+    return msg[res.error] ?? `No pude leer la partitura (${res.error}): ${String(res.log).slice(-400)}`;
   }
   return {
     musicXml: res.musicXml,
     textos: res.texts.map((t) => ({ staff: t.staff, text: t.text, x0: t.x0, x1: t.x1, y0: t.y0, y1: t.y1 })),
     columnas: [...(res.noteColumns ?? [])],
+    recorte: res.crop ? { x0: res.crop.x0, x1: res.crop.x1, y0: res.crop.y0, y1: res.crop.y1 } : { x0: 0, x1: 1, y0: 0, y1: 1 },
     pentagramas: res.staves.map((s) => ({ cx: s.cx, cy: s.cy, w: s.w, h: s.h })),
   };
 }

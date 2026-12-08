@@ -12,6 +12,13 @@ const hayAcordes = (d: ChartDoc) => d.bars.some((b) => b.chords.some((c) => c.tr
  * «Calcar de una partitura»: se elige un PDF o una foto, la app encuentra los pentagramas y los compases y arma la grilla vacía; al
  * editar cada compás se ve, arriba, el recorte de la partitura para ir copiando los acordes. No reconoce notas ni acordes.
  */
+export interface ResumenLectura {
+  nombre: string;
+  compases: number;
+  avisos: string[];
+  dudas: string[];
+}
+
 const aPng = (g: Gris): Promise<Blob> => {
   const cv = document.createElement('canvas');
   cv.width = g.w;
@@ -22,7 +29,7 @@ const aPng = (g: Gris): Promise<Blob> => {
   return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No pude preparar la imagen'))), 'image/png'));
 };
 
-export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: ChartDoc; onDoc: (d: ChartDoc) => void; calco: Calco; onCalco: (c: Calco) => void; onLeido?: (r: PaginaLeida, nombre: string) => void }) {
+export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: ChartDoc; onDoc: (d: ChartDoc) => void; calco: Calco; onCalco: (c: Calco) => void; onLeido?: (r: PaginaLeida, nombre: string) => ResumenLectura | string }) {
   const archivo = useRef<Archivo | null>(null);
   const [nombre, setNombre] = useState('');
   const [paginas, setPaginas] = useState(0);
@@ -33,6 +40,7 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: C
   const [reemplazar, setReemplazar] = useState(false);
   const [lectura, setLectura] = useState<Avance | null>(null);
   const [aviso, setAviso] = useState('');
+  const [resumen, setResumen] = useState<ResumenLectura | null>(null);
   const vista = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => () => archivo.current?.cerrar(), []);
@@ -101,6 +109,7 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: C
   const leerNotas = async () => {
     if (!archivo.current) return;
     setAviso('');
+    setResumen(null);
     setLectura({ etapa: 'preparando', hecho: 0, total: 1 });
     try {
       const png = await aPng(await archivo.current.pagina(n));
@@ -108,8 +117,9 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: C
       const r = await leerPartitura(png, setLectura);
       if (typeof r === 'string') setAviso(r);
       else {
-        (window as unknown as { __omr?: unknown }).__omr = r;
-        onLeido?.(r, nombre);
+        const out = onLeido?.(r, nombre);
+        if (typeof out === 'string') setAviso(out);
+        else if (out) setResumen(out);
       }
     } catch (e) {
       setAviso(e instanceof Error ? e.message : 'No pude leer la partitura.');
@@ -132,7 +142,7 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: C
   return (
     <div className="calco">
       <p className="muted small">
-        Elegí un PDF o sacá una foto de la partitura (derecha, con buena luz). La app busca los pentagramas y los compases y arma la grilla; después, al tocar cada compás, ves arriba el recorte para copiar los acordes. No reconoce notas ni acordes: la lectura es de ayuda, vos la corregís.
+        Elegí un PDF o sacá una foto de la partitura (derecha, con buena luz). La app busca los pentagramas y los compases y arma la grilla; después, al tocar cada compás, ves arriba el recorte para copiar los acordes. Con «Leer notas y acordes» la app además intenta leer la melodía y los acordes sola (OCR): sale un borrador que corregís.
       </p>
       <label className="calco-archivo">
         <span className="lbl">Partitura (PDF o imagen)</span>
@@ -162,6 +172,20 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: C
               </div>
               {lectura && <p className="muted" role="status">Leyendo con el lector de partituras… {lectura.etapa} {lectura.total > 1 ? `${lectura.hecho}/${lectura.total}` : ''} (la primera vez baja ~190 MB y tarda un par de minutos)</p>}
               {aviso && <p className="error" role="alert">{aviso}</p>}
+              {resumen && (
+                <div className="notice" role="status">
+                  <p>
+                    Leí «{resumen.nombre}»: <b>{resumen.compases}</b> compases, con notas y acordes. Ya está guardado en Mis temas y abierto abajo para corregirlo.
+                  </p>
+                  <ul className="small">{resumen.avisos.map((a) => <li key={a}>{a}</li>)}</ul>
+                  {resumen.dudas.length > 0 && (
+                    <details>
+                      <summary className="small">Acordes que leí con dudas ({resumen.dudas.length})</summary>
+                      <ul className="small">{resumen.dudas.map((a) => <li key={a}>{a}</li>)}</ul>
+                    </details>
+                  )}
+                </div>
+              )}
               <canvas ref={vista} className="calco-vista" role="img" aria-label="Página con los compases encontrados, numerados" />
               <div className="row">
                 {!reemplazar ? (

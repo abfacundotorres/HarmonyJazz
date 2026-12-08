@@ -22,6 +22,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: public/omr
+          key: omr-${{ hashFiles('scripts/modelos-omr.sh') }}
+      - run: bash scripts/modelos-omr.sh
       - run: npm ci
       - run: npm run lint
       - run: npm test

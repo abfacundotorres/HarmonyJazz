@@ -175,15 +175,22 @@ export interface TemaMusicXml {
 }
 
 /** Pasa un MusicXML (texto) al texto de la carga masiva, o devuelve un mensaje de por qué no se puede. */
-export function musicXmlATexto(xml: string, nombreArchivo = ''): TemaMusicXml | string {
+export interface OpcionesXml {
+  /** Acordes ya leídos por otro medio (OCR), por compás del archivo: `en` va de 0 (comienzo del compás) a 1 (final). Reemplazan a los `<harmony>`. */
+  acordes?: { en: number; sym: string }[][];
+  /** Un compás que la app no soporta (o un cambio de compás) no rechaza el archivo: se toma como 4/4 y se avisa. */
+  tolerante?: boolean;
+}
+
+export function musicXmlATexto(xml: string, nombreArchivo = '', op: OpcionesXml = {}): TemaMusicXml | string {
   try {
-    return convertir(xml, nombreArchivo);
+    return convertir(xml, nombreArchivo, op);
   } catch (e) {
     return (e as Error).message;
   }
 }
 
-function convertir(xml: string, nombreArchivo: string): TemaMusicXml | string {
+function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMusicXml | string {
   if (xml.length > 8_000_000) return 'El archivo es demasiado grande';
   const raiz = leerXml(xml);
   if (typeof raiz === 'string') return raiz;
@@ -197,8 +204,8 @@ function convertir(xml: string, nombreArchivo: string): TemaMusicXml | string {
 
   const compases: Compas[] = [];
   let divisiones = 1;
-  let largo = 0; // corcheas por compás
-  let metro: '4/4' | '3/4' | '6/8' | null = null;
+  let largo = op.tolerante ? 8 : 0; // corcheas por compás
+  let metro: '4/4' | '3/4' | '6/8' | null = op.tolerante ? '4/4' : null;
   let fifths: number | undefined;
   let modo = 'major';
   let transp = 0;
@@ -224,11 +231,19 @@ function convertir(xml: string, nombreArchivo: string): TemaMusicXml | string {
         if (t) {
           const b = num(t, 'beats'), tipo = num(t, 'beat-type');
           const sig = b && tipo ? `${b}/${tipo}` : '';
-          const nuevo = sig === '4/4' || sig === '2/2' ? '4/4' : sig === '3/4' ? '3/4' : sig === '6/8' ? '6/8' : null;
-          if (!nuevo) throw new Error(`El compás ${sig || '?'} no está soportado (la app trabaja en 4/4, 3/4 y 6/8)`);
-          if (metro && metro !== nuevo) throw new Error('El tema cambia de compás a mitad de camino: la app todavía no lo soporta');
-          metro = nuevo;
-          largo = nuevo === '4/4' ? 8 : 6;
+          let nuevo = sig === '4/4' || sig === '2/2' ? '4/4' : sig === '3/4' ? '3/4' : sig === '6/8' ? '6/8' : null;
+          if (!nuevo) {
+            if (!op.tolerante) throw new Error(`El compás ${sig || '?'} no está soportado (la app trabaja en 4/4, 3/4 y 6/8)`);
+            av.add(`Leí un compás de ${sig || '?'} que la app no soporta: lo tomé como 4/4, revisalo`);
+            nuevo = '4/4';
+          }
+          if (metro && metro !== nuevo) {
+            if (!op.tolerante) throw new Error('El tema cambia de compás a mitad de camino: la app todavía no lo soporta');
+            av.add('Leí un cambio de compás a mitad del tema: lo ignoré');
+            nuevo = metro;
+          }
+          metro = nuevo as '4/4' | '3/4' | '6/8';
+          largo = metro === '4/4' ? 8 : 6;
         }
         const tr = hijo(e, 'transpose');
         if (tr && idx === 0) transp = (num(tr, 'chromatic') ?? 0) + 12 * (num(tr, 'octave-change') ?? 0);
@@ -288,12 +303,20 @@ function convertir(xml: string, nombreArchivo: string): TemaMusicXml | string {
         for (const n of c.notas) { n.ini += falta; n.fin += falta; }
       }
     }
+    const ext = op.acordes?.[idx];
+    if (ext) {
+      c.acordes = ext.map((a) => ({ en: Math.min(largo - 1, Math.max(0, Math.round(a.en * largo))), sym: a.sym }));
+    }
     compases.push(c);
   });
 
   if (!compases.length) return 'El MusicXML no tiene compases';
   if (!metro) return 'El MusicXML no indica el compás (4/4, 3/4 o 6/8)';
   if (usoAnacrusa) av.add('Tiene anacrusa: el primer compás se completó con silencios');
+  if (op.acordes && compases.every((c) => c.acordes.length === 0)) {
+    compases[0].acordes.push({ en: 0, sym: 'C' });
+    av.add('No pude leer ningún acorde del papel: puse C en todo el tema, escribí los acordes en la grilla');
+  }
   if (compases.every((c) => c.acordes.length === 0)) return 'Este MusicXML no trae acordes (símbolos de cifrado): para que la app arme la grilla necesita los acordes escritos arriba del pentagrama';
 
   // desarrollar repeticiones y finales 1.º/2.º
@@ -335,23 +358,17 @@ function convertir(xml: string, nombreArchivo: string): TemaMusicXml | string {
   };
   orden.forEach((ci, b) => {
     const c = compases[ci];
-    const activo = (en: number): string | null => {
-      let s = ultimo;
-      for (const a of c.acordes) if (a.en <= en) s = a.sym;
-      return s;
-    };
-    const muestras = (metro === '4/4' ? [0, 2, 4, 6] : metro === '3/4' ? [0, 2, 4] : [0, 3]).map(activo);
-    if (muestras.some((s) => s === null)) {
-      if (muestras[0] === null) return void barras.push('');
-      muestras.forEach((s, k) => { if (s === null) muestras[k] = muestras[0]; });
-    }
-    const [a, bb, cc, d] = muestras as string[];
-    let sel: string[];
-    if (metro === '4/4') sel = a === bb && cc === d ? (a === cc ? [a] : [a, cc]) : a === bb && cc !== d ? [a, cc, d] : [a, bb, cc, d];
-    else if (metro === '3/4') sel = a === bb && bb === cc ? [a] : a === bb ? [a, cc] : [a, bb, cc];
-    else sel = a === bb ? [a] : [a, bb];
+    // los acordes del compás en el orden en que suenan (el que viene del compás anterior vale hasta el primero escrito)
+    const lista: string[] = [];
+    const poner = (sym: string | null) => { if (sym && lista[lista.length - 1] !== sym) lista.push(sym); };
+    const ordenados = [...c.acordes].sort((x, y) => x.en - y.en);
+    if (!ordenados.length || ordenados[0].en > 0) poner(ultimo);
+    for (const a of ordenados) poner(a.sym);
+    if (!lista.length) return void barras.push('');
+    const tope = metro === '4/4' ? 4 : metro === '3/4' ? 3 : 2;
+    const sel = lista.slice(0, tope);
     barras.push(sel.join(' '));
-    ultimo = muestras[muestras.length - 1];
+    ultimo = lista[lista.length - 1];
 
     // melodía: se pone cada nota en su lugar absoluto; los huecos son silencios y las ligaduras se unen
     const base = b * largo;
