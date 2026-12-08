@@ -64,13 +64,58 @@ interface Medida { idx: number; lo: number | null; hi: number | null }
 
 const hijosDe = (n: Nodo, tag: string) => n.hijos.filter((h) => h.tag === tag);
 
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const aXml = (n: Nodo): string => {
+  const at = Object.entries(n.attrs).map(([k, v]) => ` ${k}="${esc(v).replace(/"/g, '&quot;')}"`).join('');
+  return n.hijos.length ? `<${n.tag}${at}>${n.hijos.map(aXml).join('')}</${n.tag}>` : n.texto.trim() ? `<${n.tag}${at}>${esc(n.texto.trim())}</${n.tag}>` : `<${n.tag}${at}/>`;
+};
+const nota = (n: Nodo) => n.tag === 'note' && !hijosDe(n, 'chord').length && !hijosDe(n, 'grace').length;
+const durNota = (n: Nodo) => Number(hijosDe(n, 'duration')[0]?.texto) || 0;
+
+/** Parte un compás en `k` compases de `lleno` de duración, si las notas caen exactamente en esos límites. */
+function partirCompas(m: Nodo, lleno: number, k: number): Nodo[] | null {
+  const piezas: Nodo[] = Array.from({ length: k }, () => ({ tag: 'measure', attrs: {}, hijos: [], texto: '' }));
+  let acum = 0;
+  let actual = 0;
+  for (const h of m.hijos) {
+    if (h.tag === 'barline' && h.attrs.location === 'right') { piezas[k - 1].hijos.push(h); continue; }
+    if (h.tag === 'barline' && h.attrs.location === 'left') { piezas[0].hijos.push(h); continue; }
+    if (nota(h)) {
+      const d = durNota(h);
+      const lim = lleno * (actual + 1);
+      if (actual < k - 1 && acum + d > lim + 0.01 * lleno) {
+        // la nota cruza el límite: se corta del lado que deja el compás más cerca de lleno (el lector a veces lee mal una duración)
+        if (acum + d - lim < lim - acum) { acum += d; piezas[actual].hijos.push(h); actual++; continue; }
+        actual++;
+        acum += d;
+        piezas[actual].hijos.push(h);
+        continue;
+      }
+      acum += d;
+      piezas[actual].hijos.push(h);
+      if (Math.abs(acum - lim) <= 0.01 * lleno && actual < k - 1) actual++;
+    } else piezas[actual].hijos.push(h);
+  }
+  return actual === k - 1 && Math.abs(acum - lleno * k) <= 0.15 * lleno * k ? piezas : null;
+}
+
 export interface TemaLeido extends TemaMusicXml {
   /** Lo que se leyó del papel donde hubo dudas, por compás. */
   dudas: string[];
 }
 
+interface Renglon {
+  sis: Medida[];
+  izq: number;
+  der: number;
+  lo: (number | null)[];
+  hi: (number | null)[];
+  /** Posición (x de la página) del límite derecho del compás `i` del renglón (-1 = el borde izquierdo). */
+  corte: (i: number) => number;
+}
+
 /** Arma el tema (texto de carga masiva + avisos) a partir de la lectura de una página. */
-export function armarTemaLeido(l: PaginaLeida, nombreArchivo = ''): TemaLeido | string {
+export function armarTemaLeido(l: PaginaLeida, nombreArchivo = '', yaDividido = false): TemaLeido | string {
   const raiz = leerXml(l.musicXml);
   if (typeof raiz === 'string') return 'El lector devolvió una partitura que no pude abrir.';
   const parte = hijosDe(raiz, 'part')[0];
@@ -78,7 +123,7 @@ export function armarTemaLeido(l: PaginaLeida, nombreArchivo = ''): TemaLeido | 
   const compases = hijosDe(parte, 'measure');
 
   // posición horizontal (en la página, 0–1) de cada compás: la de sus notas
-  const { x0: cx0, x1: cx1 } = l.recorte;
+  const { x0: cx0, x1: cx1, y0: cy0, y1: cy1 } = l.recorte;
   const aPagina = (x: number) => cx0 + x * (cx1 - cx0);
   let k = 0;
   const medidas: Medida[] = compases.map((m, idx) => {
@@ -109,12 +154,14 @@ export function armarTemaLeido(l: PaginaLeida, nombreArchivo = ''): TemaLeido | 
   const av: string[] = [];
   const dudas: string[] = [];
   const acordes: { en: number; sym: string }[][] = medidas.map(() => []);
+  const casillas: { desde: number; hasta: number; numero: 1 | 2 }[] = [];
+  const omitir = new Set<number>();
 
-  if (sistemas.length !== l.pentagramas.length) {
-    av.push(`Encontré ${l.pentagramas.length} pentagramas pero ${sistemas.length} renglones de compases: no pude ubicar los acordes en sus compases, escribilos en la grilla`);
-  } else {
-    sistemas.forEach((sis, s) => {
-      // límites de cada compás: a mitad de camino entre la última nota de uno y la primera del siguiente
+  const ys = l.pentagramas.map((p) => cy0 + p.cy * (cy1 - cy0)).sort((a, b) => a - b);
+  // cuánto se puede alejar algo de su pentagrama: la mitad de la separación entre pentagramas (con uno solo, bastante)
+  const holgura = ys.length > 1 ? Math.max(0.02, Math.min(...ys.slice(1).map((y, i) => y - ys[i])) * 0.6) : 0.35;
+  const renglones: Renglon[] | null = sistemas.length === l.pentagramas.length
+    ? sistemas.map((sis, s) => {
       const p = l.pentagramas[s];
       const izq = aPagina(p.cx - p.w / 2);
       const der = aPagina(p.cx + p.w / 2);
@@ -132,21 +179,69 @@ export function armarTemaLeido(l: PaginaLeida, nombreArchivo = ''): TemaLeido | 
         lo[i] = c;
         hi[i] = c;
       }
+      // límites de cada compás: a mitad de camino entre la última nota de uno y la primera del siguiente
       const corte = (i: number) => (i < 0 ? izq : i >= sis.length - 1 ? der : ((hi[i] as number) + (lo[i + 1] as number)) / 2);
+      return { sis, izq, der, lo, hi, corte };
+    })
+    : null;
+  // el lector a veces junta varios compases en uno (no ve las barras): si mi propio detector ve más compases en un renglón y las
+  // duraciones cierran exactamente, se reparten
+  if (!yaDividido && renglones && l.compasesVistos?.length) {
+    const lleno0 = (() => {
+      const at = hijosDe(compases[0] ?? raiz, 'attributes');
+      const dv = Number(at.map((a) => hijosDe(a, 'divisions')[0]?.texto).find(Boolean) ?? 1) || 1;
+      const t = at.map((a) => hijosDe(a, 'time')[0]).find(Boolean);
+      return dv * (t ? (Number(hijosDe(t, 'beats')[0]?.texto) * 4) / (Number(hijosDe(t, 'beat-type')[0]?.texto) || 4) : 4);
+    })();
+    let cambio = 0;
+    const reemplazo = new Map<Nodo, Nodo[]>();
+    renglones.forEach((r, s) => {
+      const top = cy0 + (l.pentagramas[s].cy - l.pentagramas[s].h / 2) * (cy1 - cy0);
+      const visto = [...l.compasesVistos!].sort((a, b) => Math.abs(a.y - top) - Math.abs(b.y - top))[0];
+      if (!visto || Math.abs(visto.y - top) > holgura || visto.n <= r.sis.length) return;
+      let faltan = visto.n - r.sis.length;
+      const cand = r.sis.map((m) => compases[m.idx]).map((m) => ({ m, k: Math.round(m.hijos.filter(nota).reduce((t, n) => t + durNota(n), 0) / lleno0) })).filter((c) => c.k >= 2).sort((a, b) => b.k - a.k);
+      for (const c of cand) {
+        if (faltan <= 0) break;
+        const k = Math.min(c.k, faltan + 1);
+        const partes = partirCompas(c.m, lleno0, k);
+        if (!partes) continue;
+        reemplazo.set(c.m, partes);
+        faltan -= k - 1;
+        cambio += k - 1;
+      }
+    });
+    if (cambio) {
+      parte.hijos = parte.hijos.flatMap((h) => reemplazo.get(h) ?? [h]);
+      parte.hijos.filter((h) => h.tag === 'measure').forEach((m, i) => { m.attrs.number = String(i + 1); });
+      const r2 = armarTemaLeido({ ...l, musicXml: aXml(raiz) }, nombreArchivo, true);
+      if (typeof r2 !== 'string') r2.avisos.unshift(`El lector había juntado compases: repartí ${cambio} según las barras que veo en la imagen`);
+      return r2;
+    }
+  }
+  const compasDe = (r: Renglon, x: number) => {
+    let ci = 0;
+    while (ci < r.sis.length - 1 && x >= r.corte(ci)) ci++;
+    return ci;
+  };
+
+  if (!renglones) {
+    av.push(`Encontré ${l.pentagramas.length} pentagramas pero ${sistemas.length} renglones de compases: no pude ubicar los acordes en sus compases, escribilos en la grilla`);
+  } else {
+    renglones.forEach((r, s) => {
       for (const t of l.textos.filter((x) => x.staff === s && !/[[\],]/.test(x.text))) {
         const w = t.x1 - t.x0;
         for (const pz of partirAcordes(t.text)) {
           const sym = normalizarAcorde(pz.texto);
           const x = t.x0 + pz.pos * w;
-          let ci = 0;
-          while (ci < sis.length - 1 && x >= corte(ci)) ci++;
+          const ci = compasDe(r, x);
           if (!sym) {
-            if (/^[A-Ga-g]/.test(pz.texto)) dudas.push(`Compás ${sis[ci].idx + 1}: leí «${pz.texto}» y no lo entendí`);
+            if (/^[A-Ga-g]/.test(pz.texto)) dudas.push(`Compás ${r.sis[ci].idx + 1}: leí «${pz.texto}» y no lo entendí`);
             continue;
           }
-          if (sym !== pz.texto) dudas.push(`Compás ${sis[ci].idx + 1}: leí «${pz.texto}» y puse ${sym}`);
-          const ini = corte(ci - 1), fin = corte(ci);
-          acordes[sis[ci].idx].push({ en: Math.min(0.99, Math.max(0, (x - ini) / Math.max(1e-6, fin - ini))), sym });
+          if (sym !== pz.texto) dudas.push(`Compás ${r.sis[ci].idx + 1}: leí «${pz.texto}» y puse ${sym}`);
+          const ini = r.corte(ci - 1), fin = r.corte(ci);
+          acordes[r.sis[ci].idx].push({ en: Math.min(0.99, Math.max(0, (x - ini) / Math.max(1e-6, fin - ini))), sym });
         }
       }
     });
@@ -159,13 +254,66 @@ export function armarTemaLeido(l: PaginaLeida, nombreArchivo = ''): TemaLeido | 
     for (let i = a.length - 2; i >= 0; i--) if (a[i + 1].en - a[i].en < 0.2) a.splice(i, 1);
     if (a.length > 4) a.length = 4;
   }
-  // el primer acorde del tema vale desde el compás 1 (si el primer símbolo aparece más adelante, se arrastra hacia atrás)
-  const primero = acordes.findIndex((a) => a.length);
-  if (primero > 0) { acordes[0].push({ en: 0, sym: acordes[primero][0].sym }); av.push(`Los primeros ${primero} compases no tenían acorde legible: puse el del compás ${primero + 1}`); }
 
-  const r = musicXmlATexto(l.musicXml, nombreArchivo, { acordes, tolerante: true });
+  // repeticiones: el lector (homr) lee los |: y :| pero no los corchetes de «1.» y «2.», que se detectaron en la imagen
+  const hasta: number[] = [];
+  compases.forEach((m, i) => {
+    for (const b of hijosDe(m, 'barline')) if (hijosDe(b, 'repeat').some((r) => r.attrs.direction === 'backward')) hasta.push(i);
+  });
+  if (renglones && l.casillas?.length) {
+    const inicios: number[] = [];
+    // un corchete va sobre el primer pentagrama que tiene debajo
+    const techos = renglones.map((_, s) => cy0 + (l.pentagramas[s].cy - l.pentagramas[s].h / 2) * (cy1 - cy0));
+    for (const c of [...l.casillas].sort((a, b) => a.y - b.y || a.x0 - b.x0)) {
+      let s = -1;
+      for (let i = 0; i < techos.length; i++) if (techos[i] >= c.y - 0.004 && (s < 0 || techos[i] < techos[s])) s = i;
+      if (s < 0 || techos[s] - c.y > holgura * 1.5) continue;
+      // el corchete nace en la barra de compás: el compás es el primero cuya primera nota queda a su derecha
+      const rs = renglones[s];
+      let ci = rs.lo.findIndex((x) => x !== null && x >= c.x0 - 0.006);
+      if (ci < 0) ci = compasDe(rs, c.x0 + 0.012);
+      inicios.push(rs.sis[ci].idx);
+    }
+    inicios.sort((a, b) => a - b);
+    for (let i = 0; i < inicios.length; i++) {
+      const s1 = inicios[i];
+      const r = hasta.find((h) => h >= s1);
+      const sig = inicios[i + 1];
+      const fin1 = r !== undefined && (sig === undefined || r < sig) ? r : sig !== undefined ? sig - 1 : undefined;
+      if (fin1 === undefined) { av.push(`Vi un corchete de casilla en el compás ${s1 + 1} pero no su repetición: lo ignoré`); continue; }
+      const n = fin1 - s1 + 1;
+      const s2 = fin1 + 1;
+      const fin2 = Math.min(compases.length - 1, s2 + n - 1);
+      if (s2 > fin2) { av.push('Vi la 1.ª casilla pero no hay compases después para la 2.ª'); continue; }
+      casillas.push({ desde: s1, hasta: fin1, numero: 1 }, { desde: s2, hasta: fin2, numero: 2 });
+      av.push(`Casilla 1.ª: compases ${s1 + 1}–${fin1 + 1}; casilla 2.ª: compases ${s2 + 1}–${fin2 + 1}`);
+      if (sig !== undefined && sig <= fin2 + 1) i++; // el corchete siguiente era la 2.ª casilla
+    }
+  }
+
+  // lo que no es parte del tema: una introducción o anacrusa sin acorde antes del primer símbolo, y las indicaciones sin acorde y
+  // con compases incompletos que quedan después del último (por ejemplo la repetición «tocá otra vez» entre paréntesis)
+  const primero = acordes.findIndex((a) => a.length);
+  if (primero > 0) {
+    for (let i = 0; i < primero; i++) omitir.add(i);
+    av.push(primero === 1 ? 'El compás 1 no tiene acorde (es una introducción o anacrusa): lo dejé afuera de la grilla' : `Los primeros ${primero} compases no tienen acorde (introducción): los dejé afuera de la grilla`);
+  }
+  const ultimoAcorde = acordes.map((a) => a.length > 0).lastIndexOf(true);
+  const attrs = hijosDe(compases[0] ?? raiz, 'attributes');
+  const divisiones = Number(attrs.map((a) => hijosDe(a, 'divisions')[0]?.texto).find(Boolean) ?? 1) || 1;
+  const tiempo = attrs.map((a) => hijosDe(a, 'time')[0]).find(Boolean);
+  const lleno = divisiones * (tiempo ? (Number(hijosDe(tiempo, 'beats')[0]?.texto) * 4) / (Number(hijosDe(tiempo, 'beat-type')[0]?.texto) || 4) : 4);
+  const duracion = (m: Nodo) => hijosDe(m, 'note').filter((n) => !hijosDe(n, 'chord').length && !hijosDe(n, 'grace').length).reduce((t, n) => t + (Number(hijosDe(n, 'duration')[0]?.texto) || 0), 0);
+  let sobran = 0;
+  for (let i = compases.length - 1; i > ultimoAcorde && duracion(compases[i]) < lleno * 0.9; i--) {
+    omitir.add(i);
+    sobran++;
+  }
+  if (sobran) av.push(`Los últimos ${sobran} compases no tenían acorde y estaban incompletos (una indicación de repetición): los dejé afuera de la grilla`);
+
+  const r = musicXmlATexto(l.musicXml, nombreArchivo, { acordes, tolerante: true, omitir, casillas });
   if (typeof r === 'string') return r;
-  const sinAcorde = acordes.filter((a) => !a.length).length;
+  const sinAcorde = acordes.filter((a, i) => !a.length && !omitir.has(i)).length;
   if (sinAcorde) av.push(`${sinAcorde} compases no tienen símbolo leído: siguen con el acorde anterior (revisalos con la partitura al lado)`);
   av.push('La lectura es automática y puede equivocarse (con letra manuscrita sobre todo en las notas): repasá notas y acordes contra la partitura antes de usarla');
   return { ...r, avisos: [...av, ...r.avisos], dudas };

@@ -257,6 +257,105 @@ export function hallarBarras(b: Bin, p: Pentagrama): number[] {
   return xs;
 }
 
+/** Un corchete de casilla (1.ª, 2.ª): `x0`–`x1` es lo que cubre el trazo horizontal y `y` su altura. */
+export interface Casilla {
+  x0: number;
+  x1: number;
+  y: number;
+}
+
+/**
+ * Los corchetes de «1.» y «2.» que van sobre un pentagrama: un trazo horizontal largo, a unos 3–9 espacios arriba de la primera línea, con una
+ * marca que baja en el extremo izquierdo. Se ignoran las zonas de las líneas de los otros pentagramas y los trazos curvos (ligaduras).
+ */
+export function hallarCasillas(b: Bin, p: Pentagrama, otros: Pentagrama[] = []): Casilla[] {
+  const { w } = b;
+  const sp = p.sp;
+  const top = p.lineas[0];
+  const y0 = Math.max(0, Math.round(top - 9 * sp));
+  const y1 = Math.max(y0, Math.round(top - 3.2 * sp));
+  const ocupada = (y: number) => otros.some((o) => o !== p && y >= o.lineas[0] - sp && y <= o.lineas[4] + sp);
+  const minimo = Math.round(4.5 * sp);
+  const hueco = Math.max(2, Math.round(sp * 0.3));
+  const filas: { y: number; x0: number; x1: number }[] = [];
+  for (let y = y0; y <= y1; y++) {
+    if (ocupada(y)) continue;
+    let mejor: { x0: number; x1: number } | null = null;
+    let ini = -1, ult = -1;
+    for (let x = Math.max(0, Math.floor(p.x0)); x <= Math.min(w - 1, Math.ceil(p.x1)) + 1; x++) {
+      const tinta = x <= p.x1 + 1 && b.data[y * w + x] === 1;
+      if (tinta) {
+        if (ini < 0) ini = x;
+        ult = x;
+      } else if (ini >= 0 && x - ult > hueco) {
+        if (ult - ini >= minimo && (!mejor || ult - ini > mejor.x1 - mejor.x0)) mejor = { x0: ini, x1: ult };
+        ini = -1;
+      }
+    }
+    if (ini >= 0 && ult - ini >= minimo && (!mejor || ult - ini > mejor.x1 - mejor.x0)) mejor = { x0: ini, x1: ult };
+    if (mejor) filas.push({ y, ...mejor });
+  }
+  // las filas pegadas que se solapan son un mismo trazo
+  const trazos: { y: number; x0: number; x1: number; n: number }[] = [];
+  for (const f of filas) {
+    const t = trazos[trazos.length - 1];
+    if (t && f.y - t.y <= 3 && f.x0 <= t.x1 && f.x1 >= t.x0) {
+      t.x0 = Math.min(t.x0, f.x0);
+      t.x1 = Math.max(t.x1, f.x1);
+      t.y = f.y;
+      t.n++;
+    } else trazos.push({ y: f.y, x0: f.x0, x1: f.x1, n: 1 });
+  }
+  const out: Casilla[] = [];
+  const marca = (x: number, y: number) => {
+    let n = 0;
+    for (let k = y + 1; k <= y + Math.round(3 * sp); k++) if (b.data[k * w + x] === 1 || b.data[k * w + Math.max(0, x - 1)] === 1) n++;
+    return n >= sp * 1.6;
+  };
+  for (const t of trazos) {
+    if (t.n > Math.max(6, sp * 0.8)) continue; // demasiado grueso para ser un trazo
+    // dos corchetes pegados (uno con su marca derecha y el otro con su marca izquierda) forman un solo trazo: se parten en las marcas interiores
+    const cortes: number[] = [];
+    let ultima = -1e9;
+    for (let x = Math.round(t.x0 + 2 * sp); x <= Math.round(t.x1 - 2 * sp); x++) {
+      if (!marca(x, t.y)) continue;
+      if (x - ultima > 3 * sp && cortes.length === 0 || x - ultima > 3 * sp) cortes.push(x);
+      else cortes[cortes.length - 1] = Math.round((cortes[cortes.length - 1] + x) / 2);
+      ultima = x;
+    }
+    const lim = [t.x0, ...cortes, t.x1];
+    for (let i = 0; i + 1 < lim.length; i++) {
+      const x0 = lim[i], x1 = lim[i + 1];
+      if (x1 - x0 < minimo) continue;
+      // la marca que baja en el extremo izquierdo (a mano sale inclinada): filas, bajo el trazo, con tinta cerca de ese extremo
+      let filasConTinta = 0;
+      const xa = Math.max(0, Math.round(x0 - 1.8 * sp)), xb = Math.min(w - 1, Math.round(x0 + 0.6 * sp));
+      for (let y = t.y + 1; y <= t.y + Math.round(3 * sp); y++) {
+        let hay = false;
+        for (let x = xa; x <= xb && !hay; x++) hay = b.data[y * w + x] === 1;
+        if (hay) filasConTinta++;
+      }
+      if (filasConTinta < sp * 2) continue;
+      out.push({ x0, x1, y: t.y });
+    }
+  }
+  return out.sort((a, c) => a.x0 - c.x0);
+}
+
+/** Un tramo angosto del comienzo del pentagrama que no tiene tinta entre las líneas después de la clave: no es un compás. */
+function sinNotas(b: Bin, p: Pentagrama, x0: number, x1: number): boolean {
+  if (x1 - x0 > p.sp * 10) return false;
+  const a = Math.round(x0 + p.sp * 7), z = Math.round(x1 - p.sp * 0.7);
+  if (z <= a) return true;
+  for (let x = a; x <= z; x++) {
+    for (let k = 0; k < 4; k++) {
+      const y = Math.round((p.lineas[k] + p.lineas[k + 1]) / 2);
+      if (b.data[y * b.w + x]) return false;
+    }
+  }
+  return true;
+}
+
 /** Analiza una página: endereza, halla los pentagramas y corta los compases. */
 export function analizarPagina(g: Gris, opciones: { max?: number; enderezar?: boolean } = {}): Pagina {
   const chica = achicar(g, opciones.max ?? 2400);
@@ -273,6 +372,7 @@ export function analizarPagina(g: Gris, opciones: { max?: number; enderezar?: bo
     const xs = hallarBarras(bin, p);
     for (let i = 0; i + 1 < xs.length; i++) {
       if (xs[i + 1] - xs[i] < p.sp * 3) continue; // demasiado angosto para ser un compás
+      if (i === 0 && sinNotas(bin, p, xs[0], xs[1])) continue; // sólo la clave y el compás, antes de la primera barra (por ejemplo un «|:»)
       compases.push({ sistema: s, x0: Math.round(xs[i]), x1: Math.round(xs[i + 1]), y0: Math.round(y0), y1: Math.round(y1) });
     }
   });

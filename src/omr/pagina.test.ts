@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analizarPagina, anguloDeGiro, binarizar, hallarBarras, hallarPentagramas, type Gris } from './pagina';
+import { analizarPagina, anguloDeGiro, binarizar, hallarBarras, hallarCasillas, hallarPentagramas, type Gris } from './pagina';
 
 /** Una página en blanco (255) donde se dibuja con `tinta`. */
 class Hoja {
@@ -130,5 +130,32 @@ describe('analizar página', () => {
   });
   it('una hoja derecha da ángulo ≈ 0', () => {
     expect(Math.abs(anguloDeGiro(binarizar(armar().gris())))).toBeLessThanOrEqual(0.1);
+  });
+});
+
+
+describe('hallar casillas (corchetes de «1.» y «2.»)', () => {
+  it('encuentra un corchete sobre el pentagrama y no confunde una ligadura o el texto', () => {
+    const h = new Hoja(900, 500);
+    pentagrama(h, 250, 40, 860, [250, 450, 650]);
+    // corchete «1.»: trazo horizontal 6 espacios arriba y marca que baja en el extremo izquierdo
+    const top = 250;
+    h.rect(450, top - 6 * 12, 650, top - 6 * 12 + 1);
+    h.rect(450, top - 6 * 12, 451, top - 3.5 * 12);
+    // una ligadura: arco bajo y corto, no es un corchete
+    for (let x = 100; x < 200; x++) h.rect(x, top - 2.5 * 12 - Math.round(((x - 150) / 50) ** 2 * 8), x, top - 2.5 * 12 - Math.round(((x - 150) / 50) ** 2 * 8));
+    const bin = binarizar(h.gris());
+    const [p] = hallarPentagramas(bin);
+    const c = hallarCasillas(bin, p);
+    expect(c).toHaveLength(1);
+    expect(c[0].x0).toBeGreaterThanOrEqual(446);
+    expect(c[0].x0).toBeLessThanOrEqual(454);
+    expect(c[0].x1 - c[0].x0).toBeGreaterThanOrEqual(190);
+  });
+  it('sin corchetes no devuelve nada', () => {
+    const h = new Hoja(900, 400);
+    pentagrama(h, 200, 40, 860, [300, 560]);
+    const bin = binarizar(h.gris());
+    expect(hallarCasillas(bin, hallarPentagramas(bin)[0])).toEqual([]);
   });
 });

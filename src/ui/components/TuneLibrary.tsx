@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { STYLE_LABEL, Style } from '../../audio/engine';
 import { ChartDoc, compileDoc, docFromChart } from '../../content/chartDoc';
-import { BulkEntry, MAX_CHART_CHARS, parseBulk, UserTune } from '../../content/library';
+import { BulkEntry, MAX_CHART_CHARS, parseBulk, UserTune, validateTune } from '../../content/library';
 import { CONCERT_KEYS } from '../../theory/chart';
 import { useReading } from '../hooks';
 import { type Calco, CALCO_VACIO } from './Calco';
@@ -88,9 +88,15 @@ export function TuneLibrary({
     if (typeof t === 'string') return t;
     const e = parseBulk(t.texto)[0];
     if (!e?.tune) return e?.error ?? 'No pude armar el tema con lo que leí.';
-    onBulkImport([e.tune]);
-    onEdit(e.tune);
-    return { nombre: e.tune.name, compases: t.compases, avisos: [...t.avisos, ...e.notes], dudas: t.dudas };
+    // con repeticiones y casillas, el tema se guarda con su grilla (|: :| y 1.ª/2.ª) para editarlo como está escrito
+    let tema = e.tune;
+    if (t.doc) {
+      const v = validateTune({ ...e.tune, doc: t.doc });
+      if (typeof v !== 'string') tema = v;
+    }
+    onBulkImport([tema]);
+    onEdit(tema);
+    return { nombre: tema.name, compases: t.compases, avisos: [...t.avisos, ...e.notes], dudas: t.dudas };
   };
   // «＋ Cargar un tema» (arriba del Play-along): abre esta sección y la deja a la vista, sin tener que recorrer toda la pantalla
   const seccion = useRef<HTMLElement>(null);

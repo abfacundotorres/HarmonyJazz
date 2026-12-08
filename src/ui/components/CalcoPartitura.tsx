@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { emptyBar, type ChartDoc } from '../../content/chartDoc';
 import { MAX_BARS } from '../../theory/chart';
 import { abrirArchivo, type Archivo } from '../../omr/cargar';
-import { analizarPagina, type Gris, type Pagina } from '../../omr/pagina';
+import { analizarPagina, type Gris, hallarCasillas, type Pagina } from '../../omr/pagina';
 import type { Avance, PaginaLeida } from '../../omr/leer';
 import { type Calco, canvasDeBin } from './Calco';
 
@@ -117,7 +117,10 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: C
       const r = await leerPartitura(png, setLectura);
       if (typeof r === 'string') setAviso(r);
       else {
-        const out = onLeido?.(r, nombre);
+        // los corchetes de «1.» y «2.» no los lee el lector: se detectan en la imagen
+        const casillas = res ? res.p.pentagramas.flatMap((pt) => hallarCasillas(res.p.bin, pt, res.p.pentagramas).map((c) => ({ y: c.y / res.p.bin.h, x0: c.x0 / res.p.bin.w, x1: c.x1 / res.p.bin.w }))) : [];
+        const compasesVistos = res ? res.p.pentagramas.map((pt, i) => ({ y: pt.lineas[0] / res.p.bin.h, n: res.p.compases.filter((c) => c.sistema === i).length })) : [];
+        const out = onLeido?.({ ...r, casillas, compasesVistos }, nombre);
         if (typeof out === 'string') setAviso(out);
         else if (out) setResumen(out);
       }
