@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { emptyBar, type ChartDoc } from '../../content/chartDoc';
 import { MAX_BARS } from '../../theory/chart';
 import { abrirArchivo, type Archivo } from '../../omr/cargar';
-import { analizarPagina, type Pagina } from '../../omr/pagina';
+import { analizarPagina, type Gris, type Pagina } from '../../omr/pagina';
+import type { Avance, PaginaLeida } from '../../omr/leer';
 import { type Calco, canvasDeBin } from './Calco';
 
 const hayAcordes = (d: ChartDoc) => d.bars.some((b) => b.chords.some((c) => c.trim() !== ''));
@@ -11,7 +12,17 @@ const hayAcordes = (d: ChartDoc) => d.bars.some((b) => b.chords.some((c) => c.tr
  * «Calcar de una partitura»: se elige un PDF o una foto, la app encuentra los pentagramas y los compases y arma la grilla vacía; al
  * editar cada compás se ve, arriba, el recorte de la partitura para ir copiando los acordes. No reconoce notas ni acordes.
  */
-export function CalcoPartitura({ doc, onDoc, calco, onCalco }: { doc: ChartDoc; onDoc: (d: ChartDoc) => void; calco: Calco; onCalco: (c: Calco) => void }) {
+const aPng = (g: Gris): Promise<Blob> => {
+  const cv = document.createElement('canvas');
+  cv.width = g.w;
+  cv.height = g.h;
+  const im = new ImageData(g.w, g.h);
+  for (let i = 0; i < g.data.length; i++) im.data.set([g.data[i], g.data[i], g.data[i], 255], i * 4);
+  cv.getContext('2d')!.putImageData(im, 0, 0);
+  return new Promise((ok, mal) => cv.toBlob((b) => (b ? ok(b) : mal(new Error('No pude preparar la imagen'))), 'image/png'));
+};
+
+export function CalcoPartitura({ doc, onDoc, calco, onCalco, onLeido }: { doc: ChartDoc; onDoc: (d: ChartDoc) => void; calco: Calco; onCalco: (c: Calco) => void; onLeido?: (r: PaginaLeida, nombre: string) => void }) {
   const archivo = useRef<Archivo | null>(null);
   const [nombre, setNombre] = useState('');
   const [paginas, setPaginas] = useState(0);
@@ -20,6 +31,8 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco }: { doc: ChartDoc; 
   const [error, setError] = useState('');
   const [res, setRes] = useState<{ p: Pagina; fuente: HTMLCanvasElement } | null>(null);
   const [reemplazar, setReemplazar] = useState(false);
+  const [lectura, setLectura] = useState<Avance | null>(null);
+  const [aviso, setAviso] = useState('');
   const vista = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => () => archivo.current?.cerrar(), []);
@@ -85,6 +98,25 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco }: { doc: ChartDoc; 
     });
   }, [res]);
 
+  const leerNotas = async () => {
+    if (!archivo.current) return;
+    setAviso('');
+    setLectura({ etapa: 'preparando', hecho: 0, total: 1 });
+    try {
+      const png = await aPng(await archivo.current.pagina(n));
+      const { leerPartitura } = await import('../../omr/leer');
+      const r = await leerPartitura(png, setLectura);
+      if (typeof r === 'string') setAviso(r);
+      else {
+        (window as unknown as { __omr?: unknown }).__omr = r;
+        onLeido?.(r, nombre);
+      }
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : 'No pude leer la partitura.');
+    }
+    setLectura(null);
+  };
+
   const nComp = res?.p.compases.length ?? 0;
   const items = res ? res.p.compases.map((c) => ({ fuente: res.fuente, c })) : [];
   const armar = (agregar: boolean) => {
@@ -125,6 +157,11 @@ export function CalcoPartitura({ doc, onDoc, calco, onCalco }: { doc: ChartDoc; 
                 Encontré <b>{nComp}</b> {nComp === 1 ? 'compás' : 'compases'} en {res.p.pentagramas.length} {res.p.pentagramas.length === 1 ? 'pentagrama' : 'pentagramas'}
                 {Math.abs(res.p.angulo) >= 0.3 ? ` (enderecé la hoja ${Math.abs(res.p.angulo).toFixed(1)}°)` : ''}. Revisá que los números coincidan con los compases de la partitura.
               </p>
+              <div className="row">
+                <button className="primary" onClick={() => void leerNotas()} disabled={!!lectura}>Leer notas y acordes de esta página</button>
+              </div>
+              {lectura && <p className="muted" role="status">Leyendo con el lector de partituras… {lectura.etapa} {lectura.total > 1 ? `${lectura.hecho}/${lectura.total}` : ''} (la primera vez baja ~190 MB y tarda un par de minutos)</p>}
+              {aviso && <p className="error" role="alert">{aviso}</p>}
               <canvas ref={vista} className="calco-vista" role="img" aria-label="Página con los compases encontrados, numerados" />
               <div className="row">
                 {!reemplazar ? (
