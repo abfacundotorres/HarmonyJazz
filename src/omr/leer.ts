@@ -18,6 +18,10 @@ export interface PaginaLeida {
   textos: TextoLeido[];
   /** Posición de cada `<note>` del MusicXML (x normalizada), o null. */
   columnas: (number | null)[];
+  /** Cuántos compases vio mi propio detector en cada pentagrama (y = altura de su primera línea, 0–1). Sirve para repartir compases que el lector juntó. */
+  compasesVistos?: { y: number; n: number }[];
+  /** Corchetes de casilla («1.», «2.») detectados en la imagen, con coordenadas de la página (0–1). El lector no los lee. */
+  casillas?: { y: number; x0: number; x1: number }[];
   /** Parte de la página que leyó el lector: las columnas y los pentagramas están normalizados por este recorte. */
   recorte: { x0: number; x1: number; y0: number; y1: number };
   /** Pentagramas (cx, cy, w, h normalizados por el recorte), de arriba abajo. */

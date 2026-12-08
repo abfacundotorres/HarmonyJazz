@@ -5,6 +5,7 @@
  * Funciones puras (sin DOM): un lector de XML mínimo, el desarrollo de repeticiones y finales, y la cuantización a corcheas.
  */
 import { parseChord } from '../theory/chords';
+import { type ChartDoc, compileDoc, type DocBar, unrollOrder } from './chartDoc';
 
 // ───────────────────────── XML mínimo ─────────────────────────
 
@@ -160,6 +161,7 @@ interface Compas {
   veces: number;
   finales: number[] | null;
   cierraFinal: boolean;
+  omitido?: boolean;
 }
 
 const MAYOR = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'];
@@ -172,6 +174,8 @@ export interface TemaMusicXml {
   avisos: string[];
   compases: number;
   conMelodia: boolean;
+  /** La grilla con sus repeticiones y casillas (si el tema las tiene), para editarla como está escrita. */
+  doc?: ChartDoc;
 }
 
 /** Pasa un MusicXML (texto) al texto de la carga masiva, o devuelve un mensaje de por qué no se puede. */
@@ -180,6 +184,10 @@ export interface OpcionesXml {
   acordes?: { en: number; sym: string }[][];
   /** Un compás que la app no soporta (o un cambio de compás) no rechaza el archivo: se toma como 4/4 y se avisa. */
   tolerante?: boolean;
+  /** Compases del archivo (por posición) que no son parte del tema: una introducción o anacrusa sin acorde, indicaciones del final. */
+  omitir?: Set<number>;
+  /** Casillas 1.ª y 2.ª (por posición de compás del archivo) cuando el archivo no las trae: `desde`–`hasta` inclusive. */
+  casillas?: { desde: number; hasta: number; numero: 1 | 2 }[];
 }
 
 export function musicXmlATexto(xml: string, nombreArchivo = '', op: OpcionesXml = {}): TemaMusicXml | string {
@@ -202,7 +210,7 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
   if (!parte) return 'El MusicXML no tiene ninguna parte con música';
   if (hijos(raiz, 'part').length > 1) av.add('Tiene varias partes: se usó la primera');
 
-  const compases: Compas[] = [];
+  let compases: Compas[] = [];
   let divisiones = 1;
   let largo = op.tolerante ? 8 : 0; // corcheas por compás
   let metro: '4/4' | '3/4' | '6/8' | null = op.tolerante ? '4/4' : null;
@@ -303,6 +311,7 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
         for (const n of c.notas) { n.ini += falta; n.fin += falta; }
       }
     }
+    if (op.omitir?.has(idx)) c.omitido = true;
     const ext = op.acordes?.[idx];
     if (ext) {
       c.acordes = ext.map((a) => ({ en: Math.min(largo - 1, Math.max(0, Math.round(a.en * largo))), sym: a.sym }));
@@ -310,6 +319,13 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
     compases.push(c);
   });
 
+  for (const k of op.casillas ?? []) {
+    for (let i = k.desde; i <= k.hasta && i < compases.length; i++) {
+      compases[i].finales = [k.numero];
+      compases[i].cierraFinal = i === k.hasta;
+    }
+  }
+  compases = compases.filter((c) => !c.omitido);
   if (!compases.length) return 'El MusicXML no tiene compases';
   if (!metro) return 'El MusicXML no indica el compás (4/4, 3/4 o 6/8)';
   if (usoAnacrusa) av.add('Tiene anacrusa: el primer compás se completó con silencios');
@@ -319,38 +335,53 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
   }
   if (compases.every((c) => c.acordes.length === 0)) return 'Este MusicXML no trae acordes (símbolos de cifrado): para que la app arme la grilla necesita los acordes escritos arriba del pentagrama';
 
-  // desarrollar repeticiones y finales 1.º/2.º
-  const orden: number[] = [];
-  {
-    let i = 0, desde = 0, pasada = 1;
-    const vistos = new Set<number>();
-    let final: number[] | null = null;
-    while (i < compases.length && orden.length < 4000) {
-      const c = compases[i];
-      if (c.repiteDesde && !vistos.has(i)) { vistos.add(i); desde = i; pasada = 1; final = null; }
-      if (c.finales) final = c.finales;
-      if (final && !final.includes(pasada)) {
-        if (c.cierraFinal) final = null;
-        i++;
-        continue;
-      }
-      orden.push(i);
-      if (c.cierraFinal) final = null;
-      if (c.repiteHasta) {
-        if (pasada < c.veces) { pasada++; i = desde; final = null; continue; }
-        pasada = 1;
-        desde = i + 1;
-      }
-      i++;
-    }
-    if (orden.length >= 4000) return 'No pude desarrollar las repeticiones (¿quedaron en un ciclo?)';
+  // los acordes de cada compás del archivo (el que viene del anterior vale hasta el primero escrito)
+  const tope = metro === '4/4' ? 4 : metro === '3/4' ? 3 : 2;
+  const selPor: string[][] = [];
+  let ultimo: string | null = null;
+  for (const c of compases) {
+    const lista: string[] = [];
+    const poner = (sym: string | null) => { if (sym && lista[lista.length - 1] !== sym) lista.push(sym); };
+    const ordenados = [...c.acordes].sort((x, y) => x.en - y.en);
+    if (!ordenados.length || ordenados[0].en > 0) poner(ultimo);
+    for (const a of ordenados) poner(a.sym);
+    if (!lista.length) return 'Al principio del tema hay compases sin acorde: poné el acorde en el primer compás';
+    selPor.push(lista.slice(0, tope));
+    ultimo = lista[lista.length - 1];
+  }
+
+  // la grilla tal como está escrita: repeticiones y casillas 1.ª/2.ª
+  let activo: 1 | 2 | null = null;
+  const barrasDoc: DocBar[] = compases.map((c, i) => {
+    if (c.finales) activo = c.finales[0] === 1 ? 1 : 2;
+    const b: DocBar = { chords: selPor[i] };
+    if (c.repiteDesde) b.repeatStart = true;
+    if (activo) b.ending = activo;
+    else if (c.repiteHasta) b.repeatEnd = true;
+    if (c.cierraFinal) activo = null;
+    return b;
+  });
+  // una repetición sin su «|:» (el lector a veces no lo ve): vuelve al principio del tema
+  if (barrasDoc.some((b) => b.repeatEnd || b.ending) && !barrasDoc.some((b) => b.repeatStart) && barrasDoc.length) barrasDoc[0].repeatStart = true;
+  const conEstructura = barrasDoc.some((b) => b.repeatStart || b.repeatEnd || b.ending);
+  let docFinal: ChartDoc = { bars: barrasDoc, ...(metro !== '4/4' ? { meter: metro as '3/4' | '6/8' } : {}) };
+  try {
+    compileDoc(docFinal);
+  } catch {
+    av.add('Las repeticiones o las casillas 1.ª/2.ª que leí no son consistentes: las ignoré, revisalas a mano');
+    docFinal = { ...docFinal, bars: barrasDoc.map((b) => ({ chords: b.chords })) };
+  }
+  let orden: number[];
+  try {
+    orden = unrollOrder(docFinal.bars);
+  } catch {
+    return 'No pude desarrollar las repeticiones (¿quedaron en un ciclo?)';
   }
   if (orden.length > 256) return `El tema tiene ${orden.length} compases ya desarrollado (máximo 256)`;
+  const barras = orden.map((ci) => selPor[ci].join(' '));
 
-  // acordes por compás (el que suena en cada tiempo fuerte) y melodía continua
-  const barras: string[] = [];
+  // melodía continua sobre el tema ya desarrollado
   const tokens: string[] = [];
-  let ultimo: string | null = null;
   let cursor = 0;
   let prev: { pitch: string; fin: number; idxToken: number; dur: number } | null = null;
   const hasta = (n: number, sym: string) => {
@@ -358,18 +389,6 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
   };
   orden.forEach((ci, b) => {
     const c = compases[ci];
-    // los acordes del compás en el orden en que suenan (el que viene del compás anterior vale hasta el primero escrito)
-    const lista: string[] = [];
-    const poner = (sym: string | null) => { if (sym && lista[lista.length - 1] !== sym) lista.push(sym); };
-    const ordenados = [...c.acordes].sort((x, y) => x.en - y.en);
-    if (!ordenados.length || ordenados[0].en > 0) poner(ultimo);
-    for (const a of ordenados) poner(a.sym);
-    if (!lista.length) return void barras.push('');
-    const tope = metro === '4/4' ? 4 : metro === '3/4' ? 3 : 2;
-    const sel = lista.slice(0, tope);
-    barras.push(sel.join(' '));
-    ultimo = lista[lista.length - 1];
-
     // melodía: se pone cada nota en su lugar absoluto; los huecos son silencios y las ligaduras se unen
     const base = b * largo;
     for (const n of [...c.notas].sort((x, y) => x.ini - y.ini)) {
@@ -394,7 +413,6 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
       cursor = fin;
     }
   });
-  if (barras.some((s) => !s)) return 'Al principio del tema hay compases sin acorde: poné el acorde en el primer compás';
   const melodia = tokens.filter((t) => t.startsWith('r')).length === tokens.length ? '' : tokens.join(' ');
 
   // datos del tema
@@ -417,5 +435,5 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
     for (let i = 0; i < toks.length; i += 16) lineas.push('melodía: ' + toks.slice(i, i + 16).join(' '));
   } else av.add('No encontré notas de melodía en el archivo');
   if (compases.some((c) => c.notas.some((n) => n.pitch && /(##|bb)/.test(n.pitch)))) av.add('Hay notas con doble sostenido o bemol: revisalas');
-  return { texto: lineas.join('\n'), avisos: [...av], compases: barras.length, conMelodia: !!melodia };
+  return { texto: lineas.join('\n'), avisos: [...av], compases: barras.length, conMelodia: !!melodia, ...(conEstructura ? { doc: docFinal } : {}) };
 }
