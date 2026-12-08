@@ -89,7 +89,7 @@ export interface Settings {
   autoAtril: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { view: 'Bb', register: 'medio', swing: 0.64, focusLesson: '', volume: VOLUME.default, mixer: defaultMixer(), output: 'auto', bass: 'fluid', piano: 'salamander', drums: 'natural', chordStyle: 'ireal', theme: 'auto', a4: 440, keepAwake: false, autoAtril: true };
+export const DEFAULT_SETTINGS: Settings = { view: 'Bb', register: 'medio', swing: 0.64, focusLesson: '', volume: VOLUME.default, mixer: defaultMixer(), output: 'auto', bass: 'rubner', piano: 'salamander', drums: 'natural', chordStyle: 'ireal', theme: 'auto', a4: 440, keepAwake: false, autoAtril: true };
 
 /** Rango escrito para trompeta (MIDI) según el registro elegido. */
 export const WRITTEN_RANGE: Record<Register, [number, number]> = {

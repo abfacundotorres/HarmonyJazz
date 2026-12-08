@@ -63,6 +63,21 @@ las genera el motor de audio por interpolación.
    "Electric Bass (finger)" y "Electric Bass (pick)". Mismo origen, licencia y cambios que el punto 2 (MIT, texto abajo): MP3 por nota
    del paquete npm "soundfont-for-samplers"; se usa una selección de notas.
 
+7) Contrabajo real, pizzicato (carpeta bass-rubner/, Ajustes → Contrabajo → F)
+   "Otto Rubner double bass" (1958), tocado y mapeado por D. Smolken, Copyright 2013 D. Smolken.
+   Licencia: CC0 1.0 (dominio público; libre para uso comercial y no comercial).
+   Fuente: https://github.com/sfzinstruments/dsmolken.double-bass
+   Cambios: se usan 11 notas (Do1 a La3) en tres intensidades (suave, media y fuerte) y dos tomas de cada una; se recortaron a
+   3,6 s con fundido de salida, se igualó su nivel, se pasaron a mono y a MP3.
+
+8) Rhodes real (carpeta piano-jrhodes/, Ajustes → Piano → F)
+   jRhodes3 (jlearman.jRhodes3d): Rhodes Mark I Stage 73 de 1977 muestreado por Jeff Learman.
+   Licencia de las muestras: Creative Commons Atribución-NoComercial 4.0 (CC BY-NC 4.0)
+   https://creativecommons.org/licenses/by-nc/4.0/ — SÓLO USO NO COMERCIAL: si esta app se vendiera o se usara con fines comerciales,
+   hay que quitar la carpeta piano-jrhodes/ (y la opción F del piano).
+   Fuente: https://github.com/sfzinstruments/jlearman.jRhodes3d
+   Cambios: 11 notas en tres capas de intensidad (2, 4 y 5 del original), recortadas a 7 s con fundido, igualadas, en mono y MP3.
+
 --------------------------------------------------------------------------------
 MIT License - FluidR3 SoundFont
 
