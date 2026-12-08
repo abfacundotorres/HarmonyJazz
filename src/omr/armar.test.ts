@@ -125,6 +125,17 @@ describe('repartir compases que el lector juntó y casillas 1.ª/2.ª', () => {
     expect(r.texto).toContain('Dm7 | G7 | Cmaj7 | A7\nDm7 | G7 | Cmaj7 | Dm7\nCmaj7');
   });
 
+  it('da una zona de la página por compás de la grilla, dentro de la hoja y en orden', () => {
+    const r = armarTemaLeido({ ...base(), compasesVistos: [{ y: 0.65, n: 6 }] });
+    if (typeof r === 'string') throw new Error(r);
+    expect(r.zonas).toHaveLength(r.doc!.bars.length);
+    for (const z of r.zonas) {
+      expect(z.x1).toBeGreaterThan(z.x0);
+      expect(z.y1).toBeGreaterThan(z.y0);
+    }
+    expect(r.zonas[1].x0).toBeGreaterThanOrEqual(r.zonas[0].x0);
+  });
+
   it('no reparte nada si mi detector no ve más compases que el lector', () => {
     const r = armarTemaLeido({ ...base(), compasesVistos: [{ y: 0.65, n: 4 }] });
     if (typeof r === 'string') throw new Error(r);

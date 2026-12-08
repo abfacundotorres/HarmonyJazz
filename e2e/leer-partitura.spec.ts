@@ -22,7 +22,11 @@ test('«Leer notas y acordes» arma un tema con los 8 compases, la melodía y lo
   await page.locator('details.calco-det > summary').click();
   await page.locator('details.calco-det input[type=file]').setInputFiles({ name: 'prueba.png', mimeType: 'image/png', buffer: png });
   await page.getByRole('button', { name: /Leer notas y acordes/ }).click();
-  await expect(page.locator('.calco .notice')).toContainText('compases, con notas y acordes', { timeout: 540_000 });
+  await expect(page.locator('.rev')).toBeVisible({ timeout: 540_000 });
+  await expect(page.locator('.rev-compas')).toHaveCount(8);
+  await expect(page.locator('.rev-recorte')).toHaveCount(8);
+  await page.getByRole('button', { name: 'Guardar el tema' }).click();
+  await expect(page.locator('.calco .notice')).toContainText('compases, con notas y acordes');
   await expect(page.locator('.calco .error')).toHaveCount(0);
   const t = await page.evaluate(() => JSON.parse(localStorage.getItem('harmonyjazz:library')!).tunes[0]);
   expect(t.chart.split('|')).toHaveLength(8);
@@ -46,10 +50,14 @@ test('entiende repeticiones y casillas 1.ª/2.ª: la grilla queda con |: y los f
   await page.locator('details.calco-det > summary').click();
   await page.locator('details.calco-det input[type=file]').setInputFiles({ name: 'rep.png', mimeType: 'image/png', buffer: png });
   await page.getByRole('button', { name: /Leer notas y acordes/ }).click();
-  await expect(page.locator('.calco .notice')).toContainText('compases, con notas y acordes', { timeout: 540_000 });
+  await expect(page.locator('.rev')).toBeVisible({ timeout: 540_000 });
+  await page.getByLabel(/Solo acordes/).check();
+  await page.getByRole('button', { name: 'Guardar el tema' }).click();
+  await expect(page.locator('.calco .notice')).toContainText('compases, con notas y acordes');
   const t = await page.evaluate(() => JSON.parse(localStorage.getItem('harmonyjazz:library')!).tunes[0]);
   console.log('REP', JSON.stringify(t.doc?.bars), '|', t.chart);
   expect(t.doc?.bars[0].repeatStart).toBe(true);
+  expect(t.melody).toBeUndefined();
   expect(t.doc?.bars.some((b: { ending?: number }) => b.ending === 1)).toBe(true);
   expect(t.doc?.bars.some((b: { ending?: number }) => b.ending === 2)).toBe(true);
 });

@@ -1379,3 +1379,12 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .calco-vista { width: 100%; height: auto; max-height: 70vh; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .calco-barra { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .calco-recorte { width: 100%; height: auto; max-height: 40vh; object-fit: contain; border-radius: 6px; background: #fff; }
+
+.rev { display: grid; gap: .6rem; }
+.rev-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.rev-compas { display: grid; gap: .25rem; border: 1px solid var(--line); border-radius: 8px; padding: .4rem .5rem; }
+.rev-compas.dudoso { border-color: var(--warn, #c8860a); }
+.rev-n { font-weight: 700; }
+.rev-recorte { width: 100%; height: auto; max-height: 140px; object-fit: contain; object-position: left; background: #fff; border-radius: 4px; }
+.rev-compas input { width: 100%; font-size: 1rem; }
+.rev-sug button { margin-left: .25rem; }

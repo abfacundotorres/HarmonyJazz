@@ -363,7 +363,6 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
   });
   // una repetición sin su «|:» (el lector a veces no lo ve): vuelve al principio del tema
   if (barrasDoc.some((b) => b.repeatEnd || b.ending) && !barrasDoc.some((b) => b.repeatStart) && barrasDoc.length) barrasDoc[0].repeatStart = true;
-  const conEstructura = barrasDoc.some((b) => b.repeatStart || b.repeatEnd || b.ending);
   let docFinal: ChartDoc = { bars: barrasDoc, ...(metro !== '4/4' ? { meter: metro as '3/4' | '6/8' } : {}) };
   try {
     compileDoc(docFinal);
@@ -435,5 +434,5 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
     for (let i = 0; i < toks.length; i += 16) lineas.push('melodía: ' + toks.slice(i, i + 16).join(' '));
   } else av.add('No encontré notas de melodía en el archivo');
   if (compases.some((c) => c.notas.some((n) => n.pitch && /(##|bb)/.test(n.pitch)))) av.add('Hay notas con doble sostenido o bemol: revisalas');
-  return { texto: lineas.join('\n'), avisos: [...av], compases: barras.length, conMelodia: !!melodia, ...(conEstructura ? { doc: docFinal } : {}) };
+  return { texto: lineas.join('\n'), avisos: [...av], compases: barras.length, conMelodia: !!melodia, doc: docFinal };
 }
