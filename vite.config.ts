@@ -46,8 +46,8 @@ const csp = (): Plugin => ({
  * La versión del caché sale de un hash de los nombres y tamaños, así que cada despliegue renueva el caché.
  */
 /** Lo de la IA (motores y modelos) que no entra en la instalación; ver `offline`. */
-const IA_RUTAS = /^(ort|models\/basic-pitch)\//;
-const IA_PAQUETES = /node_modules\/(@spotify\/basic-pitch|@tensorflow|onnxruntime-web|pdfjs-dist)\//;
+const IA_RUTAS = /^(ort|omr|models\/basic-pitch)\//;
+const IA_PAQUETES = /node_modules\/(@spotify\/basic-pitch|@tensorflow|onnxruntime-web|pdfjs-dist|homr-web|@techstark\/opencv-js|delaunator)\//;
 
 const offline = (): Plugin => {
   let cfg: ResolvedConfig;
@@ -74,7 +74,7 @@ const offline = (): Plugin => {
       // lo de la IA (motor de «Separar instrumentos», TensorFlow.js de «Aislar solista», sus workers y modelos: varios MB) no entra en la
       // instalación: el service worker lo guarda la primera vez que se usa
       const ia = Object.entries(bundle)
-        .filter(([k, b]) => /\.worker-|ort-wasm|pdf\.worker/.test(k) || (b.type === 'chunk' && !b.isEntry && b.moduleIds.some((m) => IA_PAQUETES.test(m))))
+        .filter(([k, b]) => /\.worker-|^assets\/worker-|ort-wasm|pdf\.worker/.test(k) || (b.type === 'chunk' && !b.isEntry && b.moduleIds.some((m) => IA_PAQUETES.test(m))))
         .map(([k]) => k);
       const esIA = (f: string) => ia.includes(f) || IA_RUTAS.test(f);
       const files = [...new Set(['./', 'index.html', ...Object.keys(bundle), ...pub.map((f) => f.rel)])].filter((f) => f !== 'sw.js' && !esIA(f)).sort();
@@ -198,6 +198,11 @@ const motorIA = (): Plugin => {
       const to = join(resolve(cfg.root, cfg.build.outDir), 'ort');
       mkdirSync(to, { recursive: true });
       for (const f of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) copyFileSync(join(from, f), join(to, f));
+      // «Leer partitura» (homr-web) trae su propia copia de onnxruntime-web (otra versión): sus archivos van a `omr/ort/`
+      const desde2 = join(cfg.root, 'node_modules/homr-web/node_modules/onnxruntime-web/dist');
+      const a2 = join(resolve(cfg.root, cfg.build.outDir), 'omr/ort');
+      mkdirSync(a2, { recursive: true });
+      for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) copyFileSync(join(desde2, f), join(a2, f));
       // el .wasm que la biblioteca deja en assets/ (lo emite el worker) no se usa: la ruta se fija a `ort/`
       const assets = join(resolve(cfg.root, cfg.build.outDir), 'assets');
       for (const f of readdirSync(assets)) if (/^ort-wasm/.test(f)) rmSync(join(assets, f));

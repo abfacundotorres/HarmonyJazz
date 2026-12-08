@@ -5,7 +5,9 @@ import { BulkEntry, MAX_CHART_CHARS, parseBulk, UserTune } from '../../content/l
 import { CONCERT_KEYS } from '../../theory/chart';
 import { useReading } from '../hooks';
 import { type Calco, CALCO_VACIO } from './Calco';
-import { CalcoPartitura } from './CalcoPartitura';
+import { armarTemaLeido } from '../../omr/armar';
+import type { PaginaLeida } from '../../omr/leer';
+import { CalcoPartitura, type ResumenLectura } from './CalcoPartitura';
 import { ChartEditor } from './ChartEditor';
 
 export interface Draft {
@@ -80,6 +82,16 @@ export function TuneLibrary({
   // la partitura calcada es de este borrador: al cargar otro tema se descarta
   const [calco, setCalco] = useState<Calco>(CALCO_VACIO);
   useEffect(() => setCalco(CALCO_VACIO), [editorKey]);
+  // lo que leyó el lector de partituras: se guarda como tema y se abre en el editor para corregirlo
+  const alLeer = (r: PaginaLeida, nombre: string): ResumenLectura | string => {
+    const t = armarTemaLeido(r, nombre);
+    if (typeof t === 'string') return t;
+    const e = parseBulk(t.texto)[0];
+    if (!e?.tune) return e?.error ?? 'No pude armar el tema con lo que leí.';
+    onBulkImport([e.tune]);
+    onEdit(e.tune);
+    return { nombre: e.tune.name, compases: t.compases, avisos: [...t.avisos, ...e.notes], dudas: t.dudas };
+  };
   // «＋ Cargar un tema» (arriba del Play-along): abre esta sección y la deja a la vista, sin tener que recorrer toda la pantalla
   const seccion = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -152,7 +164,7 @@ export function TuneLibrary({
         {doc && (
           <details className="calco-det" id="calco">
             <summary>Calcar de una partitura (PDF o foto)</summary>
-            <CalcoPartitura doc={doc} onDoc={onDoc} calco={calco} onCalco={setCalco} />
+            <CalcoPartitura doc={doc} onDoc={onDoc} calco={calco} onCalco={setCalco} onLeido={alLeer} />
           </details>
         )}
         {doc ? (
