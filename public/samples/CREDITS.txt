@@ -15,6 +15,9 @@ las genera el motor de audio por interpolación.
    (conversión de los paquetes npm "@audio-samples/piano-mp3-velocity4", "-velocity8" y "-velocity12"), con los archivos
    renombrados (por ejemplo D#3 -> Ds3).
 
+   Piano de cola de 6 capas (Ajustes → Piano → G): suma las capas 2, 6 y 10 (carpetas piano-v2/, piano-v6/ y piano-v10/, de los paquetes
+   npm "@audio-samples/piano-mp3-velocity2", "-velocity6" y "-velocity10") a las tres de arriba; mismos autor, licencia y cambios.
+
 2) Contrabajo y trompeta (carpetas bass/ y trumpet/)
    FluidR3 SoundFont, instrumentos "Acoustic Bass" y "Trumpet"
    Copyright (c) 2000-2002, 2008, 2013 Frank Wen <getfrank@gmail.com>

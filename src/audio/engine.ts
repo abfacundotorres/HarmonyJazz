@@ -120,7 +120,7 @@ const PIANO_FLAT_SAMPLES: Record<string, string> = Object.fromEntries(
   ['A2', 'C3', 'Eb3', 'Gb3', 'A3', 'C4', 'Eb4', 'Gb4', 'A4', 'C5', 'Eb5', 'Gb5', 'A5'].map((n) => [n, n + '.mp3']),
 );
 /** Ajuste de nivel (dB) de cada piano respecto del de cola, para que cambiar de piano no cambie el volumen. */
-const PIANO_TRIM_DB: Record<PianoKit, number> = { salamander: 0, rhodes: -1, dx: -3, egrand: 0, bright: -1, jrhodes: -2 };
+const PIANO_TRIM_DB: Record<PianoKit, number> = { salamander: 0, rhodes: -1, dx: -3, egrand: 0, bright: -1, jrhodes: -2, cola6: 0 };
 /** Contrabajo real (Rubner 1958, pizzicato): tres intensidades × dos tomas; los nombres de archivo son «<capa><toma>_<nota>». */
 const RUBNER_NOTAS = ['C1', 'Eb1', 'G1', 'Bb1', 'D2', 'F2', 'A2', 'C3', 'E3', 'G3', 'A3'];
 const rubner = (capa: string, toma: number) => ({ dir: 'bass-rubner', release: 0.35, urls: Object.fromEntries(RUBNER_NOTAS.map((n) => [n, `${capa}${toma}_${n}.mp3`])) });
@@ -136,6 +136,19 @@ const RHODES_DEFS = [
   { hasta: 0.42, tomas: [rhodes(2)] },
   { hasta: 0.58, tomas: [rhodes(4)] },
   { hasta: 1, tomas: [rhodes(5)] },
+];
+/**
+ * Piano de cola con seis capas de intensidad (Salamander: velocidades 2, 4, 6, 8, 10 y 12 del original). Cada capa se sube o se baja
+ * para igualar su volumen medio al de la media (8): lo que cambia con la fuerza es el timbre; el nivel lo da la intensidad del golpe.
+ */
+const COLA_CAPA = (dir: string, db: number) => ({ dir, release: 1.2, db, urls: PIANO_SAMPLES });
+const COLA6_DEFS = [
+  { hasta: 0.28, tomas: [COLA_CAPA('piano-v2', 7.5)] },
+  { hasta: 0.38, tomas: [COLA_CAPA('piano-soft', 3.3)] },
+  { hasta: 0.48, tomas: [COLA_CAPA('piano-v6', 1.5)] },
+  { hasta: 0.62, tomas: [COLA_CAPA('piano', 0)] },
+  { hasta: 0.8, tomas: [COLA_CAPA('piano-v10', -1.6)] },
+  { hasta: 1, tomas: [COLA_CAPA('piano-hard', -3.2)] },
 ];
 const BASS_SAMPLES: Record<string, string> = Object.fromEntries(
   ['E1', 'G1', 'Bb1', 'Db2', 'E2', 'G2', 'Bb2', 'Db3', 'E3', 'G3'].map((n) => [n, n + '.mp3']),
@@ -245,12 +258,12 @@ class MultiSampler implements Voice {
     for (const c of this.capas) for (const s of c.samplers) s.disconnect();
   }
   /** Baja todas las muestras; si alguna falla (o tarda demasiado), rechaza y libera lo que se había creado. */
-  static async cargar(defs: { hasta: number; tomas: { dir: string; urls: Record<string, string>; release: number }[] }[], base: string, volumeDb = 0): Promise<MultiSampler> {
+  static async cargar(defs: { hasta: number; tomas: { dir: string; urls: Record<string, string>; release: number; db?: number }[] }[], base: string, volumeDb = 0): Promise<MultiSampler> {
     const creados: Tone.Sampler[] = [];
     const capas = defs.map((d) =>
       d.tomas.map((t) => new Promise<Tone.Sampler>((res, rej) => {
         const s: Tone.Sampler = new Tone.Sampler({ urls: t.urls, baseUrl: base + t.dir + '/', release: t.release, onload: () => res(s), onerror: rej });
-        s.volume.value = volumeDb;
+        s.volume.value = volumeDb + (t.db ?? 0);
         creados.push(s);
       })),
     );
@@ -600,8 +613,8 @@ class Instruments {
 
   /** Baja un piano alternativo (una sola capa de velocidad). */
   private loadPiano(kit: PianoKit): Promise<Voice> {
-    if (kit === 'jrhodes') {
-      return (this.pianoLoading[kit] ??= MultiSampler.cargar(RHODES_DEFS, SAMPLE_BASE(), PIANO_TRIM_DB[kit]).then(
+    if (kit === 'jrhodes' || kit === 'cola6') {
+      return (this.pianoLoading[kit] ??= MultiSampler.cargar(kit === 'cola6' ? COLA6_DEFS : RHODES_DEFS, SAMPLE_BASE(), PIANO_TRIM_DB[kit]).then(
         (m) => {
           m.connect(this.pianoBus);
           return (this.pianoKits[kit] = m);

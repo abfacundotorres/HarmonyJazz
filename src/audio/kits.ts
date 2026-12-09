@@ -12,13 +12,14 @@ export const BASS_KITS: readonly { id: BassKit; dir: string; label: string }[] =
 ];
 
 /** Piano: 'salamander' = el de siempre (piano de cola de tres capas); el resto, una sola capa de FluidR3. */
-export type PianoKit = 'salamander' | 'rhodes' | 'dx' | 'egrand' | 'bright' | 'jrhodes';
+export type PianoKit = 'salamander' | 'rhodes' | 'dx' | 'egrand' | 'bright' | 'jrhodes' | 'cola6';
 export const PIANO_KITS: readonly { id: PianoKit; dir: string; label: string }[] = [
   { id: 'salamander', dir: 'piano', label: 'A · Piano de cola (el de siempre)' },
   { id: 'rhodes', dir: 'piano-rhodes', label: 'B · Piano eléctrico (tipo Rhodes)' },
   { id: 'dx', dir: 'piano-dx', label: 'C · Piano eléctrico FM (tipo DX)' },
   { id: 'egrand', dir: 'piano-egrand', label: 'D · Piano de cola eléctrico' },
   { id: 'bright', dir: 'piano-bright', label: 'E · Piano brillante (de estudio)' },
+  { id: 'cola6', dir: 'piano', label: 'G · Piano de cola, 6 capas de intensidad (más matices)' },
   { id: 'jrhodes', dir: 'piano-jrhodes', label: 'F · Rhodes real de 1977 (jRhodes3, 3 capas)' },
 ];
 

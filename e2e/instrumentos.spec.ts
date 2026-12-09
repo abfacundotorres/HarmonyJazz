@@ -66,3 +66,17 @@ test('el Rhodes real se elige, baja sus capas y la elección se guarda', async (
   await page.reload();
   await expect(page.getByLabel('Piano')).toHaveValue('jrhodes');
 });
+
+test('el piano de cola de seis capas se elige, baja sus capas nuevas y se guarda', async ({ page }) => {
+  const bajadas = new Set<string>();
+  page.on('response', (r) => {
+    const m = r.url().match(/\/samples\/(piano[^/]*)\/C4\.mp3$/);
+    if (m && r.status() === 200) bajadas.add(m[1]);
+  });
+  await page.goto('/#/mas');
+  await page.getByLabel('Piano').selectOption('cola6');
+  await page.getByRole('button', { name: 'Probar piano' }).click();
+  await expect.poll(() => [...bajadas].sort(), { timeout: 40000 }).toEqual(expect.arrayContaining(['piano-v2', 'piano-v6', 'piano-v10']));
+  await page.reload();
+  await expect(page.getByLabel('Piano')).toHaveValue('cola6');
+});
