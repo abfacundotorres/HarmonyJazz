@@ -71,7 +71,7 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
           <span className="lbl">Forma de recorrerlo</span>
           <select value={forma} onChange={(ev) => setForma(ev.target.value as Forma | '')}>
             <option value="">Clásica (la de siempre)</option>
-            {FORMAS.map((f) => (
+            {FORMAS.filter((f) => gen.formas === true || (Array.isArray(gen.formas) && gen.formas.includes(f.id))).map((f) => (
               <option key={f.id} value={f.id}>{f.nombre}</option>
             ))}
           </select>
