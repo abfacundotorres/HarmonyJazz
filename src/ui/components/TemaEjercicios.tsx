@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { admiteEjercicios, EJERCICIOS_TEMA, ejercicioTemaById, idEjercicioTema } from '../../content/ejerciciosTema';
 import type { Progression } from '../../content/progressions';
-import { generatorById } from '../../exercises/generators';
+import { FORMAS, generatorById, type Forma } from '../../exercises/generators';
 import { CONCERT_KEYS, keyInterval, parseChart, transposeChart } from '../../theory/chart';
 import { concertRange } from '../../state/storage';
 import { useSettings } from '../hooks';
@@ -50,6 +50,9 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
   // la tonalidad que viene en un enlace se valida: un valor suelto no puede romper la pantalla
   const [key, setKey] = useState(keyInicial && CONCERT_KEYS.includes(keyInicial) ? keyInicial : (prog.key ?? 'C'));
   const [seed, setSeed] = useState(0);
+  const [forma, setForma] = useState<Forma | ''>('');
+  const gen = generatorById(e.generator);
+  const formaInfo = FORMAS.find((f) => f.id === forma);
   const range = concertRange(settings.register);
   const { chart, notes } = useMemo(() => {
     const g = generatorById(e.generator);
@@ -57,16 +60,27 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
     const chart = prog.key ? transposeChart(base, keyInterval(prog.key, key)) : base;
     // la «variante» cambia el registro de arranque desplazando el rango, como en Lecciones
     const shift = [0, -3, 3][seed % 3];
-    return { chart, notes: g.run(chart, { low: range.low + shift, high: range.high + shift }) };
+    return { chart, notes: g.run(chart, { low: range.low + shift, high: range.high + shift, forma: gen.formas && forma ? forma : undefined }) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prog.chart, prog.key, e, key, seed, settings.register]);
+  }, [prog.chart, prog.key, e, key, seed, settings.register, forma]);
 
   return (
     <>
+      {gen.formas && (
+        <label className="patron-elegir">
+          <span className="lbl">Forma de recorrerlo</span>
+          <select value={forma} onChange={(ev) => setForma(ev.target.value as Forma | '')}>
+            <option value="">Clásica (la de siempre)</option>
+            {FORMAS.map((f) => (
+              <option key={f.id} value={f.id}>{f.nombre}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <ExerciseCard
         id={idEjercicioTema(prog.id, e.id)}
         title={`${prog.name}: ${e.titulo}`}
-        description={generatorById(e.generator).description}
+        description={formaInfo && gen.formas ? `${gen.description} Forma «${formaInfo.nombre}»: ${formaInfo.texto}.` : gen.description}
         chart={chart}
         notes={notes}
         keyValue={prog.key ? key : null}
@@ -76,7 +90,7 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
         style={prog.style}
         onRegenerate={() => setSeed((s) => s + 1)}
       />
-      <LineBreakdown recipe={generatorById(e.generator).recipe} chart={chart} notes={notes} />
+      <LineBreakdown recipe={formaInfo && gen.formas ? `${gen.recipe} En la forma «${formaInfo.nombre}» las 8 corcheas de cada acorde recorren la célula así: ${formaInfo.texto}.` : gen.recipe} chart={chart} notes={notes} />
     </>
   );
 }

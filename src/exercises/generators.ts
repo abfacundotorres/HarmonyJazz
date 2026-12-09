@@ -16,7 +16,20 @@ export interface GenOptions {
   /** Rango en concierto (MIDI). */
   low: number;
   high: number;
+  /** Forma de recorrer la célula (sólo los generadores que la admiten); sin ella, la forma de siempre. */
+  forma?: Forma;
 }
+
+/** Cómo se recorre el material de un patrón: de menor a mayor, de mayor a menor, subiendo y volviendo, etc. */
+export type Forma = 'asc' | 'desc' | 'sb' | 'bs' | 'des1' | 'des2';
+export const FORMAS: { id: Forma; nombre: string; texto: string }[] = [
+  { id: 'asc', nombre: 'Ascendente', texto: 'la célula de abajo hacia arriba, y otra vez más arriba' },
+  { id: 'desc', nombre: 'Descendente', texto: 'la célula de arriba hacia abajo, y otra vez más abajo' },
+  { id: 'sb', nombre: 'Sube y baja', texto: 'sube por la célula hasta su última nota y vuelve bajando' },
+  { id: 'bs', nombre: 'Baja y sube', texto: 'baja por la célula hasta su primera nota y vuelve subiendo' },
+  { id: 'des1', nombre: 'Desordenado A', texto: 'las notas de la célula salteadas: 1-3-2-4 y de vuelta 4-2-3-1' },
+  { id: 'des2', nombre: 'Desordenado B', texto: 'otro orden salteado, que arranca por la segunda nota: 2-4-1-3 y 3-1-4-2' },
+];
 
 export interface Generator {
   id: string;
@@ -24,6 +37,8 @@ export interface Generator {
   description: string;
   /** Fórmula exacta de lo que genera, para explicar la línea nota por nota. */
   recipe: string;
+  /** Si admite `opt.forma`. */
+  formas?: boolean;
   run: (chart: Chart, opt: GenOptions) => MelNote[];
 }
 
@@ -107,6 +122,39 @@ function fitDegrees(c: Chord, degs: string[], dirs: Dir[], dur: number): Step[] 
   return degs.slice(0, n).map((d, i) => ({ note: N(c, d), dir: dirs[i] ?? 'near', dur: i === n - 1 ? dur - (n - 1) : 1 }));
 }
 
+/** Posiciones (0 = primera nota de la célula) de las 8 corcheas y sentido de cada salto, según la forma. */
+export function ordenForma(k: number, forma: Forma): { idx: number[]; dirs: Dir[] } {
+  const per = 2 * (k - 1);
+  const tri = (i: number) => {
+    const m = i % per;
+    return m < k ? m : per - m;
+  };
+  const des1 = k >= 4 ? [0, 2, 1, 3, 3, 1, 2, 0] : [0, 2, 1, 1, 2, 0, 2, 1];
+  const des2 = k >= 4 ? [1, 3, 0, 2, 2, 0, 3, 1] : [1, 0, 2, 2, 0, 1, 0, 2];
+  const idx: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    if (forma === 'asc') idx.push(i % k);
+    else if (forma === 'desc') idx.push(k - 1 - (i % k));
+    else if (forma === 'sb') idx.push(tri(i));
+    else if (forma === 'bs') idx.push(k - 1 - tri(i));
+    else idx.push((forma === 'des1' ? des1 : des2)[i]);
+  }
+  const dirs: Dir[] = idx.map((v, i) => {
+    if (i === 0) return 'near';
+    if (forma === 'asc') return 'up';
+    if (forma === 'desc') return 'down';
+    return v > idx[i - 1] ? 'up' : v < idx[i - 1] ? 'down' : 'near';
+  });
+  return { idx, dirs };
+}
+
+/** Pasos de un acorde recorriendo `cell` (grados) con la forma pedida; sin forma, null para usar la de siempre. */
+function porForma(c: Chord, cell: string[], forma: Forma | undefined, dur: number): Step[] | null {
+  if (!forma) return null;
+  const { idx, dirs } = ordenForma(cell.length, forma);
+  return fitDegrees(c, idx.map((i) => cell[i]), dirs, dur);
+}
+
 // ---------- generadores ----------
 
 const guideTones: Generator = {
@@ -156,10 +204,11 @@ const arpeggio: Generator = {
   name: 'Arpegio 1-3-5-7-9',
   description: 'Sube hasta la 9ª y baja. Conocer el acorde en todo el registro, a tempo, en las 12 tonalidades.',
   recipe: 'Corcheas 1–3–5–7–9–7–5–3 sobre cada acorde: sube hasta la 9ª y baja. Cada acorde arranca en la nota del arpegio más cercana a donde terminó el anterior.',
+  formas: true,
   run: (chart, opt) =>
     perChord(chart, opt, (cc) => {
       const [r, t, f, s, n] = arpDegrees(cc.chord);
-      return fitDegrees(cc.chord, [r, t, f, s, n, s, f, t], ['near', 'up', 'up', 'up', 'up', 'down', 'down', 'down'], cc.dur);
+      return porForma(cc.chord, [r, t, f, s, n], opt.forma, cc.dur) ?? fitDegrees(cc.chord, [r, t, f, s, n, s, f, t], ['near', 'up', 'up', 'up', 'up', 'down', 'down', 'down'], cc.dur);
     }),
 };
 
@@ -168,9 +217,12 @@ const arpeggioFrom3: Generator = {
   name: 'Arpegio desde la 3ª (3-5-7-9)',
   description: 'Upper structure: empieza en la 3ª para sonar "adentro" sin marcar la fundamental, como un solista y no como un bajista.',
   recipe: 'Corcheas, alternando el sentido: en los acordes 1.º, 3.º… 3–5–7–9–7–5–3–1; en los 2.º, 4.º… 9–7–5–3–5–7–9–7.',
+  formas: true,
   run: (chart, opt) =>
     perChord(chart, opt, (cc, i) => {
       const [r, t, f, s, n] = arpDegrees(cc.chord);
+      const forma = porForma(cc.chord, [t, f, s, n], opt.forma, cc.dur);
+      if (forma) return forma;
       const up = i % 2 === 0;
       return up
         ? fitDegrees(cc.chord, [t, f, s, n, s, f, t, r], ['near', 'up', 'up', 'up', 'down', 'down', 'down', 'down'], cc.dur)
@@ -183,10 +235,11 @@ const digital: Generator = {
   name: 'Patrones digitales 1-2-3-5 / 3-5-7-9',
   description: 'El vocabulario de Coltrane: células de cuatro notas que se transportan por cualquier progresión.',
   recipe: 'Corcheas con dos células de cuatro notas: 1–9–3–5 y 3–5–7–9. La 9ª hace de "2", de ahí el nombre 1-2-3-5.',
+  formas: true,
   run: (chart, opt) =>
     perChord(chart, opt, (cc) => {
       const [r, t, f, s, n] = arpDegrees(cc.chord);
-      return fitDegrees(cc.chord, [r, n, t, f, t, f, s, n], ['near', 'up', 'up', 'up', 'down', 'up', 'up', 'up'], cc.dur);
+      return porForma(cc.chord, [r, n, t, f], opt.forma, cc.dur) ?? fitDegrees(cc.chord, [r, n, t, f, t, f, s, n], ['near', 'up', 'up', 'up', 'down', 'up', 'up', 'up'], cc.dur);
     }),
 };
 
@@ -444,10 +497,11 @@ const triadLine: Generator = {
   name: 'Tríada del acorde (1-3-5)',
   description: 'La tríada de cada acorde, subiendo hasta la octava y bajando. La unidad más simple para armar una línea sobre un acorde.',
   recipe: 'Corcheas 1–3–5–8–5–3–1–3 sobre la tríada de cada acorde (mayor, menor, o disminuida en el m7♭5): sube hasta la octava y baja. Cada acorde arranca en la nota de la tríada más cercana a donde terminó el anterior.',
+  formas: true,
   run: (chart, opt) =>
     perChord(chart, opt, (cc) => {
       const [r, t, f] = arpDegrees(cc.chord);
-      return fitDegrees(cc.chord, [r, t, f, r, f, t, r, t], SUBE_BAJA, cc.dur);
+      return porForma(cc.chord, [r, t, f], opt.forma, cc.dur) ?? fitDegrees(cc.chord, [r, t, f, r, f, t, r, t], SUBE_BAJA, cc.dur);
     }),
 };
 
@@ -456,13 +510,14 @@ const triadPlusOne: Generator = {
   name: 'Tríada + 1 (una nota de color)',
   description: 'La tríada del acorde más una nota de la escala que le da color: la 9ª en los acordes que van con la 9ª y la 13ª (o 6ª) en los siguientes.',
   recipe: 'Corcheas 1–3–5–9–5–3–1–3 en los acordes 1.º, 3.º…; 1–3–5–13–5–3–1–3 en los 2.º, 4.º… (la 13ª es la 6ª de arriba; en el m7♭5 es la ♭13). La tríada se oye "adentro" y la nota extra pinta el color del acorde.',
+  formas: true,
   run: (chart, opt) =>
     perChord(chart, opt, (cc, i) => {
       const [r, t, f, , n] = arpDegrees(cc.chord);
       // en los acordes sin 5ª (7alt, 7♭13) la "5ª" ya es la ♭13: la nota de color pasa a ser la 9ª para no repetirla
       const c13 = color13(cc.chord);
       const x = i % 2 === 0 || c13 === f ? n : c13;
-      return fitDegrees(cc.chord, [r, t, f, x, f, t, r, t], SUBE_BAJA, cc.dur);
+      return porForma(cc.chord, [r, t, f, x], opt.forma, cc.dur) ?? fitDegrees(cc.chord, [r, t, f, x, f, t, r, t], SUBE_BAJA, cc.dur);
     }),
 };
 
@@ -471,6 +526,7 @@ const cells: Generator = {
   name: 'Células 1-2-3-5 (mayor) y 1-♭3-4-5 (menor)',
   description: 'Cuatro notas de la escala del acorde: 1-2-3-5 sobre los acordes mayores y dominantes, 1-♭3-4-5 sobre los menores y el m7♭5. La célula que más se usa para armar frases.',
   recipe: 'Corcheas con la célula subiendo y bajando: 1–2–3–5–3–2–1–2 en acordes mayores y dominantes (la 2 es la 9ª), 1–♭3–4–5–4–♭3–1–♭3 en acordes menores y m7♭5 (con ♭5 en vez de 5 en el m7♭5). Si la escala del acorde altera la 2ª o la 4ª, la célula las toma de esa escala.',
+  formas: true,
   run: (chart, opt) =>
     perChord(chart, opt, (cc) => {
       const c = cc.chord;
@@ -478,7 +534,7 @@ const cells: Generator = {
       const r = '1';
       const [, t, f] = arpDegrees(c);
       const a = minor ? [r, t, scaleStep(c, 4), f] : [r, scaleStep(c, 2), t, f];
-      return fitDegrees(c, [a[0], a[1], a[2], a[3], a[2], a[1], a[0], a[1]], SUBE_BAJA, cc.dur);
+      return porForma(c, a, opt.forma, cc.dur) ?? fitDegrees(c, [a[0], a[1], a[2], a[3], a[2], a[1], a[0], a[1]], SUBE_BAJA, cc.dur);
     }),
 };
 
