@@ -6,6 +6,7 @@ import { CONCERT_KEYS, keyInterval, parseChart, transposeChart } from '../../the
 import { concertRange } from '../../state/storage';
 import { useSettings } from '../hooks';
 import { ExerciseCard } from './ExerciseCard';
+import { MANERAS_DE_PRACTICAR, PRACTICA_FORMAS, SECUENCIA_DE_ESTUDIO } from '../../content/formasPractica';
 import { LineBreakdown } from './LineBreakdown';
 
 /**
@@ -90,6 +91,22 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
         style={prog.style}
         onRegenerate={() => setSeed((s) => s + 1)}
       />
+      {gen.formas && (
+        <details className="forma-practica">
+          <summary>{formaInfo && PRACTICA_FORMAS[formaInfo.id] ? `Cómo practicar «${formaInfo.nombre}»` : 'Cómo practicar las formas'}</summary>
+          {formaInfo && PRACTICA_FORMAS[formaInfo.id] && (
+            <>
+              <p><strong>Qué trabaja:</strong> {PRACTICA_FORMAS[formaInfo.id].trabaja}</p>
+              <p><strong>Para qué sirve:</strong> {PRACTICA_FORMAS[formaInfo.id].sirve}</p>
+              <ol>{PRACTICA_FORMAS[formaInfo.id].pasos.map((p) => <li key={p}>{p}</li>)}</ol>
+            </>
+          )}
+          <h4 className="h3like">Maneras de practicar cualquier forma</h4>
+          <ul>{MANERAS_DE_PRACTICAR.map((m) => <li key={m.titulo}><strong>{m.titulo}.</strong> {m.texto}</li>)}</ul>
+          <h4 className="h3like">Secuencia sugerida</h4>
+          <ol>{SECUENCIA_DE_ESTUDIO.map((p) => <li key={p}>{p}</li>)}</ol>
+        </details>
+      )}
       <LineBreakdown recipe={formaInfo && gen.formas ? `${gen.recipe} En la forma «${formaInfo.nombre}» las 8 corcheas de cada acorde recorren la célula así: ${formaInfo.texto}.` : gen.recipe} chart={chart} notes={notes} />
     </>
   );
