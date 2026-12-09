@@ -43,3 +43,26 @@ test('el Play-along ofrece las variedades de swing, balada y samba', async ({ pa
     expect(opciones).toContain(t);
   }
 });
+
+test('el contrabajo real (Rubner) y el Rhodes real existen en el build, con sus capas y tomas', async ({ request }) => {
+  for (const capa of ['p', 'm', 'f']) for (const toma of [1, 2]) for (const n of ['C1', 'Eb1', 'G1', 'Bb1', 'D2', 'F2', 'A2', 'C3', 'E3', 'G3', 'A3']) {
+    expect((await request.get(`/samples/bass-rubner/${capa}${toma}_${n}.mp3`)).ok(), `${capa}${toma}_${n}`).toBe(true);
+  }
+  for (const capa of [2, 4, 5]) for (const n of ['F1', 'B1', 'E2', 'A2', 'D3', 'G3', 'B3', 'D4', 'F4', 'B4', 'E5']) {
+    expect((await request.get(`/samples/piano-jrhodes/${capa}_${n}.mp3`)).ok(), `${capa}_${n}`).toBe(true);
+  }
+});
+
+test('el Rhodes real se elige, baja sus capas y la elección se guarda', async ({ page }) => {
+  const bajadas = new Set<string>();
+  page.on('response', (r) => {
+    const m = r.url().match(/\/samples\/piano-jrhodes\/(\d)_/);
+    if (m && r.status() === 200) bajadas.add(m[1]);
+  });
+  await page.goto('/#/mas');
+  await page.getByLabel('Piano').selectOption('jrhodes');
+  await page.getByRole('button', { name: 'Probar piano' }).click();
+  await expect.poll(() => [...bajadas].sort(), { timeout: 30000 }).toEqual(['2', '4', '5']);
+  await page.reload();
+  await expect(page.getByLabel('Piano')).toHaveValue('jrhodes');
+});

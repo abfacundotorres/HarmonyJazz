@@ -9,7 +9,7 @@ test('se elige el contrabajo en Ajustes, se prueba (baja el banco nuevo) y la el
   });
   await page.goto('/#/mas');
   const selector = page.getByLabel('Contrabajo');
-  await expect(selector).toHaveValue('fluid');
+  await expect(selector).toHaveValue('rubner');
   await selector.selectOption('vsco');
   await page.getByRole('button', { name: 'Probar contrabajo' }).click();
   await expect.poll(() => [...bajadas].sort(), { timeout: 20000 }).toContain('bass-vsco');
