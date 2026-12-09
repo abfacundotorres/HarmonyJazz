@@ -5,7 +5,7 @@
  * interfaz necesita saber (el nombre, y los colores para dibujar la vista previa) y lo que los tests comprueban:
  * que ambos coincidan y que cada paleta cumpla el contraste mínimo (4,5:1) para texto.
  */
-export type ThemeId = 'auto' | 'vintage' | 'club' | 'partitura' | 'bn-azul' | 'bn-naranja' | 'bn-rojo' | 'oled' | 'verde-estudio' | 'noche-azul' | 'alto-contraste';
+export type ThemeId = 'auto' | 'vintage' | 'club' | 'partitura' | 'bn-azul' | 'bn-naranja' | 'bn-rojo' | 'oled' | 'verde-estudio' | 'noche-azul' | 'alto-contraste' | 'art-deco' | 'violeta' | 'atardecer' | 'menta' | 'cobre' | 'humo' | 'cafe' | 'mar';
 
 export interface Palette {
   bg: string;
@@ -34,7 +34,7 @@ const DM = "'DM Serif Display', Georgia, 'Times New Roman', serif";
 const BARLOW = "'Barlow Condensed', 'DM Serif Display', Georgia, serif";
 const BASKERVILLE = "'Libre Baskerville', Georgia, 'Times New Roman', serif";
 
-/** Los once temas, sin "automático" (que elige entre Vintage y Club según el celular). */
+/** Los temas, sin "automático" (que elige entre Vintage y Club según el celular). */
 export const THEMES: Theme[] = [
   {
     id: 'vintage',
@@ -125,6 +125,78 @@ export const THEMES: Theme[] = [
     font: BASKERVILLE,
     fontName: 'Libre Baskerville',
     palette: { bg: '#ffffff', surface: '#ffffff', surface2: '#efefef', line: '#6b6b6b', text: '#000000', muted: '#3a3a3a', accent: '#0b3d91', accentInk: '#ffffff' },
+  },
+  {
+    id: 'art-deco',
+    label: 'Art déco',
+    desc: 'Negro, dorado y líneas rectas de los años 20: títulos en condensada, esquinas vivas y doble filete dorado.',
+    scheme: 'dark',
+    font: BARLOW,
+    fontName: 'Barlow Condensed',
+    palette: { bg: '#0c0b0a', surface: '#161412', surface2: '#201c18', line: '#5c4a22', text: '#f4ecd8', muted: '#b8ab8c', accent: '#d9b44a', accentInk: '#17110a' },
+  },
+  {
+    id: 'violeta',
+    label: 'Violeta Coltrane',
+    desc: 'Púrpura de medianoche con lila claro: oscuro, suave y distinto del azul y del marrón.',
+    scheme: 'dark',
+    font: DM,
+    fontName: 'DM Serif Display',
+    palette: { bg: '#18102a', surface: '#221838', surface2: '#2d2148', line: '#54417f', text: '#efe9fa', muted: '#b6a8d6', accent: '#c9a8ff', accentInk: '#1a0d33' },
+  },
+  {
+    id: 'atardecer',
+    label: 'Atardecer de bossa',
+    desc: 'Durazno y coral cálidos, con tinta marrón rojiza: claro y amable para el día.',
+    scheme: 'light',
+    font: DM,
+    fontName: 'DM Serif Display',
+    palette: { bg: '#f8dccb', surface: '#fff1e6', surface2: '#f4cfba', line: '#d29a80', text: '#3a1a12', muted: '#6e3f31', accent: '#a8321f', accentInk: '#ffffff' },
+  },
+  {
+    id: 'menta',
+    label: 'Menta fresca',
+    desc: 'Verdes claros y tinta verde bosque, sin texturas: luminoso y tranquilo.',
+    scheme: 'light',
+    font: BASKERVILLE,
+    fontName: 'Libre Baskerville',
+    palette: { bg: '#dcefe5', surface: '#f2faf6', surface2: '#c9e4d6', line: '#8fbba5', text: '#0f2a1f', muted: '#3f5e4f', accent: '#14664a', accentInk: '#ffffff' },
+  },
+  {
+    id: 'cobre',
+    label: 'Cobre y verdín',
+    desc: 'Verde azulado profundo con cobre brillante, como un instrumento viejo.',
+    scheme: 'dark',
+    font: DM,
+    fontName: 'DM Serif Display',
+    palette: { bg: '#0b2024', surface: '#112d32', surface2: '#183b41', line: '#35666d', text: '#e6f1ef', muted: '#9bbcbc', accent: '#e8935a', accentInk: '#1d0e04' },
+  },
+  {
+    id: 'humo',
+    label: 'Humo de bar',
+    desc: 'Grises de humo con acento rojo coral: sobrio y neutro, con mucho contraste.',
+    scheme: 'dark',
+    font: BARLOW,
+    fontName: 'Barlow Condensed',
+    palette: { bg: '#1b1c1f', surface: '#26282c', surface2: '#31343a', line: '#555a63', text: '#eceef1', muted: '#a9aeb8', accent: '#ff7a62', accentInk: '#1f0904' },
+  },
+  {
+    id: 'cafe',
+    label: 'Café con leche',
+    desc: 'Crema y marrón café, lisos y sin textura: la calidez de Vintage sin el papel.',
+    scheme: 'light',
+    font: DM,
+    fontName: 'DM Serif Display',
+    palette: { bg: '#efe3d6', surface: '#faf4ec', surface2: '#e3d2bf', line: '#bfa68a', text: '#2b1b12', muted: '#654a38', accent: '#6b3a1d', accentInk: '#ffffff' },
+  },
+  {
+    id: 'mar',
+    label: 'Mar de día',
+    desc: 'Celestes y azul marino, limpio y fresco: el opuesto luminoso de Noche azul.',
+    scheme: 'light',
+    font: BASKERVILLE,
+    fontName: 'Libre Baskerville',
+    palette: { bg: '#d9eaf6', surface: '#f1f8fd', surface2: '#c3dcee', line: '#86b0cf', text: '#0d2236', muted: '#3a566d', accent: '#0b4f8f', accentInk: '#ffffff' },
   },
 ];
 
