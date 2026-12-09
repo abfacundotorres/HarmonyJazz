@@ -67,7 +67,7 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
   return (
     <>
       {gen.formas && (
-        <label className="patron-elegir">
+        <label className="forma-elegir">
           <span className="lbl">Forma de recorrerlo</span>
           <select value={forma} onChange={(ev) => setForma(ev.target.value as Forma | '')}>
             <option value="">Clásica (la de siempre)</option>
