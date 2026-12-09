@@ -1499,6 +1499,8 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .hoy-simple .hoy-links { text-align: center; margin: 4px 0 0; }
 .patron-tema .patron-elegir { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 12px; }
 .patron-tema .patron-elegir select { font-size: 1.05rem; padding: 10px 12px; max-width: 28rem; }
+.forma-elegir { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 12px; }
+.forma-elegir select { font-size: 1.05rem; padding: 10px 12px; max-width: 28rem; }
 
 /* calcar de una partitura (PDF o foto) */
 .calco-det { margin: 10px 0; }
