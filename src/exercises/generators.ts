@@ -37,8 +37,8 @@ export interface Generator {
   description: string;
   /** Fórmula exacta de lo que genera, para explicar la línea nota por nota. */
   recipe: string;
-  /** Si admite `opt.forma`. */
-  formas?: boolean;
+  /** Si admite `opt.forma`: true = las seis, o sólo las listadas. */
+  formas?: true | Forma[];
   run: (chart: Chart, opt: GenOptions) => MelNote[];
 }
 
@@ -359,6 +359,7 @@ const triadPairs: Generator = {
   id: 'triads',
   name: 'Pares de tríadas',
   description: 'Dos tríadas sin notas en común que juntas forman una escala hexatónica. Se tocan en inversiones, alternando, para que la línea quede compacta. Sonido moderno (Woody Shaw, Brecker).',
+  formas: ['asc', 'desc', 'sb', 'bs'],
   recipe: 'Dos tríadas sin notas en común elegidas para cada acorde, tocadas en zigzag: una sube y la otra baja, cada una empezando por la nota más cercana.',
   run: (chart, opt) => {
     const notes: MelNote[] = [];
@@ -375,7 +376,8 @@ const triadPairs: Generator = {
       let cur = ref;
       let g = 0;
       while (seq.length < n) {
-        const up = (g + i) % 2 === 0;
+        const f = opt.forma;
+        const up = f === 'asc' ? true : f === 'desc' ? false : f === 'sb' ? g % 2 === 0 : f === 'bs' ? g % 2 === 1 : (g + i) % 2 === 0;
         const triad = tp[g % 2];
         const startNote = triad
           .map((t) => placeNear(t, cur, g === 0 ? 'near' : up ? 'up' : 'down'))
@@ -413,6 +415,7 @@ const pentatonic: Generator = {
   id: 'pent',
   name: 'Superposición pentatónica',
   description: 'Una pentatónica mayor elegida para cada acorde: sobre C7alt, G♭ pentatónica (♯11, ♭13, ♭7, ♭9, ♯9).',
+  formas: true,
   recipe: 'Ocho corcheas con la pentatónica mayor elegida para el acorde (♭3 en m7, 5ª en maj7, ♭5 en 7alt, tónica en 7 y 7♯11, 2ª en maj7♯11…): sube en los acordes pares y baja en los impares. Si el acorde no tiene pentatónica asignada, toca su arpegio.',
   run: (chart, opt) =>
     perChord(chart, opt, (cc, i) => {
@@ -424,6 +427,11 @@ const pentatonic: Generator = {
       }
       const pr = N(c, rootDeg);
       const pent = ['1', '2', '3', '5', '6'].map((d) => degreeNote(pr, d));
+      if (opt.forma) {
+        const { idx: ix, dirs: ds } = ordenForma(5, opt.forma);
+        const m = Math.min(8, cc.dur);
+        return ix.slice(0, m).map((k, j) => ({ note: pent[k], dir: ds[j], dur: j === m - 1 ? cc.dur - (m - 1) : 1 }));
+      }
       const up = i % 2 === 0;
       const idx = up ? [0, 1, 2, 3, 1, 2, 3, 4] : [4, 3, 2, 1, 3, 2, 1, 0];
       const dirs: Dir[] = up
@@ -471,6 +479,7 @@ const displaced: Generator = {
   id: 'displaced',
   name: 'Desplazamiento rítmico (1-2-3-5 corrido una corchea)',
   description: 'El mismo patrón digital empezando en el contratiempo. Cambia por completo dónde caen los acentos.',
+  formas: true,
   recipe: 'El patrón digital (1–9–3–5, 3–5–7–9) precedido por una corchea de silencio: las mismas notas con los acentos desplazados.',
   run: (chart, opt) => displace(digital.run(chart, opt), chart.bars * 8, 1),
 };
