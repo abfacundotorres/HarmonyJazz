@@ -10,7 +10,7 @@ import { Ramp, rampTempo } from './ramp';
 import { barPlan, type MetroOpts } from './metronomePlan';
 import { type HitKind, hasRealBase, renderHit, setRealBase, type SoundParams, splitReal, type VoiceId } from './metroVoices';
 import type { SwingBeat } from './pendulum';
-import { bassLine, compLine, CompState, DrumVoice, drumLine, effectiveSwing, meterStyle, mulberry32, newCompState, Rng, Style } from './patterns';
+import { bassLine, compLine, CompState, DrumVoice, drumLine, effectiveSwing, meterStyle, mulberry32, newCompState, Rng, Style, usaEscobillas } from './patterns';
 
 export interface Mix {
   piano: boolean;
@@ -42,6 +42,13 @@ export const STYLE_LABEL: Record<Style, string> = {
   bossa: 'Bossa nova',
   samba: 'Samba',
   latin: 'Latin (clave y montuno)',
+  basie: 'Swing Basie (guitarra en negras)',
+  charleston: 'Swing en 2 con Charleston',
+  swingBrush: 'Swing con escobillas',
+  stoptime: 'Stop-time (sólo el 1)',
+  balladRoll: 'Balada con piano repicado y escobillas',
+  balladWalk: 'Balada con bajo caminando',
+  bebopBombs: 'Bebop con bombas',
 };
 
 export interface PlayOptions {
@@ -1407,7 +1414,7 @@ export class JazzEngine {
       const clicks = bpb === 4 ? [1, 3] : bpb === 3 ? [1, 2] : [1];
       for (let b = 0; b < opts.chart.bars; b++) for (const k of clicks) defer(at(b * bl + k * pulse), (t) => inst.drumHit('chick', t, 0.9));
     } else {
-      inst.setDrumKit(opts.style === 'balladBrush' ? 'escobillas' : this.drumKit); // la balada con escobillas fuerza el kit de escobillas
+      inst.setDrumKit(usaEscobillas(opts.style) ? 'escobillas' : this.drumKit); // la balada con escobillas fuerza el kit de escobillas
       if (mix.drums) {
         // pequeñas variaciones de tiempo según el instrumento (la caja un poco atrás, el ride justo)
         const lag: Record<DrumVoice, [number, number]> = {

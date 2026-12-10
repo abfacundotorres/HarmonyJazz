@@ -25,7 +25,7 @@ export interface UserTune {
 
 export const MAX_TUNES = 500;
 export const MAX_CHART_CHARS = 20000;
-const STYLES: Style[] = ['swing', 'two', 'slow', 'bebop', 'shuffle', 'funk', 'ballad', 'balladRide', 'balladBrush', 'bossa', 'samba', 'latin'];
+const STYLES: Style[] = ['swing', 'two', 'slow', 'bebop', 'shuffle', 'funk', 'ballad', 'balladRide', 'balladBrush', 'bossa', 'samba', 'latin', 'basie', 'charleston', 'swingBrush', 'stoptime', 'balladRoll', 'balladWalk', 'bebopBombs'];
 
 export interface Library {
   tunes: UserTune[];
@@ -169,6 +169,13 @@ function parseStyleSpec(spec: string): Style | null {
   if (/^(ballad|balada)$/.test(t)) return 'ballad';
   if (/^(balada con ride|ballad ride|balladride)$/.test(t)) return 'balladRide';
   if (/^(balada con escobillas|ballad brush|balladbrush|escobillas|brushes)$/.test(t)) return 'balladBrush';
+  if (/^(basie|swing basie|freddie green)$/.test(t)) return 'basie';
+  if (/^(charleston|swing charleston|swing en 2 con charleston)$/.test(t)) return 'charleston';
+  if (/^(swing con escobillas|swing brush|swingbrush)$/.test(t)) return 'swingBrush';
+  if (/^(stop ?time|stoptime)$/.test(t)) return 'stoptime';
+  if (/^(balada repicada|balada con piano repicado|ballad roll|balladroll)$/.test(t)) return 'balladRoll';
+  if (/^(balada caminando|balada con bajo caminando|ballad walk|balladwalk)$/.test(t)) return 'balladWalk';
+  if (/^(bebop con bombas|bebop bombs|bebopbombs|bombas)$/.test(t)) return 'bebopBombs';
   if (/^(samba)$/.test(t)) return 'samba';
   if (/^(bossa|bossa ?nova)$/.test(t)) return 'bossa';
   if (/^(latin|latino|latin jazz|afro ?cuban[oa]?)$/.test(t)) return 'latin';
