@@ -80,3 +80,16 @@ test('el piano de cola de seis capas se elige, baja sus capas nuevas y se guarda
   await page.reload();
   await expect(page.getByLabel('Piano')).toHaveValue('cola6');
 });
+
+test('los tres instrumentos también se eligen desde «Más» del play-along, con todas las opciones, y queda guardado', async ({ page }) => {
+  await page.goto('/#/playalong?p=ii-v-i');
+  await page.locator('.player summary', { hasText: 'Más' }).click();
+  const bat = page.locator('.player').getByLabel('Batería');
+  await expect(bat.locator('option')).toHaveCount(5);
+  await expect(page.locator('.player').getByLabel('Piano').locator('option')).toHaveCount(7);
+  await expect(page.locator('.player').getByLabel('Contrabajo').locator('option')).toHaveCount(6);
+  await bat.selectOption('virtuosity');
+  await page.reload();
+  await page.locator('.player summary', { hasText: 'Más' }).click();
+  await expect(page.locator('.player').getByLabel('Batería')).toHaveValue('virtuosity');
+});
