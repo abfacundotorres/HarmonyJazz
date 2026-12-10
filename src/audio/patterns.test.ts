@@ -462,3 +462,42 @@ describe('estilos nuevos (swing, balada y latinos)', () => {
     expect(s.filter((x) => x.voice === 'kick' && x.e < 8).map((x) => x.e)).toEqual([0, 2, 4, 6]);
   });
 });
+
+describe('estilos nuevos de swing, balada y bebop', () => {
+  const chart = parseChart('| Dm7 | G7 | Cmaj7 | Cmaj7 |');
+  const comp = (s: Parameters<typeof compLine>[1]) => compLine(chart, s, mulberry32(3), 1, newCompState());
+  it('Basie toca un acorde corto por negra; Charleston siempre la misma célula y el bajo en 2', () => {
+    const b = comp('basie');
+    expect(b).toHaveLength(16);
+    expect(b.every((h) => h.dur <= 1.2)).toBe(true);
+    const ch = comp('charleston');
+    expect(ch.every((h) => [0, 3].includes(h.e % 8))).toBe(true);
+    expect(bassLine(chart, 'charleston', mulberry32(1), 40).hits).toHaveLength(8);
+  });
+  it('stop-time: un solo golpe por compás en bajo, piano y batería', () => {
+    expect(bassLine(chart, 'stoptime', mulberry32(1), 40).hits.map((h) => h.e)).toEqual([0, 8, 16, 24]);
+    expect(comp('stoptime').map((h) => h.e)).toEqual([0, 8, 16, 24]);
+    expect(new Set(drumLine(chart, 'stoptime', mulberry32(1), 1).map((h) => h.e))).toEqual(new Set([0, 8, 16, 24]));
+  });
+  it('balada caminando tiene bajo en cuatro; balada repicada vuelve a golpear el acorde', () => {
+    expect(bassLine(chart, 'balladWalk', mulberry32(1), 40).hits).toHaveLength(16);
+    expect(comp('balladRoll').length).toBeGreaterThan(comp('ballad').length - 1);
+    expect(comp('balladRoll').some((h) => h.e % 8 === 4)).toBe(true);
+  });
+  it('swing con escobillas barre en todas las corcheas; bebop con bombas suma bombo', () => {
+    const d = drumLine(chart, 'swingBrush', mulberry32(1), 1);
+    expect(d.filter((h) => h.voice === 'ride')).toHaveLength(32);
+    const kicks = (s: Parameters<typeof drumLine>[1]) => drumLine(chart, s, mulberry32(5), 1).filter((h) => h.voice === 'kick').length;
+    expect(kicks('bebopBombs')).toBeGreaterThan(kicks('bebop'));
+  });
+  it('todos los estilos nuevos arman las tres líneas sin fallar y con notas en rango', () => {
+    for (const s of ['basie', 'charleston', 'swingBrush', 'stoptime', 'balladRoll', 'balladWalk', 'bebopBombs'] as const) {
+      expect(drumLine(chart, s, mulberry32(2), 2).length).toBeGreaterThan(0);
+      expect(comp(s).length).toBeGreaterThan(0);
+      for (const h of bassLine(chart, s, mulberry32(2), 40).hits) {
+        expect(h.midi).toBeGreaterThanOrEqual(BASS_LOW);
+        expect(h.midi).toBeLessThanOrEqual(BASS_HIGH);
+      }
+    }
+  });
+});

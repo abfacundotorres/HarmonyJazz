@@ -12,10 +12,14 @@ import { buildVoicing } from '../theory/voicings';
 export type Style =
   | 'swing' | 'two' | 'slow' | 'bebop' | 'shuffle' | 'funk'
   | 'ballad' | 'balladRide' | 'balladBrush'
-  | 'bossa' | 'samba' | 'latin';
+  | 'bossa' | 'samba' | 'latin'
+  | 'basie' | 'charleston' | 'swingBrush' | 'stoptime' | 'balladRoll' | 'balladWalk' | 'bebopBombs';
 
 /** Las baladas (la base y sus variantes) comparten el bajo en 2 y el piano sostenido. */
-export const isBallad = (s: Style) => s === 'ballad' || s === 'balladRide' || s === 'balladBrush';
+export const isBallad = (s: Style) => s === 'ballad' || s === 'balladRide' || s === 'balladBrush' || s === 'balladRoll' || s === 'balladWalk';
+/** Estilos que usan el kit de escobillas aunque el usuario tenga otro elegido. */
+export const usaEscobillas = (s: Style) => s === 'balladBrush' || s === 'balladRoll' || s === 'swingBrush';
+const isBebop = (s: Style) => s === 'bebop' || s === 'bebopBombs';
 /** Estilos con corcheas rectas (sin swing). */
 export const isStraight = (s: Style) => s === 'bossa' || s === 'latin' || s === 'samba' || s === 'funk';
 
@@ -253,7 +257,14 @@ export function bassLine(chart: Chart, style: Style, r: Rng, prev: number): { hi
       last = seq[3];
       return;
     }
-    if (style === 'two' || isBallad(style)) {
+    if (style === 'stoptime') {
+      // stop-time: sólo el golpe del 1 de cada acorde; el resto es silencio para que se oiga la línea solista
+      const root = place(c.root, last);
+      hits.push({ e: cc.start, dur: 1.2, midi: root, vel: 0.95 });
+      last = root;
+      return;
+    }
+    if (style === 'two' || style === 'charleston' || (isBallad(style) && style !== 'balladWalk')) {
       const root = place(c.root, last);
       const fifth = place(mod(c.root + 7, 12), root + 4);
       if (beats >= 4) {
@@ -327,9 +338,28 @@ export function compLine(chart: Chart, style: Style, r: Rng, chorus: number, st:
     st.voicing = v;
     const push = (e: number, dur: number, vel: number) => hits.push({ e: Math.max(0, cc.start + e), dur, midis: v, vel: Math.min(1, vel * intensity) });
 
+    if (style === 'stoptime') {
+      push(0, 1.2, between(r, 0.6, 0.72));
+      return;
+    }
+    if (style === 'basie') {
+      // guitarra de Freddie Green: un acorde seco y corto en cada negra, siempre parejo
+      const n = Math.min(4, Math.max(1, Math.floor(cc.dur / 2)));
+      for (let k = 0; k < n; k++) push(k * 2, 1.1, between(r, 0.3, 0.4) + (k % 2 ? 0.04 : 0));
+      return;
+    }
+    if (style === 'balladRoll') {
+      // el piano vuelve a tocar el acorde con suavidad: 1, 3 y a veces el «y» del 4
+      push(0, Math.min(cc.dur, 4) * 0.95, between(r, 0.3, 0.4));
+      if (cc.dur >= 8) {
+        push(4, 3, between(r, 0.2, 0.28));
+        if (r() < 0.5) push(7, 1, between(r, 0.16, 0.22));
+      } else if (cc.dur >= 6) push(4, cc.dur - 4, between(r, 0.2, 0.28));
+      return;
+    }
     if (isBallad(style)) {
       push(0, cc.dur * 0.97, between(r, 0.3, 0.4));
-      if (cc.dur >= 8 && r() < (style === 'balladRide' ? 0.6 : 0.4)) push(style === 'balladRide' ? 3 : 5, 3, between(r, 0.22, 0.3));
+      if (cc.dur >= 8 && r() < (style === 'balladRide' || style === 'balladWalk' ? 0.6 : 0.4)) push(style === 'balladRide' || style === 'balladWalk' ? 3 : 5, 3, between(r, 0.22, 0.3));
       return;
     }
     if (style === 'funk') {
@@ -380,22 +410,24 @@ export function compLine(chart: Chart, style: Style, r: Rng, chorus: number, st:
     // swing (y sus variantes: lento = pocos golpes largos; bebop = poco y corto, deja aire)
     const pesos: [string, number][] = style === 'slow'
       ? [['charleston', 3], ['andOfTwo', 2], ['sparse', 3], ['reverseCharleston', 1]]
-      : style === 'bebop'
+      : style === 'charleston'
+        ? [['charleston', 1]]
+      : isBebop(style)
         ? [['andOfTwo', 3], ['sparse', 3], ['antic', 1.5], ['twoStabs', 1]]
         : CELL_WEIGHTS;
-    const aire = style === 'bebop' ? 0.35 : style === 'slow' ? 0.18 : 0.12;
+    const aire = isBebop(style) ? 0.35 : style === 'slow' ? 0.18 : 0.12;
     if (cc.dur >= 8) {
       // no repetir la misma célula más de dos veces seguidas; dejar aire de vez en cuando
       const rest = r() < aire && st.lastCell !== 'rest';
       let name = rest ? 'rest' : weighted(r, pesos);
-      if (name === st.lastCell && st.repeats >= 2) name = weighted(r, pesos.filter(([n]) => n !== st.lastCell));
+      if (name === st.lastCell && st.repeats >= 2 && pesos.length > 1) name = weighted(r, pesos.filter(([n]) => n !== st.lastCell));
       st.repeats = name === st.lastCell ? st.repeats + 1 : 1;
       st.lastCell = name;
       if (name === 'rest') return;
       CELLS_BAR[name].forEach(([e, d]) => {
         if (e < 0 && idx === 0 && chorus === 0) return; // sin compás anterior en el primer chorus
         const accent = e < 0 || e === 3 ? 0.07 : 0;
-        push(e, d * (style === 'slow' ? 0.8 : style === 'bebop' ? 0.4 : 0.55), between(r, 0.4, 0.58) + accent);
+        push(e, d * (style === 'slow' ? 0.8 : isBebop(style) ? 0.4 : 0.55), between(r, 0.4, 0.58) + accent);
       });
     } else if (cc.dur >= 4) {
       const cell = weighted(r, [[[[0, 2]], 3], [[[1, 1]], 1.5], [[[0, 1], [3, 1]], 1]] as [[number, number][], number][]);
@@ -434,6 +466,22 @@ export function drumLine(chart: Chart, style: Style, r: Rng, chorus: number): Dr
     const e0 = b * EIGHTHS_PER_BAR;
     const fillP = fillProbability(b, chart.bars);
 
+    if (style === 'stoptime') {
+      add('kick', e0, between(r, 0.5, 0.6));
+      add('ride', e0, between(r, 0.6, 0.7));
+      add('snare', e0, between(r, 0.3, 0.4));
+      continue;
+    }
+    if (style === 'swingBrush') {
+      // swing con escobillas: barrido continuo con acento en 2 y 4, pedal y bombo muy suave
+      for (let e = 0; e < 8; e++) add('ride', e0 + e, e === 2 || e === 6 ? between(r, 0.46, 0.56) : e % 2 === 0 ? between(r, 0.34, 0.42) : between(r, 0.22, 0.3));
+      add('chick', e0 + 2, between(r, 0.4, 0.5));
+      add('chick', e0 + 6, between(r, 0.4, 0.5));
+      add('kick', e0, between(r, 0.1, 0.18));
+      if (r() < 0.25) add('ghost', e0 + weighted(r, [[3, 1], [5, 1], [7, 1]]), between(r, 0.16, 0.26));
+      if (fillP > 0 && r() < fillP * 0.7) add('snare', e0 + 7, between(r, 0.34, 0.44));
+      continue;
+    }
     if (style === 'bossa') {
       const clave = b % 2 === 0 ? [0, 3, 6] : [2, 4];
       for (let e = 0; e < 8; e++) add('hatc', e0 + e, e % 2 ? between(r, 0.26, 0.34) : between(r, 0.4, 0.5));
@@ -497,7 +545,7 @@ export function drumLine(chart: Chart, style: Style, r: Rng, chorus: number): Dr
       }
       continue;
     }
-    if (style === 'balladRide') {
+    if (style === 'balladRide' || style === 'balladWalk') {
       // ballad con pulso: ride de negras y "y" de 2 y 4 muy suaves (swing tranquilo), pedal en 2 y 4
       for (const k of [0, 2, 4, 6]) add('ride', e0 + k, k === 2 || k === 6 ? between(r, 0.34, 0.42) : between(r, 0.28, 0.36));
       for (const e of [3, 7]) add('ride', e0 + e, between(r, 0.2, 0.28));
@@ -507,7 +555,7 @@ export function drumLine(chart: Chart, style: Style, r: Rng, chorus: number): Dr
       if (r() < 0.25) add('ghost', e0 + weighted(r, [[3, 1], [5, 1], [7, 1]]), between(r, 0.12, 0.2));
       continue;
     }
-    if (style === 'balladBrush') {
+    if (style === 'balladBrush' || style === 'balladRoll') {
       // escobillas: barrido continuo (golpes suaves en cada corchea que el kit «escobillas» convierte en barrido) y pedal en 2 y 4
       for (let e = 0; e < 8; e++) add('ride', e0 + e, e % 2 === 0 ? (e === 2 || e === 6 ? between(r, 0.3, 0.38) : between(r, 0.24, 0.3)) : between(r, 0.14, 0.2));
       add('chick', e0 + 2, between(r, 0.26, 0.34));
@@ -529,7 +577,7 @@ export function drumLine(chart: Chart, style: Style, r: Rng, chorus: number): Dr
     }
 
     // swing y swing en 2: ride "spang-a-lang", pedal en 2 y 4, bombo apenas audible y caja que comenta
-    const light = style === 'two' ? 0.85 : style === 'bebop' ? 1.08 : 1;
+    const light = style === 'two' || style === 'charleston' ? 0.85 : style === 'basie' ? 0.78 : isBebop(style) ? 1.08 : 1;
     for (const k of [0, 2, 4, 6]) add('ride', e0 + k, (k === 2 || k === 6 ? between(r, 0.66, 0.78) : between(r, 0.5, 0.62)) * light);
     // nota de salto (el "y" de 2 y 4), la que da el swing
     for (const e of [3, 7]) if (r() < 0.96) add('ride', e0 + e, between(r, 0.4, 0.52) * light);
@@ -543,7 +591,7 @@ export function drumLine(chart: Chart, style: Style, r: Rng, chorus: number): Dr
       add('ghost', e0 + 6, between(r, 0.2, 0.3));
     }
     // la caja comenta: golpes fantasma y algún acento anticipando el cambio de acorde (en bebop, más «bombas»)
-    const comment = weighted(r, style === 'bebop'
+    const comment = weighted(r, isBebop(style)
       ? ([['none', 2], ['ghost', 2], ['accent', 3.5], ['two', 1]] as [string, number][])
       : ([['none', 3], ['ghost', 3], ['accent', 1.5], ['two', 1]] as [string, number][]));
     if (comment === 'ghost') add('ghost', e0 + weighted(r, [[1, 1], [3, 1], [5, 1], [7, 1]]), between(r, 0.2, 0.34));
@@ -554,6 +602,12 @@ export function drumLine(chart: Chart, style: Style, r: Rng, chorus: number): Dr
     if (comment === 'two') {
       add('ghost', e0 + 5, between(r, 0.2, 0.3));
       add('ghost', e0 + 7, between(r, 0.2, 0.3));
+    }
+    // bebop con bombas: golpes de bombo y caja que empujan al cambio de acorde
+    if (style === 'bebopBombs' && r() < 0.55) {
+      const e = weighted(r, [[3, 2], [5, 1], [7, 2]]);
+      add('kick', e0 + e, between(r, 0.5, 0.66));
+      if (r() < 0.5) add('snare', e0 + e, between(r, 0.4, 0.52));
     }
     // fill al final de la frase
     if (fillP > 0 && r() < fillP) {
