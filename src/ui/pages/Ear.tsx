@@ -155,7 +155,7 @@ export function Ear() {
         <p className="muted">Suena con la trompeta y el piano de la app. Lo que fallás vuelve a salir más seguido.</p>
         <label>
           Sonido{' '}
-          <select value={settings.earVoz} onChange={(e) => setSettings({ earVoz: e.target.value as typeof settings.earVoz })}>
+          <select aria-label="Sonido" value={settings.earVoz} onChange={(e) => setSettings({ earVoz: e.target.value as typeof settings.earVoz })}>
             <option value="mixto">Trompeta (melodías) y piano (acordes)</option>
             <option value="piano">Todo con el piano</option>
           </select>
