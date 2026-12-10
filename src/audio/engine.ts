@@ -10,7 +10,7 @@ import { Ramp, rampTempo } from './ramp';
 import { barPlan, type MetroOpts } from './metronomePlan';
 import { type HitKind, hasRealBase, renderHit, setRealBase, type SoundParams, splitReal, type VoiceId } from './metroVoices';
 import type { SwingBeat } from './pendulum';
-import { bassLine, compLine, CompState, DrumVoice, drumLine, effectiveSwing, meterStyle, mulberry32, newCompState, Rng, Style, usaEscobillas } from './patterns';
+import { bassLine, compLine, CompState, DrumVoice, drumLine, effectiveSwing, feelOf, meterStyle, mulberry32, newCompState, Rng, Style, usaEscobillas } from './patterns';
 
 export interface Mix {
   piano: boolean;
@@ -220,7 +220,7 @@ class DrumKit {
     if (list.length > 1 && i === this.lastIdx[group]) i = (i + 1) % list.length;
     this.lastIdx[group] = i;
     const src = new Tone.ToneBufferSource({ url: list[i] });
-    src.playbackRate.value = this.rate;
+    src.playbackRate.value = this.rate * (1 + (Math.random() - 0.5) * 0.03); // cada golpe un poco distinto, como una mano real
     const gain = new Tone.Gain(Tone.dbToGain(DRUM_DB[group]) * this.level * Math.pow(Math.max(0.05, vel), 1.1)).connect(this.tone);
     src.connect(gain);
     src.onended = () => {
@@ -1389,6 +1389,7 @@ export class JazzEngine {
     const at = (e: number) => (pulse === 3 ? time + (e / 3) * beat : time + (Math.floor(e / 2) + (mod(e, 2) === 1 ? swing : 0)) * beat);
     const r = st.rng;
     const jit = (a: number, b: number) => a + r() * (b - a);
+    const feel = feelOf(opts.style, opts.tempo);
     const { mix } = opts;
     const chords = opts.chart.chords;
 
@@ -1422,7 +1423,7 @@ export class JazzEngine {
         };
         for (const h of drumLine(opts.chart, opts.style, r, chorus)) {
           const [a, b] = lag[h.voice];
-          defer(at(h.e) + jit(a, b), (t) => inst.drumHit(h.voice, t, h.vel));
+          defer(at(h.e) + feel.drums + jit(a, b) * feel.k, (t) => inst.drumHit(h.voice, t, h.vel));
         }
       }
       if (mix.bass) {
@@ -1431,7 +1432,7 @@ export class JazzEngine {
         for (const h of hits) {
           const t0 = at(h.e);
           const dur = Math.max(0.06, (at(h.e + h.dur) - t0) * jit(0.84, 0.98)); // notas de largo desigual, no todas pegadas
-          defer(t0 + jit(-0.006, 0.004), (t) => inst.bass.triggerAttackRelease(midiToFreq(h.midi), dur, t, h.vel));
+          defer(t0 + feel.bass + jit(-0.006, 0.004) * feel.k, (t) => inst.bass.triggerAttackRelease(midiToFreq(h.midi), dur, t, h.vel));
         }
       }
       if (mix.piano) {
@@ -1439,7 +1440,7 @@ export class JazzEngine {
           const t0 = at(h.e);
           const dur = Math.max(0.12, (at(h.e + h.dur) - t0) * 0.98);
           const freqs = h.midis.map(midiToFreq);
-          defer(t0 + jit(0.006, 0.022), (t) => inst.piano.triggerAttackRelease(freqs, dur, t, h.vel));
+          defer(t0 + feel.piano + jit(-0.008, 0.012) * feel.k, (t) => inst.piano.triggerAttackRelease(freqs, dur, t, h.vel));
         }
       }
     }
