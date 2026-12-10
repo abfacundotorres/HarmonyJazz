@@ -665,6 +665,15 @@ class Instruments {
     ));
   }
 
+  soltarPianoAlto() {
+    this.pianoKits.cola6?.releaseAll?.();
+  }
+
+  /** El piano de cola de seis capas (Salamander) para la audioperceptiva: no cambia el piano del play-along. */
+  async pianoAlto(): Promise<Voice> {
+    return this.pianoKits.cola6 ?? (await this.loadPiano('cola6'));
+  }
+
   /** Cambia el piano (baja el banco la primera vez; volver al anterior es instantáneo). Sin muestras reales no hace nada. */
   async usePiano(kit: PianoKit): Promise<void> {
     if (!this.pianoKits.salamander) return;
@@ -1367,18 +1376,34 @@ export class JazzEngine {
     this.lineTimers.push(window.setTimeout(() => onEnd?.(), end * 1000 + 300));
   }
   /** Toca notas del entrenamiento del oído (concierto): la trompeta o el piano de la app, según `voice`. Se corta con stopLine(). */
-  async playEar(notes: { midi: number; start: number; dur: number; voice: 'horn' | 'piano' }[], onEnd?: () => void, onNote?: (i: number) => void) {
+  async playEar(notes: { midi: number; start: number; dur: number; voice: 'horn' | 'piano' }[], onEnd?: () => void, onNote?: (i: number) => void, soloPiano = false) {
     this.stopLine();
     await this.init();
     const inst = this.inst!;
+    // el piano de la audioperceptiva es siempre el de cola de seis capas; si no baja, suena el que está elegido
+    let piano: Voice = inst.piano;
+    if (this.samples === 'ready') {
+      try {
+        piano = await inst.pianoAlto();
+      } catch {
+        piano = inst.piano;
+      }
+    }
+    // las notas que arrancan juntas (un acorde) se abren unos milisegundos, como una mano real, y cada una lleva su fuerza
+    const rolls = new Map<number, number>();
     notes.forEach((n, i) => {
+      const clave = Math.round(n.start * 100);
+      const k = rolls.get(clave) ?? 0;
+      rolls.set(clave, k + 1);
+      const solista = soloPiano && n.voice === 'horn';
+      const vel = solista ? 0.78 : n.voice === 'piano' ? 0.5 + 0.1 * Math.random() : 0.8;
       this.lineTimers.push(
         window.setTimeout(() => {
           const f = midiToFreq(n.midi);
-          if (n.voice === 'horn') inst.horn.triggerAttackRelease(f, Math.max(0.06, n.dur * 0.92), undefined, 0.8);
-          else inst.piano.triggerAttackRelease(f, n.dur, undefined, 0.6);
+          if (n.voice === 'horn' && !solista) inst.horn.triggerAttackRelease(f, Math.max(0.06, n.dur * 0.92), undefined, 0.8);
+          else piano.triggerAttackRelease(f, solista ? n.dur * 1.1 : n.dur * 1.2, undefined, vel);
           onNote?.(i);
-        }, 60 + n.start * 1000),
+        }, 60 + n.start * 1000 + k * 7),
       );
     });
     const end = notes.reduce((m, n) => Math.max(m, n.start + n.dur), 0);
@@ -1389,6 +1414,7 @@ export class JazzEngine {
     this.lineTimers = [];
     this.inst?.horn.releaseAll?.();
     this.inst?.piano.releaseAll?.();
+    this.inst?.soltarPianoAlto();
     this.inst?.bass.releaseAll?.();
   }
 
