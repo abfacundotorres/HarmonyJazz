@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { admiteEjercicios, EJERCICIOS_TEMA, ejercicioTemaById, idEjercicioTema } from '../../content/ejerciciosTema';
 import type { Progression } from '../../content/progressions';
-import { FORMAS, generatorById, type Forma } from '../../exercises/generators';
+import { aplicarRitmo, FORMAS, generatorById, RITMOS, type Forma, type Ritmo } from '../../exercises/generators';
 import { CONCERT_KEYS, keyInterval, parseChart, transposeChart } from '../../theory/chart';
 import { concertRange } from '../../state/storage';
 import { useSettings } from '../hooks';
 import { ExerciseCard } from './ExerciseCard';
-import { MANERAS_DE_PRACTICAR, PRACTICA_FORMAS, SECUENCIA_DE_ESTUDIO } from '../../content/formasPractica';
+import { ARTICULACIONES, MANERAS_DE_PRACTICAR, PRACTICA_FORMAS, SECUENCIA_DE_ESTUDIO } from '../../content/formasPractica';
 import { LineBreakdown } from './LineBreakdown';
 
 /**
@@ -52,6 +52,8 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
   const [key, setKey] = useState(keyInicial && CONCERT_KEYS.includes(keyInicial) ? keyInicial : (prog.key ?? 'C'));
   const [seed, setSeed] = useState(0);
   const [forma, setForma] = useState<Forma | ''>('');
+  const [ritmo, setRitmo] = useState<Ritmo>('corcheas');
+  const ritmoInfo = RITMOS.find((r) => r.id === ritmo);
   const gen = generatorById(e.generator);
   const formaInfo = FORMAS.find((f) => f.id === forma);
   const range = concertRange(settings.register);
@@ -61,9 +63,10 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
     const chart = prog.key ? transposeChart(base, keyInterval(prog.key, key)) : base;
     // la «variante» cambia el registro de arranque desplazando el rango, como en Lecciones
     const shift = [0, -3, 3][seed % 3];
-    return { chart, notes: g.run(chart, { low: range.low + shift, high: range.high + shift, forma: gen.formas && forma ? forma : undefined }) };
+    const linea = g.run(chart, { low: range.low + shift, high: range.high + shift, forma: gen.formas && forma ? forma : undefined });
+    return { chart, notes: gen.formas ? aplicarRitmo(linea, ritmo, chart) : linea };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prog.chart, prog.key, e, key, seed, settings.register, forma]);
+  }, [prog.chart, prog.key, e, key, seed, settings.register, forma, ritmo]);
 
   return (
     <>
@@ -74,6 +77,16 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
             <option value="">Clásica (la de siempre)</option>
             {FORMAS.filter((f) => gen.formas === true || (Array.isArray(gen.formas) && gen.formas.includes(f.id))).map((f) => (
               <option key={f.id} value={f.id}>{f.nombre}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {gen.formas && (
+        <label className="forma-elegir">
+          <span className="lbl">Ritmo</span>
+          <select value={ritmo} onChange={(ev) => setRitmo(ev.target.value as Ritmo)}>
+            {RITMOS.map((r) => (
+              <option key={r.id} value={r.id}>{r.nombre}</option>
             ))}
           </select>
         </label>
@@ -103,11 +116,13 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
           )}
           <h4 className="h3like">Maneras de practicar cualquier forma</h4>
           <ul>{MANERAS_DE_PRACTICAR.map((m) => <li key={m.titulo}><strong>{m.titulo}.</strong> {m.texto}</li>)}</ul>
+          <h4 className="h3like">Articulaciones para probar</h4>
+          <ul>{ARTICULACIONES.map((m) => <li key={m.titulo}><strong>{m.titulo}.</strong> {m.texto}</li>)}</ul>
           <h4 className="h3like">Secuencia sugerida</h4>
           <ol>{SECUENCIA_DE_ESTUDIO.map((p) => <li key={p}>{p}</li>)}</ol>
         </details>
       )}
-      <LineBreakdown recipe={formaInfo && gen.formas ? `${gen.recipe} En la forma «${formaInfo.nombre}» las 8 corcheas de cada acorde recorren la célula así: ${formaInfo.texto}.` : gen.recipe} chart={chart} notes={notes} />
+      <LineBreakdown recipe={(formaInfo && gen.formas ? `${gen.recipe} En la forma «${formaInfo.nombre}» las 8 corcheas de cada acorde recorren la célula así: ${formaInfo.texto}.` : gen.recipe) + (gen.formas && ritmoInfo && ritmo !== 'corcheas' ? ` Ritmo «${ritmoInfo.nombre}»: ${ritmoInfo.texto}.` : '')} chart={chart} notes={notes} />
     </>
   );
 }

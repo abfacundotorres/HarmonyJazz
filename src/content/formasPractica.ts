@@ -97,3 +97,13 @@ export const SECUENCIA_DE_ESTUDIO = [
   'Repetir lo mismo en las 12 tonalidades.',
   'Sacar las notas de la célula y armar una frase propia sobre el tema.',
 ];
+
+/** Articulaciones para practicar cualquier forma en la trompeta (la app no las escribe: se eligen al tocar). */
+export const ARTICULACIONES: { titulo: string; texto: string }[] = [
+  { titulo: 'Todo ligado', texto: 'Una sola columna de aire, sin picar: parejo y cantado. Si se oyen las valvas, el aire se está cortando.' },
+  { titulo: 'Todo picado suave', texto: 'Sílaba «du» muy ligera, sin pegar con la lengua. Es la articulación base del swing.' },
+  { titulo: '2 ligadas, 2 picadas', texto: 'Ligá la 1.ª y la 2.ª, picá la 3.ª y la 4.ª, y repetí. Después al revés (pica, pica, liga, liga).' },
+  { titulo: 'Acentuar el contratiempo', texto: 'Las corcheas del «y» un poco más fuertes y largas, las del tiempo más suaves: así se sienten los acentos del jazz.' },
+  { titulo: 'Ghost notes', texto: 'Tocá una nota de cada cuatro casi sin sonido (apenas insinuada) manteniendo el ritmo: da naturalidad a la línea.' },
+  { titulo: 'Acentos que se mueven', texto: 'Repetí la forma acentuando primero la 1.ª, después la 3.ª, la 5.ª, la 7.ª nota de cada compás.' },
+];
