@@ -53,3 +53,24 @@ describe('formas en los demás patrones', () => {
     expect(JSON.stringify(generatorById('displaced').run(chart, { ...opt, forma: 'desc' }))).not.toBe(JSON.stringify(generatorById('displaced').run(chart, opt)));
   });
 });
+
+import { aplicarRitmo, RITMOS } from './generators';
+describe('ritmos', () => {
+  const base = generatorById('digital').run(chart, opt);
+  it('corcheas deja la línea igual y cada ritmo conserva la duración total', () => {
+    expect(aplicarRitmo(base, 'corcheas', chart)).toEqual(base);
+    for (const r of RITMOS) {
+      const out = aplicarRitmo(base, r.id, chart);
+      const fin = Math.max(...out.map((n) => n.start + n.dur));
+      expect(fin).toBeLessThanOrEqual(chart.bars * 8);
+      for (let i = 1; i < out.length; i++) expect(out[i].start).toBeGreaterThanOrEqual(out[i - 1].start + out[i - 1].dur);
+    }
+  });
+  it('a negras tiene la mitad de notas; contratiempos silencia los tiempos; respiro y corrido agregan silencio', () => {
+    expect(aplicarRitmo(base, 'negras', chart)).toHaveLength(base.length / 2);
+    const c = aplicarRitmo(base, 'contratiempos', chart);
+    expect(c.filter((n) => n.start % 2 === 0).every((n) => n.pitch === null)).toBe(true);
+    expect(aplicarRitmo(base, 'respiro', chart).filter((n) => n.pitch === null).length).toBe(4);
+    expect(aplicarRitmo(base, 'corrido', chart)[0].pitch).toBeNull();
+  });
+});

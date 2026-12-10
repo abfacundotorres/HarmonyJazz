@@ -555,3 +555,36 @@ export const generatorById = (id: string) => GENERATORS.find((g) => g.id === id)
 
 /** Para tests y UI: todas las calidades conocidas. */
 export const ALL_QUALITIES = Object.keys(QUALITIES) as Quality[];
+
+// ---------- ritmos para practicar la misma línea ----------
+
+export type Ritmo = 'corcheas' | 'negras' | 'contratiempos' | 'respiro' | 'corrido';
+export const RITMOS: { id: Ritmo; nombre: string; texto: string }[] = [
+  { id: 'corcheas', nombre: 'Corcheas parejas', texto: 'la línea tal cual, ocho corcheas por acorde' },
+  { id: 'negras', nombre: 'A negras', texto: 'una nota cada dos corcheas (la segunda se suma a la primera): la misma línea a la mitad de densidad, para oír el contorno' },
+  { id: 'contratiempos', nombre: 'Sólo contratiempos', texto: 'silencio en cada tiempo y nota en el «y»: el swing de arrancar fuera del pulso' },
+  { id: 'respiro', nombre: 'Con respiro', texto: 'la última corchea de cada acorde es silencio, para que la frase respire antes del cambio' },
+  { id: 'corrido', nombre: 'Corrido una corchea', texto: 'una corchea de silencio al principio y toda la línea desplazada, con los acentos cambiados' },
+];
+
+/** Cambia el ritmo de una línea ya armada sin tocar sus notas (grilla de corcheas). */
+export function aplicarRitmo(notes: MelNote[], ritmo: Ritmo | undefined, chart: Chart): MelNote[] {
+  const total = chart.bars * 8;
+  if (!ritmo || ritmo === 'corcheas') return notes;
+  if (ritmo === 'corrido') return displace(notes, total, 1);
+  if (ritmo === 'negras') {
+    const out: MelNote[] = [];
+    for (const n of notes) {
+      const prev = out[out.length - 1];
+      if (n.start % 2 === 1 && prev && prev.start + prev.dur === n.start && prev.start % 2 === 0) prev.dur += n.dur;
+      else out.push({ ...n });
+    }
+    return out;
+  }
+  if (ritmo === 'contratiempos') {
+    return notes.map((n) => (n.start % 2 === 0 && n.dur === 1 ? { ...n, pitch: null } : { ...n }));
+  }
+  // respiro: la última corchea de cada acorde (de 2 tiempos o más) pasa a silencio
+  const ultimas = new Set(chart.chords.filter((c) => c.dur >= 4).map((c) => c.start + c.dur - 1));
+  return notes.map((n) => (n.dur === 1 && ultimas.has(n.start) ? { ...n, pitch: null } : { ...n }));
+}
