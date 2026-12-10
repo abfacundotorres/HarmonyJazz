@@ -130,6 +130,16 @@ export function chordPcs(c: Chord) {
 }
 
 /** Todas las alturas dentro del registro del bajo que tienen alguna de estas clases de altura. */
+/** Cuántas octavas hay que bajar una melodía (notas MIDI) para que entre en el registro del contrabajo; si no cabe entera, se prioriza la nota más grave. */
+export function octavasParaBajo(ms: number[]): number {
+  if (!ms.length) return 0;
+  const alto = Math.max(...ms);
+  const bajo = Math.min(...ms);
+  let k = Math.ceil((alto - BASS_HIGH) / 12);
+  if (bajo - 12 * k < BASS_LOW) k = Math.floor((bajo - BASS_LOW) / 12);
+  return k;
+}
+
 function inRange(pcs: number[], lo = BASS_LOW, hi = BASS_HIGH): number[] {
   const out: number[] = [];
   for (let m = lo; m <= hi; m++) if (pcs.includes(mod(m, 12))) out.push(m);

@@ -177,6 +177,8 @@ describe('sanitize: piano y batería', () => {
     expect([s.piano, s.drums, s.bass]).toEqual(['rhodes', 'escobillas', 'dedos']);
     expect((sanitizeKey('settings', { drums: 'virtuosity' }) as Record<string, string>).drums).toBe('virtuosity');
     expect((sanitizeKey('settings', { earVoz: 'piano' }) as Record<string, string>).earVoz).toBe('piano');
+    expect((sanitizeKey('settings', { earVoz: 'mixto' }) as Record<string, string>).earVoz).toBe('trompeta');
+    expect((sanitizeKey('settings', { earVoz: 'contrabajo' }) as Record<string, string>).earVoz).toBe('contrabajo');
     expect((sanitizeKey('settings', { earVoz: 'otro' }) as Record<string, string>).earVoz).toBeUndefined();
     const m = sanitizeKey('settings', { piano: 'otro', drums: 'nada' }) as Record<string, string>;
     expect(m.piano).toBeUndefined();

@@ -10,7 +10,7 @@ import { Ramp, rampTempo } from './ramp';
 import { barPlan, type MetroOpts } from './metronomePlan';
 import { type HitKind, hasRealBase, renderHit, setRealBase, type SoundParams, splitReal, type VoiceId } from './metroVoices';
 import type { SwingBeat } from './pendulum';
-import { bassLine, compLine, CompState, DrumVoice, drumLine, effectiveSwing, feelOf, meterStyle, mulberry32, newCompState, Rng, Style, usaEscobillas } from './patterns';
+import { bassLine, compLine, CompState, DrumVoice, drumLine, effectiveSwing, feelOf, meterStyle, octavasParaBajo, mulberry32, newCompState, Rng, Style, usaEscobillas } from './patterns';
 
 export interface Mix {
   piano: boolean;
@@ -1376,7 +1376,7 @@ export class JazzEngine {
     this.lineTimers.push(window.setTimeout(() => onEnd?.(), end * 1000 + 300));
   }
   /** Toca notas del entrenamiento del oído (concierto): la trompeta o el piano de la app, según `voice`. Se corta con stopLine(). */
-  async playEar(notes: { midi: number; start: number; dur: number; voice: 'horn' | 'piano' }[], onEnd?: () => void, onNote?: (i: number) => void, soloPiano = false) {
+  async playEar(notes: { midi: number; start: number; dur: number; voice: 'horn' | 'piano' }[], onEnd?: () => void, onNote?: (i: number) => void, voz: 'piano' | 'trompeta' | 'contrabajo' = 'trompeta') {
     this.stopLine();
     await this.init();
     const inst = this.inst!;
@@ -1390,17 +1390,24 @@ export class JazzEngine {
       }
     }
     // las notas que arrancan juntas (un acorde) se abren unos milisegundos, como una mano real, y cada una lleva su fuerza
+    // el contrabajo suena en su registro: las notas de la melodía se bajan de octava en bloque (así no cambian los intervalos)
+    let bajar = 0;
+    if (voz === 'contrabajo') {
+      bajar = octavasParaBajo(notes.filter((n) => n.voice === 'horn').map((n) => n.midi));
+    }
     const rolls = new Map<number, number>();
     notes.forEach((n, i) => {
       const clave = Math.round(n.start * 100);
       const k = rolls.get(clave) ?? 0;
       rolls.set(clave, k + 1);
-      const solista = soloPiano && n.voice === 'horn';
+      const solista = voz === 'piano' && n.voice === 'horn';
+      const conBajo = voz === 'contrabajo' && n.voice === 'horn';
       const vel = solista ? 0.78 : n.voice === 'piano' ? 0.5 + 0.1 * Math.random() : 0.8;
       this.lineTimers.push(
         window.setTimeout(() => {
           const f = midiToFreq(n.midi);
-          if (n.voice === 'horn' && !solista) inst.horn.triggerAttackRelease(f, Math.max(0.06, n.dur * 0.92), undefined, 0.8);
+          if (conBajo) inst.bass.triggerAttackRelease(midiToFreq(n.midi - 12 * bajar), Math.max(0.15, n.dur * 0.95), undefined, 0.9);
+          else if (n.voice === 'horn' && !solista) inst.horn.triggerAttackRelease(f, Math.max(0.06, n.dur * 0.92), undefined, 0.8);
           else piano.triggerAttackRelease(f, solista ? n.dur * 1.1 : n.dur * 1.2, undefined, vel);
           onNote?.(i);
         }, 60 + n.start * 1000 + k * 7),

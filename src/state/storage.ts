@@ -77,8 +77,8 @@ export interface Settings {
   piano: PianoKit;
   /** Carácter de la batería. */
   drums: DrumKitId;
-  /** Audioperceptiva: 'mixto' = melodías con la trompeta y acordes con el piano; 'piano' = todo con el piano de alta calidad. */
-  earVoz: 'mixto' | 'piano';
+  /** Audioperceptiva: quién toca las melodías y notas sueltas (los acordes son siempre del piano de alta calidad). */
+  earVoz: 'piano' | 'trompeta' | 'contrabajo';
   /** Cifrado en la grilla: estilo iReal Pro (Δ7, -7, ø7) o completo (maj7, m7, m7♭5). */
   chordStyle: 'ireal' | 'full';
   /** Tema visual ('auto' = claro u oscuro según el celular). */
@@ -91,7 +91,7 @@ export interface Settings {
   autoAtril: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { view: 'Bb', register: 'medio', swing: 0.64, focusLesson: '', volume: VOLUME.default, mixer: defaultMixer(), output: 'auto', bass: 'rubner', piano: 'salamander', drums: 'natural', earVoz: 'mixto', chordStyle: 'ireal', theme: 'auto', a4: 440, keepAwake: false, autoAtril: true };
+export const DEFAULT_SETTINGS: Settings = { view: 'Bb', register: 'medio', swing: 0.64, focusLesson: '', volume: VOLUME.default, mixer: defaultMixer(), output: 'auto', bass: 'rubner', piano: 'salamander', drums: 'natural', earVoz: 'piano', chordStyle: 'ireal', theme: 'auto', a4: 440, keepAwake: false, autoAtril: true };
 
 /** Rango escrito para trompeta (MIDI) según el registro elegido. */
 export const WRITTEN_RANGE: Record<Register, [number, number]> = {

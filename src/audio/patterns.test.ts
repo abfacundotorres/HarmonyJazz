@@ -521,3 +521,17 @@ describe('feel', () => {
     }
   });
 });
+
+import { octavasParaBajo } from './patterns';
+describe('melodía del oído en el contrabajo', () => {
+  it('baja en bloque lo necesario para entrar en el registro y conserva los intervalos', () => {
+    for (const ms of [[60, 64, 67, 72], [72, 79, 84], [48, 50], [36, 40], [60]]) {
+      const k = octavasParaBajo(ms);
+      const bajadas = ms.map((m) => m - 12 * k);
+      expect(Math.min(...bajadas)).toBeGreaterThanOrEqual(BASS_LOW);
+      expect(Math.max(...bajadas)).toBeLessThanOrEqual(BASS_HIGH + (ms.length > 1 && Math.max(...ms) - Math.min(...ms) > BASS_HIGH - BASS_LOW ? 99 : 0));
+    }
+    expect(octavasParaBajo([60, 64, 67])).toBe(1);
+    expect(octavasParaBajo([])).toBe(0);
+  });
+});

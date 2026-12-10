@@ -3,13 +3,13 @@ import { expect, test } from './helpers';
 const guardado = (page: import('@playwright/test').Page) => page.evaluate(() => JSON.parse(localStorage.getItem('harmonyjazz:ear') ?? '{}'));
 
 test.describe('entrenamiento del oído', () => {
-  test('el sonido se elige (trompeta y piano, o todo piano) y se recuerda', async ({ page }) => {
+  test('el sonido se elige (piano, trompeta o contrabajo) y se recuerda', async ({ page }) => {
     await page.goto('/#/oido');
     const sel = page.getByLabel('Sonido', { exact: true });
-    await expect(sel).toHaveValue('mixto');
-    await sel.selectOption('piano');
+    await expect(sel).toHaveValue("piano");
+    await sel.selectOption("contrabajo");
     await page.reload();
-    await expect(page.getByLabel('Sonido', { exact: true })).toHaveValue('piano');
+    await expect(page.getByLabel('Sonido', { exact: true })).toHaveValue('contrabajo');
   });
 
   test('intervalos: contestar guarda el acierto o el error y se ve en "Mis aciertos"', async ({ page }) => {
