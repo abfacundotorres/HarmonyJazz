@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { engine } from '../../audio/engine';
 import { listen, MicListener, PitchFrame } from '../../pitch/mic';
 import { byDay, type LongNote, trend } from '../../state/longnotes';
-import { anguloAguja, estado, lectura, Suavizador } from '../../pitch/afinador';
+import { anguloAguja, estado, lectura, notaMostrada, Suavizador } from '../../pitch/afinador';
 import { Velocimetro } from '../components/Velocimetro';
 import { freqToMidi, midiName } from '../../theory/notes';
 import { useReading, useSettings } from '../hooks';
@@ -26,6 +26,7 @@ export function Listen() {
   const [results, setResults] = useState<{ note: string; secs: number; spread: number; offset: number }[]>([]);
   const mic = useRef<MicListener | null>(null);
   const suave = useRef(new Suavizador());
+  const notaPrevia = useRef<number | null>(null);
   const holdRef = useRef(hold);
   holdRef.current = hold;
 
@@ -47,7 +48,7 @@ export function Listen() {
     // el detector mide contra La = 440: se corrige a la afinación elegida
     const f = raw.freq && raw.midi !== null ? { ...raw, midi: freqToMidi((raw.freq * 440) / a4Ref.current) } : raw;
     // la pantalla (nota, cents, aguja) usa la altura suavizada; las notas largas miden con la altura sin suavizar
-    setFrame({ ...f, midi: suave.current.push(f.midi) });
+    setFrame({ ...f, midi: suave.current.push(f.midi, performance.now()) });
     const h = holdRef.current;
     if (f.midi === null) {
       if (h && performance.now() - h.start > 1500 && h.cents.length > 30) finishHold(h);
@@ -92,9 +93,10 @@ export function Listen() {
   };
 
   const m = frame?.midi ?? null;
-  const n = m !== null ? Math.round(m) : null;
+  const lec = m !== null ? lectura(m, writtenOffset, notaPrevia.current) : null;
+  const n = m !== null ? notaMostrada(m, notaPrevia.current) : null;
+  notaPrevia.current = n;
   const cents = m !== null && n !== null ? Math.round((m - n) * 100) : 0;
-  const lec = m !== null ? lectura(m, writtenOffset) : null;
   const est = estado(n !== null ? cents : null);
 
   return (

@@ -73,3 +73,24 @@ describe('Suavizador', () => {
     expect(v).toBeCloseTo(60.4, 2);
   });
 });
+
+import { notaMostrada } from './afinador';
+describe('histéresis y suavizado por tiempo', () => {
+  it('cerca del límite entre dos notas se queda en la anterior hasta pasarse bastante', () => {
+    expect(notaMostrada(60.55, 60)).toBe(60);
+    expect(notaMostrada(60.55, null)).toBe(61);
+    expect(notaMostrada(60.7, 60)).toBe(61);
+    expect(lectura(60.55, 0, 60).cents).toBe(55);
+  });
+  it('con la hora real, menos cuadros por segundo también llegan al valor', () => {
+    const s = new Suavizador();
+    s.push(60, 0);
+    let v = 60;
+    for (let t = 33; t < 1500; t += 33) v = s.push(60.4, t)!;
+    expect(v).toBeCloseTo(60.4, 2);
+    // un cuadro a los 33 ms mueve más que uno a los 16 ms
+    const a = new Suavizador(); a.push(60, 0);
+    const b = new Suavizador(); b.push(60, 0);
+    expect(a.push(60.4, 33)! - 60).toBeGreaterThan(b.push(60.4, 16)! - 60);
+  });
+});

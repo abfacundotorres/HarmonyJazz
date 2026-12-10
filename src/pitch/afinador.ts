@@ -9,8 +9,14 @@ export interface Lectura {
 }
 
 /** Desde la altura detectada (MIDI fraccional de concierto) a lo que muestra el afinador. */
-export function lectura(midi: number, offset: number): Lectura {
-  const n = Math.round(midi);
+/** Nota entera que se muestra: la más cercana, salvo que la anterior siga a menos de 65 cents (histéresis). */
+export function notaMostrada(midi: number, previa: number | null): number {
+  return previa !== null && Math.abs(midi - previa) < 0.65 ? previa : Math.round(midi);
+}
+
+export function lectura(midi: number, offset: number, previa: number | null = null): Lectura {
+  // histéresis: cerca del límite entre dos notas (±50 cents) se queda en la que ya mostraba hasta pasarse 15 cents, así el nombre no parpadea
+  const n = notaMostrada(midi, previa);
   const cents = Math.round((midi - n) * 100);
   const nombre = midiName(n + offset, false);
   if (Math.abs(cents) < 30) return { nombre, cents, vecina: null };
@@ -40,12 +46,19 @@ export function anguloAguja(cents: number | null): number {
 export class Suavizador {
   private v: number | null = null;
   constructor(private alfa = 0.12, private salto = 0.8) {}
-  push(midi: number | null): number | null {
+  private t: number | null = null;
+  /** `ahora` (ms) hace que el suavizado dependa del tiempo y no de cuántos cuadros llegan por segundo. */
+  push(midi: number | null, ahora?: number): number | null {
     if (midi === null) {
       this.v = null;
+      this.t = null;
       return null;
     }
-    this.v = this.v === null || Math.abs(midi - this.v) > this.salto ? midi : this.v + this.alfa * (midi - this.v);
+    // alfa equivale a ≈130 ms a 60 cuadros/s; con la hora real se ajusta si el detector entrega más o menos cuadros
+    const dt = ahora !== undefined && this.t !== null ? Math.max(1, Math.min(200, ahora - this.t)) : null;
+    const a = dt === null ? this.alfa : 1 - Math.pow(1 - this.alfa, dt / (1000 / 60));
+    if (ahora !== undefined) this.t = ahora;
+    this.v = this.v === null || Math.abs(midi - this.v) > this.salto ? midi : this.v + a * (midi - this.v);
     return this.v;
   }
 }
