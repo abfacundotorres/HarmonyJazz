@@ -26,7 +26,7 @@ const weak = (s: EarStats[string] | undefined) => !!s && s.n >= 3 && s.ok / s.n 
 
 /** Entrenamiento del oído con la trompeta y el piano de la app. Los aciertos se guardan y lo que se falla vuelve a salir más seguido. */
 export function Ear() {
-  const [settings] = useSettings();
+  const [settings, setSettings] = useSettings();
   const iv = settings.view === 'Bb' ? BB_TRUMPET : INTERVAL.P1;
   const [stats, setStats] = usePersistent<EarStats>('ear', {});
   const [opts, setOpts] = usePersistent<{ kind: Kind; intMode: IntMode; chSet: ChordSet; chMode: ChMode }>('earset', { kind: 'int', intMode: 'asc', chSet: 'sevenths', chMode: 'arp' });
@@ -48,7 +48,7 @@ export function Ear() {
   const show = (n: Note) => noteName(simplify(transposeNote(n, iv)), true);
   const play = (events: { midi: number; start: number; dur: number; voice: 'horn' | 'piano' }[]) => {
     setPlaying(true);
-    void engine.playEar(events, () => setPlaying(false));
+    void engine.playEar(events, () => setPlaying(false), undefined, settings.earVoz === 'piano');
   };
 
   const next = (k: Kind = kind, im: IntMode = intMode, cs: ChordSet = chSet, cm: ChMode = chMode) => {
@@ -153,6 +153,14 @@ export function Ear() {
           <span className="muted" role="status">Esta sesión: {session.ok}/{session.n}</span>
         </header>
         <p className="muted">Suena con la trompeta y el piano de la app. Lo que fallás vuelve a salir más seguido.</p>
+        <label>
+          Sonido{' '}
+          <select value={settings.earVoz} onChange={(e) => setSettings({ earVoz: e.target.value as typeof settings.earVoz })}>
+            <option value="mixto">Trompeta (melodías) y piano (acordes)</option>
+            <option value="piano">Todo con el piano</option>
+          </select>
+        </label>
+        <p className="muted small">El piano es siempre el de cola de seis capas de intensidad (Salamander), aunque en el play-along tengas otro. Se baja la primera vez que suena.</p>
         <div className="seg" role="group" aria-label="Ejercicio">
           {KINDS.map(([k, label]) => (
             <button key={k} className={k === kind ? 'on' : ''} aria-pressed={k === kind} onClick={() => switchKind(k)}>{label}</button>
