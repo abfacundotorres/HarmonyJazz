@@ -13,12 +13,12 @@ test('se elige el piano y la batería en Ajustes, se prueban (baja el banco nuev
   await page.getByRole('button', { name: 'Probar piano' }).click();
   await expect.poll(() => [...bajadas], { timeout: 20000 }).toContain('piano-rhodes');
   await expect(page.getByRole('button', { name: 'Probar piano' })).toBeEnabled({ timeout: 15000 });
-  await page.getByLabel('Batería').selectOption('escobillas');
+  await page.getByLabel('Batería').selectOption('virtuosity');
   await page.getByRole('button', { name: 'Probar batería' }).click();
   await expect(page.getByRole('button', { name: 'Probar batería' })).toBeEnabled({ timeout: 15000 });
   await page.reload();
   await expect(page.getByLabel('Piano')).toHaveValue('rhodes');
-  await expect(page.getByLabel('Batería')).toHaveValue('escobillas');
+  await expect(page.getByLabel('Batería')).toHaveValue('virtuosity');
 });
 
 test('los bancos de piano y bajo nuevos existen en el build', async ({ request }) => {

@@ -131,7 +131,7 @@ export function More() {
               </select>
             </label>
             <button disabled={probandoBat} onClick={() => void probarBateria()}>{probandoBat ? 'Sonando…' : 'Probar batería'}</button>
-            <p className="muted small">Suenan dos compases de swing. La «Balada con escobillas» usa siempre las escobillas, elijas lo que elijas acá.</p>
+            <p className="muted small">Suenan dos compases de swing. Los estilos con escobillas las usan siempre, elijas lo que elijas acá. El kit E (jazz real) se descarga la primera vez que lo elegís (~700 KB).</p>
           </div>
           <label>
             Estilo de cifrado

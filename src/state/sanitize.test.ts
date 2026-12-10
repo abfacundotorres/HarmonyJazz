@@ -175,6 +175,7 @@ describe('sanitize: piano y batería', () => {
   it('acepta los bancos conocidos y descarta los demás', () => {
     const s = sanitizeKey('settings', { piano: 'rhodes', drums: 'escobillas', bass: 'dedos' }) as Record<string, string>;
     expect([s.piano, s.drums, s.bass]).toEqual(['rhodes', 'escobillas', 'dedos']);
+    expect((sanitizeKey('settings', { drums: 'virtuosity' }) as Record<string, string>).drums).toBe('virtuosity');
     const m = sanitizeKey('settings', { piano: 'otro', drums: 'nada' }) as Record<string, string>;
     expect(m.piano).toBeUndefined();
     expect(m.drums).toBeUndefined();
