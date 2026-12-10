@@ -501,3 +501,23 @@ describe('estilos nuevos de swing, balada y bebop', () => {
     }
   });
 });
+
+import { feelOf } from './patterns';
+describe('feel', () => {
+  it('la dispersión baja al subir el tempo y la balada va más atrás que el bebop', () => {
+    expect(feelOf('swing', 240).k).toBeLessThan(feelOf('swing', 90).k);
+    expect(feelOf('swing', 120).k).toBeGreaterThan(0.4);
+    expect(feelOf('ballad', 60).bass).toBeGreaterThan(feelOf('bebop', 200).bass);
+    expect(feelOf('stoptime', 120).k).toBeLessThan(0.5);
+  });
+  it('ningún estilo corre un instrumento más de 25 ms ni usa dispersión absurda', () => {
+    for (const s of ['swing', 'two', 'slow', 'bebop', 'shuffle', 'funk', 'ballad', 'balladRide', 'balladBrush', 'bossa', 'samba', 'latin', 'basie', 'charleston', 'swingBrush', 'stoptime', 'balladRoll', 'balladWalk', 'bebopBombs'] as const) {
+      for (const t of [50, 120, 220, 300]) {
+        const f = feelOf(s, t);
+        for (const v of [f.drums, f.bass, f.piano]) expect(Math.abs(v)).toBeLessThanOrEqual(0.025);
+        expect(f.k).toBeGreaterThan(0);
+        expect(f.k).toBeLessThanOrEqual(1.3);
+      }
+    }
+  });
+});

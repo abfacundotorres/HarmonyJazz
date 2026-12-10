@@ -77,6 +77,31 @@ export function effectiveSwing(tempo: number, amount: number, style: Style): num
   return style === 'slow' ? Math.max(0.64, v) : v;
 }
 
+// ---------- feel (cómo se sientan los instrumentos respecto del pulso) ----------
+
+export interface Feel {
+  /** Multiplica la dispersión al azar de cada golpe: a tempos rápidos un desfasaje de 20 ms ya es una corchea floja. */
+  k: number;
+  /** Corrimiento fijo en segundos (positivo = atrás del pulso) de cada instrumento. */
+  drums: number;
+  bass: number;
+  piano: number;
+}
+
+/**
+ * La sensación de pulso: en las baladas todo se toca un poco atrás; en el bebop veloz el bajo empuja adelante y el ride
+ * está encima; el stop-time y los estilos rectos van más justos. La dispersión se achica al subir el tempo.
+ */
+export function feelOf(style: Style, tempo: number): Feel {
+  const k = Math.max(0.4, Math.min(1.3, 110 / Math.max(40, tempo)));
+  if (style === 'stoptime') return { k: 0.35, drums: 0, bass: 0, piano: 0 };
+  if (isBallad(style)) return { k: Math.min(k, 1.1), drums: 0.004, bass: 0.008, piano: 0.018 };
+  if (isBebop(style) || tempo >= 200) return { k, drums: -0.003, bass: -0.008, piano: 0.008 };
+  if (isStraight(style)) return { k: k * 0.7, drums: 0, bass: 0.002, piano: 0.008 };
+  if (style === 'slow' || style === 'shuffle') return { k, drums: 0.004, bass: 0.006, piano: 0.016 };
+  return { k, drums: 0, bass: -0.002, piano: 0.012 };
+}
+
 // ---------- bajo ----------
 
 export const BASS_LOW = 33; // A1
