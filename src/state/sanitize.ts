@@ -35,7 +35,7 @@ export const sanitizeSettings: Sanitizer = (raw) => {
   set('output', oneOf(raw.output, ['auto', 'phone', 'normal'] as const));
   set('bass', oneOf(raw.bass, ['fluid', 'vsco', 'vscoc', 'dedos', 'pua', 'rubner'] as const));
   set('piano', oneOf(raw.piano, ['salamander', 'rhodes', 'dx', 'egrand', 'bright', 'jrhodes', 'cola6'] as const));
-  set('drums', oneOf(raw.drums, ['natural', 'seco', 'calido', 'escobillas'] as const));
+  set('drums', oneOf(raw.drums, ['natural', 'seco', 'calido', 'escobillas', 'virtuosity'] as const));
   set('chordStyle', oneOf(raw.chordStyle, ['ireal', 'full'] as const));
   set('theme', oneOf(raw.theme, THEME_IDS));
   set('a4', num(raw.a4, 415, 466));

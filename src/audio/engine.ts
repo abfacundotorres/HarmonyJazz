@@ -165,7 +165,9 @@ const HORN_SAMPLES: Record<string, string> = Object.fromEntries(
 );
 
 /** Cantidad de variantes de cada golpe (carpeta samples/drums/). */
-const DRUM_GROUPS = { ridepp: 2, ridemp: 5, rideff: 3, chick: 6, hatc: 6, kick: 5, ghost: 6, snare: 4, stick: 4 } as const;
+export const DRUM_GROUPS: Record<'ridepp' | 'ridemp' | 'rideff' | 'chick' | 'hatc' | 'kick' | 'ghost' | 'snare' | 'stick', number> = { ridepp: 2, ridemp: 5, rideff: 3, chick: 6, hatc: 6, kick: 5, ghost: 6, snare: 4, stick: 4 };
+/** Variantes de cada golpe del kit de jazz real (carpeta samples/drums-virt/). */
+export const DRUM_GROUPS_VIRT: typeof DRUM_GROUPS = { ridepp: 4, ridemp: 4, rideff: 4, chick: 6, hatc: 6, kick: 5, ghost: 6, snare: 4, stick: 4 };
 type DrumGroup = keyof typeof DRUM_GROUPS;
 /** Ganancia (dB) de cada grupo respecto de la muestra original; se ajustó midiendo cada golpe. */
 const DRUM_DB: Record<DrumGroup, number> = { ridepp: 0, ridemp: 0, rideff: -2, chick: 0, hatc: -3, kick: 0, ghost: 0, snare: -2, stick: -1 };
@@ -183,12 +185,12 @@ class DrumKit {
   private rate = 1;
   private tone: Tone.Filter;
   private level = 1;
-  constructor(out: Tone.ToneAudioNode) {
+  constructor(out: Tone.ToneAudioNode, private dir = 'drums', private extraDb: Partial<Record<DrumGroup, number>> = {}, private groups: Record<DrumGroup, number> = DRUM_GROUPS) {
     this.tone = new Tone.Filter({ type: 'lowpass', frequency: 20000, rolloff: -12 }).connect(out);
   }
 
   setCharacter(kit: DrumKitId) {
-    const c = { natural: { rate: 1, lp: 20000, db: 0 }, seco: { rate: 1.1, lp: 20000, db: -1 }, calido: { rate: 0.92, lp: 4800, db: 1.5 }, escobillas: { rate: 1, lp: 9000, db: 0 } }[kit];
+    const c = { natural: { rate: 1, lp: 20000, db: 0 }, seco: { rate: 1.1, lp: 20000, db: -1 }, calido: { rate: 0.92, lp: 4800, db: 1.5 }, escobillas: { rate: 1, lp: 9000, db: 0 }, virtuosity: { rate: 1, lp: 20000, db: 0 } }[kit];
     this.rate = c.rate;
     this.tone.frequency.value = c.lp;
     this.level = Tone.dbToGain(c.db);
@@ -196,9 +198,9 @@ class DrumKit {
 
   async load(baseUrl: string): Promise<void> {
     const jobs: Promise<void>[] = [];
-    for (const [g, n] of Object.entries(DRUM_GROUPS) as [DrumGroup, number][]) {
+    for (const [g, n] of Object.entries(this.groups) as [DrumGroup, number][]) {
       for (let i = 1; i <= n; i++) {
-        jobs.push(Tone.ToneAudioBuffer.fromUrl(`${baseUrl}drums/${g}_${i}.mp3`).then((b) => void (this.buffers[g] = [...(this.buffers[g] ?? []), b])));
+        jobs.push(Tone.ToneAudioBuffer.fromUrl(`${baseUrl}${this.dir}/${g}_${i}.mp3`).then((b) => void (this.buffers[g] = [...(this.buffers[g] ?? []), b])));
       }
     }
     await Promise.all(jobs);
@@ -221,7 +223,7 @@ class DrumKit {
     this.lastIdx[group] = i;
     const src = new Tone.ToneBufferSource({ url: list[i] });
     src.playbackRate.value = this.rate * (1 + (Math.random() - 0.5) * 0.03); // cada golpe un poco distinto, como una mano real
-    const gain = new Tone.Gain(Tone.dbToGain(DRUM_DB[group]) * this.level * Math.pow(Math.max(0.05, vel), 1.1)).connect(this.tone);
+    const gain = new Tone.Gain(Tone.dbToGain(DRUM_DB[group] + (this.extraDb[group] ?? 0)) * this.level * Math.pow(Math.max(0.05, vel), 1.1)).connect(this.tone);
     src.connect(gain);
     src.onended = () => {
       src.dispose();
@@ -340,6 +342,9 @@ class Instruments {
   kick: Tone.MembraneSynth;
   snare: Tone.NoiseSynth;
   drums: DrumKit;
+  /** Kit de jazz real (Virtuosity Drums): se baja la primera vez que se elige. */
+  drumsVirt: DrumKit;
+  private virtCarga: Promise<void> | null = null;
   private brush: Tone.NoiseSynth;
   private sweep: Tone.NoiseSynth;
   private drumKitId: DrumKitId = 'natural';
@@ -473,6 +478,8 @@ class Instruments {
       new Tone.Filter(2500, 'bandpass').connect(new Tone.Volume(-20).connect(this.drumBus)),
     );
     this.drums = new DrumKit(this.drumBus);
+    // el kit de jazz real suena con menos pico que el Salamander en bombo, pedal y cross-stick: se compensa
+    this.drumsVirt = new DrumKit(this.drumBus, 'drums-virt', { kick: 5, chick: 3, stick: 3, snare: 2, hatc: -2 }, DRUM_GROUPS_VIRT);
     // escobillas sintetizadas: un barrido corto (ride) y uno largo (caja)
     this.brush = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.012, decay: 0.16, sustain: 0, release: 0.04 } }).connect(
       new Tone.Filter(6200, 'bandpass', -12).connect(new Tone.Volume(-17).connect(this.drumBus)),
@@ -674,6 +681,19 @@ class Instruments {
   setDrumKit(kit: DrumKitId) {
     this.drumKitId = kit;
     this.drums.setCharacter(kit);
+    this.drumsVirt.setCharacter(kit);
+    if (kit === 'virtuosity') void this.cargarVirtuosity();
+  }
+
+  /** Baja el kit de jazz real una sola vez; si falla suena el kit de siempre. */
+  cargarVirtuosity(): Promise<void> {
+    if (!this.virtCarga) {
+      this.virtCarga = this.drumsVirt.load(SAMPLE_BASE()).catch((e) => {
+        console.warn('No se pudo cargar el kit de jazz real; suena el kit de siempre.', e);
+        this.virtCarga = null;
+      });
+    }
+    return this.virtCarga;
   }
 
   /** Un golpe de batería: con el kit real si cargó y, si no, con los sintetizadores. */
@@ -683,6 +703,7 @@ class Instruments {
       if (voice === 'snare' || voice === 'ghost') return void this.sweep.triggerAttackRelease(0.34, time, Math.min(1, vel * 1.2));
       if (voice === 'kick') vel *= 0.6;
     }
+    if (this.drumKitId === 'virtuosity' && this.drumsVirt.hit(voice, time, vel)) return;
     if (this.drums.hit(voice, time, vel)) return;
     if (voice === 'ride') this.ride.triggerAttackRelease('16n', time, vel);
     else if (voice === 'chick' || voice === 'hatc') this.hat.triggerAttackRelease('32n', time, Math.min(1, vel * 1.4));
@@ -861,6 +882,7 @@ export class JazzEngine {
     await this.init();
     const inst = this.inst!;
     inst.setDrumKit(this.drumKit);
+    if (this.drumKit === 'virtuosity') await inst.cargarVirtuosity();
     const beat = 0.5;
     const t0 = Tone.now() + 0.12;
     for (let b = 0; b < 2; b++) {

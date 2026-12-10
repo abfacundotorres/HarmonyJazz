@@ -24,10 +24,11 @@ export const PIANO_KITS: readonly { id: PianoKit; dir: string; label: string }[]
 ];
 
 /** Batería: el mismo kit de muestras con otro carácter, o escobillas sintetizadas. */
-export type DrumKitId = 'natural' | 'seco' | 'calido' | 'escobillas';
+export type DrumKitId = 'natural' | 'seco' | 'calido' | 'escobillas' | 'virtuosity';
 export const DRUM_KITS: readonly { id: DrumKitId; label: string }[] = [
   { id: 'natural', label: 'A · Natural (el de siempre)' },
   { id: 'seco', label: 'B · Seco y agudo (jazz moderno)' },
   { id: 'calido', label: 'C · Cálido y oscuro (vintage)' },
   { id: 'escobillas', label: 'D · Escobillas (barrido suave)' },
+  { id: 'virtuosity', label: 'E · Kit de jazz real (Virtuosity Drums, 3 micrófonos)' },
 ];
