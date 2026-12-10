@@ -1,5 +1,5 @@
 import { MutableRefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { engine, Mix, PlayOptions, Style, STYLE_LABEL } from '../../audio/engine';
+import { BASS_KITS, DRUM_KITS, engine, Mix, PIANO_KITS, PlayOptions, Style, STYLE_LABEL } from '../../audio/engine';
 import type { MelNote } from '../../exercises/generators';
 import { beatsPerBar, type Chart } from '../../theory/chart';
 import { VOLUME } from '../../state/volume';
@@ -263,6 +263,24 @@ export function Player({ chart, tempo, onTempo, melody, style: initialStyle = 's
           {settings.volume > 0 ? '+' : ''}{settings.volume} dB
         </label>
         <Ecualizador />
+        <label>
+          Contrabajo{' '}
+          <select value={settings.bass} onChange={(e) => setSettings({ bass: e.target.value as typeof settings.bass })}>
+            {BASS_KITS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+        </label>
+        <label>
+          Piano{' '}
+          <select value={settings.piano} onChange={(e) => setSettings({ piano: e.target.value as typeof settings.piano })}>
+            {PIANO_KITS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+        </label>
+        <label>
+          Batería{' '}
+          <select value={settings.drums} onChange={(e) => setSettings({ drums: e.target.value as typeof settings.drums })}>
+            {DRUM_KITS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+        </label>
         <label>
           Salida{' '}
           <select value={settings.output} onChange={(e) => setSettings({ output: e.target.value as typeof settings.output })}>
