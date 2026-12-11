@@ -48,7 +48,7 @@ export function Ear() {
   const show = (n: Note) => noteName(simplify(transposeNote(n, iv)), true);
   const play = (events: { midi: number; start: number; dur: number; voice: 'horn' | 'piano' }[]) => {
     setPlaying(true);
-    void engine.playEar(events, () => setPlaying(false), undefined, settings.earVoz === 'piano');
+    void engine.playEar(events, () => setPlaying(false), undefined, settings.earVoz);
   };
 
   const next = (k: Kind = kind, im: IntMode = intMode, cs: ChordSet = chSet, cm: ChMode = chMode) => {
@@ -152,15 +152,16 @@ export function Ear() {
           <h2>Entrenamiento del oído</h2>
           <span className="muted" role="status">Esta sesión: {session.ok}/{session.n}</span>
         </header>
-        <p className="muted">Suena con la trompeta y el piano de la app. Lo que fallás vuelve a salir más seguido.</p>
+        <p className="muted">Suena con el piano de la app, y si querés las melodías con la trompeta o el contrabajo. Lo que fallás vuelve a salir más seguido.</p>
         <label>
           Sonido{' '}
           <select aria-label="Sonido" value={settings.earVoz} onChange={(e) => setSettings({ earVoz: e.target.value as typeof settings.earVoz })}>
-            <option value="mixto">Trompeta (melodías) y piano (acordes)</option>
-            <option value="piano">Todo con el piano</option>
+            <option value="piano">Piano</option>
+            <option value="trompeta">Trompeta (melodías y notas) con el piano</option>
+            <option value="contrabajo">Contrabajo (melodías y notas) con el piano</option>
           </select>
         </label>
-        <p className="muted small">El piano es siempre el de cola de seis capas de intensidad (Salamander), aunque en el play-along tengas otro. Se baja la primera vez que suena.</p>
+        <p className="muted small">Los acordes y el piano son siempre el de cola de seis capas de intensidad (Salamander), aunque en el play-along tengas otro. Se baja la primera vez que suena.</p>
         <div className="seg" role="group" aria-label="Ejercicio">
           {KINDS.map(([k, label]) => (
             <button key={k} className={k === kind ? 'on' : ''} aria-pressed={k === kind} onClick={() => switchKind(k)}>{label}</button>
