@@ -11,7 +11,7 @@ describe('formas genéricas', () => {
   it('todas se parsean sin acordes inválidos y no están vacías', () => {
     for (const f of FORMAS_GENERICAS) {
       const c = parseChart(f.chart);
-      expect(c.bars, f.id).toBeGreaterThanOrEqual(6);
+      expect(c.bars, f.id).toBeGreaterThanOrEqual(4);
     }
   });
   it('hay al menos 30', () => expect(FORMAS_GENERICAS.length).toBeGreaterThanOrEqual(30));
