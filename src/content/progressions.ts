@@ -1,6 +1,7 @@
 import type { Style } from '../audio/engine';
 import type { ChartDoc } from './chartDoc';
 import { CYCLE_OF_FOURTHS } from '../theory/chart';
+import { FORMAS_GENERICAS } from './formasGenericas';
 import { degreeNote, noteName, parseNote, simplify } from '../theory/notes';
 
 export interface Progression {
@@ -290,5 +291,7 @@ export const PROGRESSIONS: Progression[] = [
     notes: 'Forma de ejercicio (no es un tema) en 6/8: dos pulsos por compás, cada uno de tres corcheas iguales (el tempo marca la negra con puntillo). Bajo en fundamental y quinta, ride en 1-3-4-6.',
   },
 ];
+
+PROGRESSIONS.push(...FORMAS_GENERICAS);
 
 export const progressionById = (id: string) => PROGRESSIONS.find((p) => p.id === id)!;
