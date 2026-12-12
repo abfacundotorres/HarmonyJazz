@@ -601,7 +601,7 @@ select, input[type='range'], input[type='text'], input[type='number'], textarea 
 .paper svg { max-width: 100%; height: auto; }
 
 /* estudio de frases */
-.lickgroup h4 { margin: 14px 0 6px; }
+.lickgroup h4, .lickgroup h3 { margin: 14px 0 6px; font-size: 1em; }
 .study-wrap { display: grid; gap: 12px; }
 .study > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .study > summary::-webkit-details-marker { display: none; }

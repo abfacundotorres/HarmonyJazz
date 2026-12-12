@@ -23,21 +23,21 @@ export function CorpusReal({ activa }: { activa: string | null }) {
         if (!items.length) return null;
         return (
           <div key={q} className="lickgroup">
-            <h4>{CALIDAD[q].titulo}</h4>
-            <nav className="lick-list">
+            <h3>{CALIDAD[q].titulo}</h3>
+            <div className="lick-list">
               {items.map(({ l, c }) => (
                 <a key={l.id} href={`#/vocabulario/${l.id}`} className={l.id === activa ? 'on' : ''} title={`${c.solos} solos, ${c.interpretes} intérpretes`}>
                   {c.largo === 5 ? '5 notas · ' : ''}{c.grados.join('-')} <span className="muted small">({c.solos})</span>
                 </a>
               ))}
-            </nav>
+            </div>
           </div>
         );
       })}
 
       <details className="corpus-stats">
         <summary>Qué dicen los números (arranque de frases, intervalos, cambios de acorde)</summary>
-        <h4>Con qué tamaño de intervalo se mueven (corcheas seguidas)</h4>
+        <h3>Con qué tamaño de intervalo se mueven (corcheas seguidas)</h3>
         <table className="tabla-sm">
           <thead><tr><th scope="col">Solos</th><th>Repetida</th><th>1–2 semitonos</th><th>3–4</th><th>5–7</th><th>8 o más</th></tr></thead>
           <tbody>
@@ -48,7 +48,7 @@ export function CorpusReal({ activa }: { activa: string | null }) {
         </table>
         <p className="muted small">Más de la mitad de los movimientos son por grado conjunto; los saltos grandes son poco frecuentes. En trompeta, todavía menos.</p>
 
-        <h4>Las frases</h4>
+        <h3>Las frases</h3>
         <p>
           La frase típica tiene unas <strong>{CORPUS.frases.todos.mediana} notas</strong> (la mitad entre {CORPUS.frases.todos.p25} y {CORPUS.frases.todos.p75}); en trompeta,
           {' '}{CORPUS.frases.trompeta.mediana} (entre {CORPUS.frases.trompeta.p25} y {CORPUS.frases.trompeta.p75}).
@@ -56,7 +56,7 @@ export function CorpusReal({ activa }: { activa: string | null }) {
           No hace falta arrancar siempre en el tiempo fuerte.
         </p>
 
-        <h4>A qué nota cae la línea cuando cambia el acorde</h4>
+        <h3>A qué nota cae la línea cuando cambia el acorde</h3>
         <p className="muted small">La primera nota del acorde nuevo, cuando entra en el tiempo, según el grado de ese acorde.</p>
         <table className="tabla-sm">
           <thead><tr><th>Acorde nuevo</th><th>Más frecuentes</th></tr></thead>
