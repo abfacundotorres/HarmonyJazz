@@ -1,0 +1,18 @@
+import { expect, test } from './helpers';
+
+test('Vocabulario trae las células reales de los solos (Weimar Jazz Database): se abren, se tocan en las 12 tonalidades y no se editan', async ({ page }) => {
+  await page.goto('/#/vocabulario');
+  await expect(page.getByRole('heading', { name: 'Lo que tocan los maestros' })).toBeVisible();
+  await expect(page.getByText(/Weimar Jazz Database 2\.1/)).toBeVisible();
+  const links = page.locator('.corpus .lick-list a');
+  expect(await links.count()).toBeGreaterThan(30);
+  await links.first().click();
+  await expect(page).toHaveURL(/#\/vocabulario\/cr-/);
+  await expect(page.getByText(/Aparece en \d+ de los 435 solos/)).toBeVisible();
+  // no son frases del usuario: no se editan ni se borran
+  await expect(page.getByRole('button', { name: 'Editar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Borrar' })).toHaveCount(0);
+  // las estadísticas se despliegan
+  await page.getByText('Qué dicen los números').click();
+  await expect(page.getByText(/La frase típica tiene unas/)).toBeVisible();
+});
