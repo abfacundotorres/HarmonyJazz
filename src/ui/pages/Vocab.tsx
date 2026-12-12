@@ -13,6 +13,8 @@ import { useReading, useRoute, useSettings } from '../hooks';
 import { CorpusReal } from '../components/CorpusReal';
 import { fraseRealById } from '../../content/vocabularioReal';
 import { fraseArbanById } from '../../content/arban';
+import { fraseCitadaById } from '../../content/frasesCitadas';
+import { FrasesCitadas } from '../components/FrasesCitadas';
 import { ArbanEstudios } from '../components/ArbanEstudios';
 
 const LEVELS: LickLevel[] = ['Esencial', 'Intermedio', 'Avanzado'];
@@ -35,7 +37,7 @@ export function Vocab() {
     () => (lib.phrases ?? []).map((p) => validatePhrase(p)).filter((p): p is Lick => typeof p !== 'string'),
     [lib],
   );
-  const real = path[1] ? fraseRealById(path[1]) ?? fraseArbanById(path[1]) ?? null : null;
+  const real = path[1] ? fraseRealById(path[1]) ?? fraseCitadaById(path[1]) ?? fraseArbanById(path[1]) ?? null : null;
   const lick = real ?? phrases.find((p) => p.id === path[1]) ?? null;
 
   const remove = (p: Lick) => {
@@ -75,6 +77,7 @@ export function Vocab() {
         </p>
       </section>
 
+      <FrasesCitadas activa={real?.id ?? null} />
       <CorpusReal activa={real?.id ?? null} />
       <ArbanEstudios activa={real?.id ?? null} />
 

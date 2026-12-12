@@ -65,10 +65,10 @@ export function Credits() {
         <p>
           «Lo que tocan los maestros» (Vocabulario) usa estadísticas del <b>Weimar Jazz Database</b> (WJazzD 2.1), del Jazzomat Research Project de la Hochschule für Musik
           Franz Liszt Weimar: transcripciones de 456 solos de grabaciones de jazz. La base se publica bajo la{' '}
-          <a href="https://opendatacommons.org/licenses/odbl/1.0/" {...ext}>Open Database License 1.0</a>. De ahí sólo se toman <b>conteos y células de cuatro y cinco corcheas</b> que
-          aparecen en muchos solos de muchos intérpretes; no se reproduce ningún solo ni ninguna frase de un intérprete. Los datos derivados que trae la app se distribuyen
+          <a href="https://opendatacommons.org/licenses/odbl/1.0/" {...ext}>Open Database License 1.0</a>. De ahí se toman <b>conteos y células de cuatro y cinco corcheas</b> y, en «Frases reales en contexto», <b>citas cortas</b> (de 6 a 24 notas, hasta cuatro compases) de solos de
+          intérpretes, con el cifrado que tenía el solo en ese lugar y su crédito (intérprete, instrumento y número de solo del Weimar Jazz Database). Los datos derivados que trae la app se distribuyen
           con la misma licencia (ODbL). Referencia: Pfleiderer, Frieler, Abeßer, Zaddach y Burkhart (eds.), <i>Inside the Jazzomat</i>, Schott Campus, 2017. El código que los calcula
-          está en <code>tools/wjd/extraer.py</code>.
+          está en <code>tools/wjd/extraer.py</code> y <code>tools/wjd/frases.py</code>.
         </p>
       </Plegable>
 

@@ -3,8 +3,8 @@ import { expect, test } from './helpers';
 test('Vocabulario trae las células reales de los solos (Weimar Jazz Database): se abren, se tocan en las 12 tonalidades y no se editan', async ({ page }) => {
   await page.goto('/#/vocabulario');
   await expect(page.getByRole('heading', { name: 'Lo que tocan los maestros' })).toBeVisible();
-  await expect(page.getByText(/Weimar Jazz Database 2\.1/)).toBeVisible();
-  const links = page.locator('.corpus .lick-list a');
+  await expect(page.getByText(/Weimar Jazz Database 2\.1/).first()).toBeVisible();
+  const links = page.locator('.corpus .lick-list a[href*="#/vocabulario/cr-"]');
   expect(await links.count()).toBeGreaterThan(30);
   await links.first().click();
   await expect(page).toHaveURL(/#\/vocabulario\/cr-/);
@@ -23,5 +23,16 @@ test('Vocabulario trae el estudio n.º 48 del método de Arban y se abre sin pod
   await page.getByRole('link', { name: /Arban n\.º 48/ }).click();
   await expect(page).toHaveURL(/#\/vocabulario\/arb-48/);
   await expect(page.getByText(/Del método de Arban \(1864\), p\. 142/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Editar|Borrar/ })).toHaveCount(0);
+});
+
+test('Vocabulario trae frases reales en contexto: se abren con su cifrado y su crédito', async ({ page }) => {
+  await page.goto('/#/vocabulario');
+  await expect(page.getByRole('heading', { name: 'Frases reales en contexto' })).toBeVisible();
+  const links = page.locator('.corpus .lick-list a[href*="#/vocabulario/fr-"]');
+  expect(await links.count()).toBeGreaterThan(20);
+  await links.first().click();
+  await expect(page).toHaveURL(/#\/vocabulario\/fr-/);
+  await expect(page.getByText(/Frase real de .* del Weimar Jazz Database/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Editar|Borrar/ })).toHaveCount(0);
 });

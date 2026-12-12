@@ -1,6 +1,7 @@
 import { ejercicioTemaById } from '../content/ejerciciosTema';
 import { LESSONS } from '../content/lessons';
 import type { Lick } from '../content/licks';
+import { fraseCitadaById } from '../content/frasesCitadas';
 import { fraseArbanById } from '../content/arban';
 import { fraseRealById } from '../content/vocabularioReal';
 import { PATTERNS, SCALE_GROUPS } from '../content/scaleStudy';
@@ -35,7 +36,7 @@ export function describeItem(id: string, phrases: Pick<Lick, 'id' | 'name'>[], t
     return sc && p ? { title: sc.name, detail: p.title, href: (k) => `#/escalas?e=${it.scale}&p=${it.pattern}&k=${k}` } : null;
   }
   if (it.kind === 'lick') {
-    const f = phrases.find((x) => x.id === it.id) ?? fraseRealById(it.id) ?? fraseArbanById(it.id);
+    const f = phrases.find((x) => x.id === it.id) ?? fraseRealById(it.id) ?? fraseCitadaById(it.id) ?? fraseArbanById(it.id);
     return f ? { title: f.name, detail: 'Frase', href: (k) => `#/vocabulario/${f.id}?k=${k}` } : null;
   }
   return null;
