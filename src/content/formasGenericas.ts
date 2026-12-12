@@ -255,7 +255,7 @@ export const FORMAS_GENERICAS: Progression[] = [
     notes: 'Forma de ejercicio (no es un tema) en 3/4, menor: cadencia i–ii°–V–i y vuelta por subdominante. Practicá frases de 3 y 6 tiempos.',
   }),
   F({
-    id: 'bossa-menor', name: 'Bossa menor (forma de ejercicio, A menor)', key: 'A', mode: 'minor', tempo: 120, style: 'bossa',
+    id: 'bossa-menor', name: 'Corcheas rectas en menor (8 compases, A menor)', key: 'A', mode: 'minor', tempo: 120, style: 'bossa',
     category: 'Fundamentos',
     chart: 'Am7 | Bm7b5 E7b9 | Am7 | Dm7 | Bm7b5 | E7b9 | Am6 | Am6',
     notes: 'Forma de ejercicio de 8 compases en estilo bossa. Corcheas rectas, pocos acentos fuera del tiempo y ataques suaves.',
