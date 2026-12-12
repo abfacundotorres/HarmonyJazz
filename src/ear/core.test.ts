@@ -1,3 +1,4 @@
+import { EXTRA_ITEMS } from './extraData';
 import { describe, expect, it } from 'vitest';
 import { chordTones, parseChord } from '../theory/chords';
 import { CYCLE_OF_FOURTHS } from '../theory/chart';
@@ -123,7 +124,7 @@ describe('estadísticas y elección', () => {
   it('los ítems del resumen son únicos', () => {
     const ids = ALL_ITEMS.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBe(3 * 12 + 2 * 8 + 7 + 7 + 5 + 2);
+    expect(ids.length).toBe(3 * 12 + 2 * 8 + 7 + 7 + 5 + 2 + EXTRA_ITEMS.length);
   });
 });
 
