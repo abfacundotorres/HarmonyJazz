@@ -16,3 +16,12 @@ test('Vocabulario trae las células reales de los solos (Weimar Jazz Database): 
   await page.getByText('Qué dicen los números').click();
   await expect(page.getByText(/La frase típica tiene unas/)).toBeVisible();
 });
+
+test('Vocabulario trae el estudio n.º 48 del método de Arban y se abre sin poder editarlo', async ({ page }) => {
+  await page.goto('/#/vocabulario');
+  await expect(page.getByRole('heading', { name: 'Técnica del método de Arban' })).toBeVisible();
+  await page.getByRole('link', { name: /Arban n\.º 48/ }).click();
+  await expect(page).toHaveURL(/#\/vocabulario\/arb-48/);
+  await expect(page.getByText(/Del método de Arban \(1864\), p\. 142/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Editar|Borrar/ })).toHaveCount(0);
+});
