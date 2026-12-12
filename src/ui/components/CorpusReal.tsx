@@ -39,7 +39,7 @@ export function CorpusReal({ activa }: { activa: string | null }) {
         <summary>Qué dicen los números (arranque de frases, intervalos, cambios de acorde)</summary>
         <h4>Con qué tamaño de intervalo se mueven (corcheas seguidas)</h4>
         <table className="tabla-sm">
-          <thead><tr><th></th><th>Repetida</th><th>1–2 semitonos</th><th>3–4</th><th>5–7</th><th>8 o más</th></tr></thead>
+          <thead><tr><th scope="col">Solos</th><th>Repetida</th><th>1–2 semitonos</th><th>3–4</th><th>5–7</th><th>8 o más</th></tr></thead>
           <tbody>
             {([['Todos los solos', CORPUS.intervalos.todos], ['Sólo trompeta', CORPUS.intervalos.trompeta]] as const).map(([n, h]) => (
               <tr key={n}><th scope="row">{n}</th><td>{h['0']} %</td><td>{h['1-2']} %</td><td>{h['3-4']} %</td><td>{h['5-7']} %</td><td>{h['8+']} %</td></tr>
