@@ -5,6 +5,7 @@
  */
 import { chordTones, parseChord, type Chord } from '../theory/chords';
 import { parseChart } from '../theory/chart';
+import { EXTRA_ITEMS } from './extraData';
 import { generatorById } from '../exercises/generators';
 import { degreeNote, midi, parseNote, placeNear, type Note } from '../theory/notes';
 
@@ -371,6 +372,7 @@ export const ALL_ITEMS: { id: string; group: string; label: string }[] = [
   ...DICT_DEGREES.map((d) => ({ id: dictId(d), group: 'Dictado melódico', label: `Grado ${d}` })),
   { id: gtId('3'), group: 'Guide tones', label: 'Reconocer la 3ª' },
   { id: gtId('7'), group: 'Guide tones', label: 'Reconocer la 7ª' },
+  ...EXTRA_ITEMS,
 ];
 
 // ---------- repaso del oído ----------

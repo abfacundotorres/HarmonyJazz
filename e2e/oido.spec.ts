@@ -12,6 +12,26 @@ test.describe('entrenamiento del oído', () => {
     await expect(page.getByLabel('Sonido', { exact: true })).toHaveValue('contrabajo');
   });
 
+  test('los tipos nuevos (modos, cómo resuelve, ritmo, 7ª y tensiones, inversiones, bajo) se contestan y se guardan', async ({ page }) => {
+    await page.goto('/#/oido');
+    const tipos: [string, number][] = [['Modos', 6], ['Cómo resuelve', 4], ['Dictado rítmico', 6], ['7ª y tensiones', 6], ['Inversiones', 4], ['Líneas de bajo', 4]];
+    let total = 0;
+    for (const [nombre, n] of tipos) {
+      await page.getByRole('button', { name: nombre, exact: true }).click();
+      await expect(page.getByRole('button', { name: nombre, exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Empezar' }).click();
+      const opciones = page.getByRole('group', { name: 'Opciones' }).getByRole('button');
+      await expect(opciones).toHaveCount(n);
+      await opciones.first().click();
+      await expect(page.getByRole('status').filter({ hasText: /Bien\.|Era:/ })).toBeVisible();
+      total += 1;
+      await expect.poll(async () => Object.values(await guardado(page)).reduce((a: number, v: any) => a + v.n, 0)).toBe(total);
+    }
+    await page.getByText('Mis aciertos').click();
+    await expect(page.locator('details > summary', { hasText: /^Modos$/ })).toBeVisible();
+    await expect(page.locator('details > summary', { hasText: /^Líneas de bajo$/ })).toBeVisible();
+  });
+
   test('intervalos: contestar guarda el acierto o el error y se ve en "Mis aciertos"', async ({ page }) => {
     await page.goto('/#/oido');
     await expect(page.getByRole('heading', { name: 'Entrenamiento del oído' })).toBeVisible();

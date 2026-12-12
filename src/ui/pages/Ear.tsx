@@ -4,6 +4,7 @@ import {
   ALL_ITEMS, CHORD_MODE_LABEL, CHORD_SETS, type ChordMode, type ChordSet, chordId, chordQuestion, GT_DEGREES, GT_DEGREE_LABEL, type GtDegree, PROG_IDS, progId, progQuestion, DICT_DEGREES, DICT_LEN, PATRON_IDS, patronId, patronQuestion, dictadoQuestion, dictId, type DictQuestion,
   type GtQuestion, gtId, guideToneQuestion, INTERVAL_SEMIS, type IntervalMode, intervalId, intervalQuestion, MODE_LABEL, pickItem, type Question, rate, record, type EarStats,
 } from '../../ear/core';
+import { EXTRA_DEFS, EXTRA_IDS, type ExtraKind, extraItemId, extraKey, extraQuestion } from '../../ear/extra';
 import { dayNum } from '../../state/progress';
 import { usePersistent } from '../../state/storage';
 import { useWakeLock } from '../wakeLock';
@@ -12,8 +13,8 @@ import { CYCLE_OF_FOURTHS } from '../../theory/chart';
 import { BB_TRUMPET, INTERVAL, type Note, noteName, parseNote, simplify, transposeNote } from '../../theory/notes';
 import { useSettings } from '../hooks';
 
-type Kind = 'int' | 'chord' | 'prog' | 'pat' | 'dict' | 'gt';
-const KINDS: [Kind, string][] = [['int', 'Intervalos'], ['chord', 'Calidades de acorde'], ['prog', 'Progresiones'], ['pat', 'Patrones de línea'], ['dict', 'Dictado melódico'], ['gt', 'Guide tones']];
+type Kind = 'int' | 'chord' | 'prog' | 'pat' | 'dict' | 'gt' | ExtraKind;
+const KINDS: [Kind, string][] = [['int', 'Intervalos'], ['chord', 'Calidades de acorde'], ['prog', 'Progresiones'], ['pat', 'Patrones de línea'], ['dict', 'Dictado melódico'], ['gt', 'Guide tones'], ...EXTRA_DEFS.map((d) => [d.kind, d.label] as [Kind, string])];
 type IntMode = IntervalMode | 'mix';
 type ChMode = ChordMode | 'mix';
 
@@ -80,6 +81,10 @@ export function Ear() {
       item = pickItem(ids, stats, rng.current, last.current);
       const [, m, s] = item.split(':');
       question = intervalQuestion(m as IntervalMode, Number(s), rng.current);
+    } else if (EXTRA_DEFS.some((d) => d.kind === k)) {
+      const ek = k as ExtraKind;
+      item = pickItem(EXTRA_IDS[ek].map((x) => extraItemId(ek, x)), stats, rng.current, last.current);
+      question = extraQuestion(ek, extraKey(item), rng.current);
     } else if (k === 'pat') {
       item = pickItem(PATRON_IDS.map(patronId), stats, rng.current, last.current);
       question = patronQuestion(item.slice(3), rng.current);
@@ -204,6 +209,9 @@ export function Ear() {
             El piano toca la tónica y la trompeta una melodía de cuatro notas en esa tonalidad mayor. Elegí el grado de cada nota (1 = la tónica, 5 = la quinta…). Primero escuchá la tónica y cantá la melodía antes de contestar.
           </p>
         )}
+        {EXTRA_DEFS.filter((d) => d.kind === kind).map((d) => (
+          <p key={d.kind} className="muted" style={{ marginTop: 8 }}>{d.help}</p>
+        ))}
         {kind === 'gt' && (
           <p className="muted" style={{ marginTop: 8 }}>
             ii–V–I mayor en una tonalidad al azar. El piano toca fundamental y quinta; la trompeta toca la 3ª o la 7ª de cada acorde. Elegí qué nota tocó en cada uno.
