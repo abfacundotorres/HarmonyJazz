@@ -116,3 +116,7 @@ SOFTWARE.
    Cambios: se eligieron 43 golpes (ride en tres intensidades, pedal y hi-hat cerrado, bombo, caja a distintas
    intensidades y cross-stick); cada uno mezcla tres micrófonos (cercano, aéreos y sala), se pasó a mono,
    se recortó con fundido de salida, se igualó su nivel al de la carpeta drums/ y se convirtió de FLAC a MP3.
+
+11) Estudios de Arban (Vocabulario, src/content/arban.ts)
+   J. B. Arban, «Grande méthode complète de cornet à pistons et de saxhorn», París, Léon Escudier, 1864
+   Dominio público (el autor murió en 1889). Transcripción propia del escaneo IMSLP n.º 863916.

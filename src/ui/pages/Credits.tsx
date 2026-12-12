@@ -72,6 +72,14 @@ export function Credits() {
         </p>
       </Plegable>
 
+      <Plegable id="arban" titulo="Estudios de Arban (Vocabulario)">
+        <p>
+          Los estudios de «Técnica del método de Arban» están transcriptos del <i>Grande méthode complète de cornet à pistons et de saxhorn</i> de Jean-Baptiste Arban
+          (París, Léon Escudier, 1864; Arban murió en 1889, la obra es de dominio público). La transcripción se hizo del escaneo de la edición original (IMSLP, n.º 863916) y se
+          escribe en do para llevarla a otras tonalidades. Sólo se incluyó lo que se pudo leer con certeza en el original.
+        </p>
+      </Plegable>
+
       <Plegable id="dominio-publico" titulo="Temas de dominio público">
         <p>
           En Play-along hay unos pocos temas tradicionales de dominio público: la composición es anónima y de más de un siglo, o es libre en EE. UU. (publicada hasta 1930)
