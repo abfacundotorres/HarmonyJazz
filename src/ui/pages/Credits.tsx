@@ -43,10 +43,33 @@ export function Credits() {
             <b>Contrabajo alternativo (Ajustes → Contrabajo):</b> cuerdas de Versilian Studios Chamber Orchestra 2, Community Edition (Sam Gossner, Simon Dalzell, Elan Hickler), CC0, tomadas del banco MuseScore General (MIT, de S. Christian Collins). Se generaron las notas en pizzicato, se recortaron y se igualó su nivel.
           </li>
           <li>
+            <b>Contrabajo real (Ajustes → Contrabajo → F):</b> Otto Rubner double bass (1958), tocado y mapeado por D. Smolken. CC0, de{' '}
+            <a href="https://github.com/sfzinstruments/dsmolken.double-bass" {...ext}>sfzinstruments</a>.
+          </li>
+          <li>
+            <b>Batería de jazz real (Ajustes → Batería → E):</b> Virtuosity Drums, de Versilian Studios y Karoryfer Samples. CC0, de{' '}
+            <a href="https://github.com/sfzinstruments/virtuosity_drums" {...ext}>sfzinstruments</a>. Se eligieron 43 golpes, se mezclaron tres micrófonos y se pasaron a MP3 mono.
+          </li>
+          <li>
+            <b>Rhodes real (Ajustes → Piano → F):</b> jRhodes3, de Jeff Learman.{' '}
+            <a href="https://creativecommons.org/licenses/by-nc/4.0/" {...ext}>CC BY-NC 4.0</a>: <b>sólo uso no comercial</b>.
+          </li>
+          <li>
             <b>Metrónomo mecánico:</b> "Sound Classic Metronome 96", de Olga Ernst (Wikimedia Commons).{' '}
             <a href="https://creativecommons.org/licenses/by-sa/4.0/" {...ext}>CC BY-SA 4.0</a>. Se recortaron seis golpes, se les reconstruyó el pico recortado y se igualó el nivel; las muestras adaptadas conservan esa licencia.
           </li>
         </ul>
+      </Plegable>
+
+      <Plegable id="solos-reales" titulo="Solos reales (Vocabulario)">
+        <p>
+          «Lo que tocan los maestros» (Vocabulario) usa estadísticas del <b>Weimar Jazz Database</b> (WJazzD 2.1), del Jazzomat Research Project de la Hochschule für Musik
+          Franz Liszt Weimar: transcripciones de 456 solos de grabaciones de jazz. La base se publica bajo la{' '}
+          <a href="https://opendatacommons.org/licenses/odbl/1.0/" {...ext}>Open Database License 1.0</a>. De ahí sólo se toman <b>conteos y células de cuatro y cinco corcheas</b> que
+          aparecen en muchos solos de muchos intérpretes; no se reproduce ningún solo ni ninguna frase de un intérprete. Los datos derivados que trae la app se distribuyen
+          con la misma licencia (ODbL). Referencia: Pfleiderer, Frieler, Abeßer, Zaddach y Burkhart (eds.), <i>Inside the Jazzomat</i>, Schott Campus, 2017. El código que los calcula
+          está en <code>tools/wjd/extraer.py</code>.
+        </p>
       </Plegable>
 
       <Plegable id="dominio-publico" titulo="Temas de dominio público">

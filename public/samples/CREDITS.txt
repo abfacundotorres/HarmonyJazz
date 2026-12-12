@@ -81,6 +81,12 @@ las genera el motor de audio por interpolación.
    Fuente: https://github.com/sfzinstruments/jlearman.jRhodes3d
    Cambios: 11 notas en tres capas de intensidad (2, 4 y 5 del original), recortadas a 7 s con fundido, igualadas, en mono y MP3.
 
+10) Datos de solos reales (no son muestras de audio: src/content/corpusReal.ts)
+   Weimar Jazz Database (WJazzD) 2.1, Jazzomat Research Project, Hochschule fur Musik Franz Liszt Weimar.
+   Licencia: Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1.0/); contenidos individuales bajo la Database Contents License.
+   Cambios: sólo conteos y células de 4 y 5 notas frecuentes en muchos solos de muchos intérpretes (tools/wjd/extraer.py). Los datos derivados
+   se distribuyen bajo la misma licencia (ODbL).
+
 --------------------------------------------------------------------------------
 MIT License - FluidR3 SoundFont
 

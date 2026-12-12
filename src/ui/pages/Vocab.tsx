@@ -10,6 +10,8 @@ import { ExerciseCard } from '../components/ExerciseCard';
 import { Notation } from '../components/Notation';
 import { NotePad } from '../components/NotePad';
 import { useReading, useRoute, useSettings } from '../hooks';
+import { CorpusReal } from '../components/CorpusReal';
+import { fraseRealById } from '../../content/vocabularioReal';
 
 const LEVELS: LickLevel[] = ['Esencial', 'Intermedio', 'Avanzado'];
 const emptyDraft = (reading: Reading): PhraseInput & { id?: string } => ({
@@ -31,7 +33,8 @@ export function Vocab() {
     () => (lib.phrases ?? []).map((p) => validatePhrase(p)).filter((p): p is Lick => typeof p !== 'string'),
     [lib],
   );
-  const lick = phrases.find((p) => p.id === path[1]) ?? null;
+  const real = path[1] ? fraseRealById(path[1]) ?? null : null;
+  const lick = real ?? phrases.find((p) => p.id === path[1]) ?? null;
 
   const remove = (p: Lick) => {
     if (!window.confirm(`¿Borrar "${p.name}"?`)) return;
@@ -70,6 +73,8 @@ export function Vocab() {
         </p>
       </section>
 
+      <CorpusReal activa={real?.id ?? null} />
+
       {draft && (
         <PhraseEditor
           draft={draft}
@@ -87,7 +92,7 @@ export function Vocab() {
       {lick && !draft && (
         <>
           <LickCard key={lick.id} lick={lick} initialKey={query.get('k')} />
-          <p className="row">
+          {!real && <p className="row">
             <button
               onClick={() =>
                 setDraft({ id: lick.id, name: lick.name, key: lick.key, mode: lick.mode ?? 'major', level: lick.level ?? 'Intermedio', tempo: lick.tempo ?? 120, chart: lick.chart, line: lick.line, idea: lick.idea, reading: 'C' })
@@ -96,7 +101,7 @@ export function Vocab() {
               Editar
             </button>
             <button onClick={() => remove(lick)}>Borrar</button>
-          </p>
+          </p>}
         </>
       )}
     </div>
