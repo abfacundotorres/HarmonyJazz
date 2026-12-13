@@ -126,3 +126,43 @@ describe('.mxl', () => {
     expect(await leerMxl(zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.length))).toBe('<score-partwise>hola</score-partwise>');
   });
 });
+
+describe('MusicXML: D.C., D.S., coda y fine', () => {
+  const m = (num: number, acorde: string, snd = '', barra = '') =>
+    medida(num, (snd ? `<direction><sound ${snd}/></direction>` : '') + h(acorde, 'major') + n('C', 5, 8), '', barra);
+  const textoDe = (xml: string) => {
+    const t = musicXmlATexto(xml);
+    expect(typeof t).toBe('object');
+    return t as Exclude<typeof t, string>;
+  };
+  it('D.C. al fine: vuelve al comienzo y corta en el fine', () => {
+    const t = textoDe(doc(m(1, 'C') + m(2, 'D') + m(3, 'E', 'fine="yes"') + m(4, 'F', 'dacapo="yes"')));
+    expect(t.compases).toBe(4 + 3);
+    expect(t.texto).toContain('C | D | E | F');
+    expect(t.texto).toContain('C | D | E');
+    expect(t.avisos.join(' ')).toMatch(/Desarrollé los saltos/);
+  });
+  it('D.S. al coda: salta al segno, y en la segunda pasada «to coda» salta a la coda', () => {
+    const t = textoDe(doc(m(1, 'C') + m(2, 'D', 'segno="s"') + m(3, 'E', 'tocoda="c"') + m(4, 'F', 'dalsegno="s"') + m(5, 'G', 'coda="c"')));
+    // C D E F | D E · G
+    expect(t.compases).toBe(4 + 3);
+    expect(t.texto).toContain('C | D | E | F');
+    expect(t.texto).toContain('D | E | G');
+  });
+  it('sin saltos no avisa nada y deja la grilla como está', () => {
+    const t = textoDe(doc(m(1, 'C') + m(2, 'D')));
+    expect(t.compases).toBe(2);
+    expect(t.avisos.join(' ')).not.toMatch(/saltos/);
+  });
+  it('un D.C. con repetición: la primera pasada las hace y la segunda no', () => {
+    const t = textoDe(
+      doc(
+        medida(1, h('C', 'major') + n('C', 5, 8), '', '<barline location="left"><repeat direction="forward"/></barline>') +
+          medida(2, h('D', 'major') + n('C', 5, 8), '', '<barline location="right"><repeat direction="backward"/></barline>') +
+          medida(3, h('E', 'major') + n('C', 5, 8), '<direction><sound dacapo="yes"/></direction>'),
+      ),
+    );
+    // C D C D E · C D E
+    expect(t.compases).toBe(5 + 3);
+  });
+});
