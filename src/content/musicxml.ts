@@ -162,6 +162,53 @@ interface Compas {
   finales: number[] | null;
   cierraFinal: boolean;
   omitido?: boolean;
+  /** Marcas de salto (D.C., D.S., coda, fine) que trae el archivo en este compás. */
+  marcas: Marcas;
+}
+
+export interface Marcas {
+  segno?: string;
+  coda?: string;
+  tocoda?: string;
+  dalsegno?: string;
+  dacapo?: boolean;
+  fine?: boolean;
+}
+
+/**
+ * Orden en que se tocan los compases con D.C., D.S., coda y fine. `orden` es el recorrido con las repeticiones ya hechas (la primera pasada);
+ * al llegar al primer D.C. o D.S. se salta al comienzo o al segno y se toca de corrido, SIN repeticiones (lo habitual) y con la 2.ª casilla
+ * en lugar de la 1.ª. En esa segunda pasada, «fine» corta y «to coda» salta a la coda. Devuelve `null` si no hay saltos o no se pueden seguir.
+ */
+export function expandirSaltos(orden: number[], marcas: Marcas[], casilla: (number | null)[]): number[] | null {
+  const p = orden.findIndex((ci) => marcas[ci].dacapo || marcas[ci].dalsegno);
+  if (p < 0) return null;
+  const m = marcas[orden[p]];
+  let i = 0;
+  if (!m.dacapo) {
+    // el segno con ese nombre; si el nombre no coincide con ninguno, el primero que haya
+    i = marcas.findIndex((x) => x.segno === m.dalsegno);
+    if (i < 0) i = marcas.findIndex((x) => x.segno !== undefined);
+  }
+  if (i < 0) return null;
+  const out = orden.slice(0, p + 1);
+  let saltoCoda = false;
+  while (i < marcas.length) {
+    if (casilla[i] !== 1) out.push(i);
+    const x = marcas[i];
+    if (x.fine) break;
+    if (x.tocoda !== undefined && !saltoCoda) {
+      const c = marcas.findIndex((y) => y.coda === x.tocoda);
+      if (c >= 0) {
+        saltoCoda = true;
+        i = c;
+        continue;
+      }
+    }
+    i++;
+    if (out.length > 1024) return null;
+  }
+  return out;
 }
 
 const MAYOR = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'];
@@ -198,6 +245,15 @@ export function musicXmlATexto(xml: string, nombreArchivo = '', op: OpcionesXml 
   }
 }
 
+function marcar(m: Marcas, a: Record<string, string>) {
+  if (a.segno) m.segno = a.segno;
+  if (a.coda) m.coda = a.coda;
+  if (a.tocoda) m.tocoda = a.tocoda;
+  if (a.dalsegno) m.dalsegno = a.dalsegno;
+  if (a.dacapo === 'yes') m.dacapo = true;
+  if (a.fine) m.fine = true;
+}
+
 function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMusicXml | string {
   if (xml.length > 8_000_000) return 'El archivo es demasiado grande';
   const raiz = leerXml(xml);
@@ -221,7 +277,7 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
   let usoAnacrusa = false;
 
   hijos(parte, 'measure').forEach((m, idx) => {
-    const c: Compas = { acordes: [], notas: [], repiteDesde: false, repiteHasta: false, veces: 2, finales: null, cierraFinal: false };
+    const c: Compas = { acordes: [], notas: [], repiteDesde: false, repiteHasta: false, veces: 2, finales: null, cierraFinal: false, marcas: {} };
     let pos = 0;
     let maximo = 0;
     let voz: string | null = null;
@@ -264,9 +320,14 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
           const t = Number.isFinite(t1) && t1 > 0 ? t1 : t2;
           if (t) tempo = Math.round(t);
         }
-        if (s && (s.attrs.dalsegno || s.attrs.dacapo || s.attrs.coda || s.attrs.tocoda || s.attrs.segno || s.attrs.fine)) av.add('Tiene D.S., D.C., coda o fine: no los desarrollé, revisá el orden de los compases');
-      } else if (e.tag === 'sound' && tempo === undefined && Number(e.attrs.tempo) > 0) {
-        tempo = Math.round(Number(e.attrs.tempo));
+        if (s) marcar(c.marcas, s.attrs);
+        // el dibujo del segno o de la coda también cuenta como marca (sin nombre: «segno» / «coda»)
+        const dt = hijo(e, 'direction-type');
+        if (dt && hijo(dt, 'segno') && c.marcas.segno === undefined) c.marcas.segno = 'segno';
+        if (dt && hijo(dt, 'coda') && c.marcas.coda === undefined) c.marcas.coda = 'coda';
+      } else if (e.tag === 'sound') {
+        if (tempo === undefined && Number(e.attrs.tempo) > 0) tempo = Math.round(Number(e.attrs.tempo));
+        marcar(c.marcas, e.attrs);
       } else if (e.tag === 'barline') {
         const rep = hijo(e, 'repeat');
         if (rep?.attrs.direction === 'forward') c.repiteDesde = true;
@@ -375,6 +436,18 @@ function convertir(xml: string, nombreArchivo: string, op: OpcionesXml): TemaMus
     orden = unrollOrder(docFinal.bars);
   } catch {
     return 'No pude desarrollar las repeticiones (¿quedaron en un ciclo?)';
+  }
+  const hayMarcas = compases.some((c) => Object.keys(c.marcas).length > 0);
+  if (hayMarcas) {
+    const antes = orden.length;
+    const exp = expandirSaltos(orden, compases.map((c) => c.marcas), barrasDoc.map((b) => b.ending ?? null));
+    if (exp) {
+      orden = exp;
+      docFinal = { ...docFinal, bars: exp.map((ci) => ({ chords: selPor[ci] })), };
+      av.add(`Desarrollé los saltos (D.C./D.S./coda/fine): el tema pasó de ${antes} a ${exp.length} compases; la segunda pasada va sin repeticiones y con la 2.ª casilla. Revisá el orden`);
+    } else if (compases.some((c) => c.marcas.coda !== undefined || c.marcas.tocoda !== undefined || c.marcas.fine || c.marcas.segno !== undefined)) {
+      av.add('Tiene coda, segno o fine pero ningún D.C./D.S. que los use: no armé saltos, revisá el orden de los compases');
+    }
   }
   if (orden.length > 256) return `El tema tiene ${orden.length} compases ya desarrollado (máximo 256)`;
   const barras = orden.map((ci) => selPor[ci].join(' '));
