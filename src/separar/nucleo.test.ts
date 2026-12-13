@@ -161,3 +161,19 @@ describe('modelos de 6 pistas y especialistas ft', () => {
     expect(info.entrada).toBe('cruda');
   });
 });
+
+describe('memoria al cargar el modelo', () => {
+  const { l, r } = seno(3, 0.2);
+  const pedido = { modelo: new Blob([new Uint8Array(4)]), l, r, base: 'x/', gpu: false, calidad: 'normal' } as Pedido;
+  const salida = { tanda: () => undefined, progreso: () => undefined };
+  it('si falta memoria reintenta sin optimizar el grafo', async () => {
+    const usados: unknown[] = [];
+    const o = { Tensor, env: { wasm: {} }, InferenceSession: { create: async (_b: unknown, op: Record<string, unknown>) => { usados.push(op.graphOptimizationLevel); if (usados.length === 1) throw new Error("Can't create a session. ERROR_MESSAGE: std::bad_alloc"); return lineal; } } };
+    await correr(o as never, pedido, salida);
+    expect(usados).toEqual(['basic', 'disabled']);
+  });
+  it('si sigue sin alcanzar, da un mensaje claro', async () => {
+    const o = { Tensor, env: { wasm: {} }, InferenceSession: { create: async () => { throw new Error('std::bad_alloc'); } } };
+    await expect(correr(o as never, pedido, salida)).rejects.toThrow(/no le alcanzó la memoria/);
+  });
+});

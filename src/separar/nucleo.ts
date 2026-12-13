@@ -180,7 +180,30 @@ export async function correr(ort: OrtCompleto, p: Pedido, s: Salida): Promise<In
   const largo = p.l.length;
   const tandas = Math.ceil(largo / TANDA);
   const acumulado: Partial<Record<PistaId | ExtraId, number>> = {};
-  const crear = async (blob: Blob) => ort.InferenceSession.create(await blob.arrayBuffer(), { executionProviders: p.gpu ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'basic' });
+  // Armar el modelo puede quedarse sin memoria (std::bad_alloc: el motor pasa los pesos a coma flotante y optimiza el grafo, que duplica
+  // y hasta triplica lo que pesa el archivo). Se reintenta con cada vez menos: sin optimizar el grafo y sin las reservas de memoria.
+  const INTENTOS: Record<string, unknown>[] = [
+    { graphOptimizationLevel: 'basic' },
+    { graphOptimizationLevel: 'disabled', enableCpuMemArena: false, enableMemPattern: false },
+  ];
+  const crear = async (blob: Blob) => {
+    let ultimo: unknown;
+    for (const [i, o] of INTENTOS.entries()) {
+      try {
+        // el contenido se vuelve a leer en cada intento: no se deja una copia de ~300 MB viva mientras el motor arma la suya
+        return await ort.InferenceSession.create(await blob.arrayBuffer(), { executionProviders: p.gpu && i === 0 ? ['webgpu', 'wasm'] : ['wasm'], ...o });
+      } catch (e) {
+        ultimo = e;
+        if (!/alloc|memory|out of/i.test(String((e as Error)?.message ?? e))) break;
+        s.progreso(0, 'Poca memoria: reintentando de una forma más liviana…');
+      }
+    }
+    const m = String((ultimo as Error)?.message ?? ultimo);
+    if (/alloc|memory|out of/i.test(m)) {
+      throw new Error('Al navegador no le alcanzó la memoria para cargar este modelo. Probá cerrar otras pestañas y apps, o usá un modelo más chico (el de 4 pistas) o el de otro tipo. Detalle: ' + m);
+    }
+    throw ultimo;
+  };
 
   /** Separa todo el audio con una sesión. `fase` de `fases`: para el avance cuando son varios archivos. */
   const pasar = async (sesion: Sesion, usarEscala: boolean, solo: PistaId | undefined, fase: number, fases: number) => {
