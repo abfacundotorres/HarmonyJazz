@@ -14,8 +14,12 @@ const BINS = 2048;
 const FRAMES = 336;
 export const PISTAS_MODELO = ['drums', 'bass', 'other', 'vocals'] as const;
 export type PistaModelo = (typeof PISTAS_MODELO)[number];
+/** Orden de las pistas de HTDemucs de 6 pistas (las cuatro de siempre y luego guitarra y piano). */
+export const PISTAS_6 = ['drums', 'bass', 'other', 'vocals', 'guitar', 'piano'] as const;
+export type PistaModelo6 = (typeof PISTAS_6)[number];
 export type Canal = { left: Float32Array; right: Float32Array };
-export type Resultado = Record<PistaModelo, Canal>;
+/** Las cuatro de siempre; guitarra y piano sólo si el modelo es el de 6 pistas. */
+export type Resultado = Record<PistaModelo, Canal> & Partial<Record<'guitar' | 'piano', Canal>>;
 
 // El motor se pasa de afuera (se carga a pedido); sólo se usa esta parte de su interfaz.
 interface Tensor {
@@ -115,6 +119,8 @@ export interface OpcionesTrozo {
   solape?: number;
   /** Se llama al terminar cada ventana. */
   ventana?: (hecho: number, total: number) => void;
+  /** Un modelo especialista (HTDemucs ft: un archivo por pista) sólo aporta una de sus pistas: la que se pide. */
+  solo?: PistaModelo;
 }
 
 /** Separa un trozo de audio de 44,1 kHz (cualquier largo) en las cuatro pistas. */
@@ -122,7 +128,7 @@ export async function separarTrozo(ort: Ort, sesion: Sesion, left: Float32Array,
   const total = left.length;
   const stride = Math.max(1, Math.floor(SEGMENTO * (1 - (o.solape ?? 0.25))));
   const nSeg = Math.max(1, Math.ceil((total - SEGMENTO) / stride) + 1);
-  const salida = PISTAS_MODELO.map(() => ({ left: new Float32Array(total), right: new Float32Array(total) }));
+  let salida: Canal[] | null = null;
   const pesos = new Float32Array(total);
   let hecho = 0;
   for (let start = 0; start < total; start += stride) {
@@ -142,11 +148,14 @@ export async function separarTrozo(ort: Ort, sesion: Sesion, left: Float32Array,
     }
     if (!tiempo) throw new Error('El modelo no devolvió lo esperado: ¿es un HTDemucs en formato ONNX?');
     const [, pistas, canales, muestras] = tiempo.dims;
+    if (!salida) salida = Array.from({ length: pistas }, () => ({ left: new Float32Array(total), right: new Float32Array(total) }));
+    const fila = o.solo ? PISTAS_6.indexOf(o.solo) : -1;
     const fr = freq ? mascara(freq) : null;
     // ventana triangular: las puntas de cada tanda pesan poco y se cruzan con la vecina
     const ventana = new Float32Array(largo);
     for (let i = 0; i < largo; i++) ventana[i] = Math.min(Math.min(i / (stride * 0.5), 1), Math.min((largo - i) / (stride * 0.5), 1));
     for (let t = 0; t < pistas; t++) {
+      if (fila >= 0 && t !== fila) continue;
       const sp = fr ? aTiempo(fr[t], SEGMENTO) : null;
       const base = t * canales * muestras;
       for (let i = 0; i < largo && start + i < total; i++) {
@@ -159,13 +168,26 @@ export async function separarTrozo(ort: Ort, sesion: Sesion, left: Float32Array,
     for (let i = 0; i < largo && start + i < total; i++) pesos[start + i] += ventana[i];
     o.ventana?.(++hecho, nSeg);
   }
-  for (let t = 0; t < salida.length; t++) {
+  const sal = salida ?? [];
+  for (let t = 0; t < sal.length; t++) {
+    if (o.solo && t !== PISTAS_6.indexOf(o.solo)) continue;
     for (let i = 0; i < total; i++) {
       if (pesos[i] > 0) {
-        salida[t].left[i] /= pesos[i];
-        salida[t].right[i] /= pesos[i];
+        sal[t].left[i] /= pesos[i];
+        sal[t].right[i] /= pesos[i];
       }
     }
   }
-  return { drums: salida[0], bass: salida[1], other: salida[2], vocals: salida[3] };
+  if (o.solo) {
+    const i = PISTAS_6.indexOf(o.solo);
+    if (!sal[i]) throw new Error('El modelo no devolvió esa pista.');
+    return { [o.solo]: sal[i] } as unknown as Resultado;
+  }
+  if (sal.length < 4) throw new Error('El modelo tiene menos de 4 pistas: ¿es un HTDemucs?');
+  const r: Resultado = { drums: sal[0], bass: sal[1], other: sal[2], vocals: sal[3] };
+  if (sal.length >= 6) {
+    r.guitar = sal[4];
+    r.piano = sal[5];
+  }
+  return r;
 }

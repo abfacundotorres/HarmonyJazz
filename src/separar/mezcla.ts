@@ -9,6 +9,16 @@ export const PISTAS = [
 export type PistaId = (typeof PISTAS)[number]['id'];
 export const PISTA_IDS: PistaId[] = PISTAS.map((p) => p.id);
 
+/** Sólo con el modelo de 6 pistas: «Otros» queda sin el piano y la guitarra. */
+export const PISTAS_EXTRA = [
+  { id: 'guitar', label: 'Guitarra', ayuda: 'Guitarra (sólo con el modelo de 6 pistas).' },
+  { id: 'piano', label: 'Piano', ayuda: 'Piano (sólo con el modelo de 6 pistas).' },
+] as const;
+export type ExtraId = (typeof PISTAS_EXTRA)[number]['id'];
+export const EXTRA_IDS: ExtraId[] = PISTAS_EXTRA.map((p) => p.id);
+/** Todas las pistas que tiene una separación (las cuatro de siempre y, si las hay, guitarra y piano). */
+export const idsDe = (p: Partial<Record<PistaId | ExtraId, unknown>>): (PistaId | ExtraId)[] => [...PISTA_IDS, ...EXTRA_IDS.filter((e) => p[e])];
+
 /** Una pista estéreo en 16 bits (mitad de memoria que en coma flotante). */
 export interface Pista16 {
   left: Int16Array;
@@ -32,7 +42,9 @@ export interface InfoSeparacion {
   entrada: 'normalizada' | 'cruda';
   reconstruccion?: { normalizada: number; cruda: number };
   /** Nivel de cada pista (dBFS, valor eficaz). */
-  niveles: Record<PistaId, number>;
+  niveles: Record<PistaId, number> & Partial<Record<ExtraId, number>>;
+  /** Qué modelo se usó: «4» (HTDemucs), «6» (con guitarra y piano) o «ft» (cuatro especialistas). */
+  modelo?: '4' | '6' | 'ft';
 }
 
 export interface Separado {
@@ -41,13 +53,13 @@ export interface Separado {
   total: number;
   /** Primera muestra separada. */
   desde: number;
-  pistas: Record<PistaId, Pista16>;
+  pistas: Record<PistaId, Pista16> & Partial<Record<ExtraId, Pista16>>;
   info?: InfoSeparacion;
   /** El solista sacado de «Otros» (mono, 16 bits, mismo largo que cada pista): ver `solistaDeOtros.ts`. «Otros» sigue entera; al mezclar, si hay solista, «Otros» suena sin él. */
   solista?: { datos: Int16Array; instrumento: string };
 }
 
-export type Ganancias = Record<PistaId, number> & {
+export type Ganancias = Record<PistaId, number> & Partial<Record<ExtraId, number>> & {
   /** Volumen del solista (sólo si se lo sacó de «Otros»; si no se dice, suena a 1). */
   solista?: number;
 };
@@ -68,10 +80,10 @@ export function a16(x: Float32Array): Int16Array {
 export function mezclar(s: Separado, g: Ganancias): { left: Float32Array; right: Float32Array; ganancia: number } {
   const left = new Float32Array(s.total);
   const right = new Float32Array(s.total);
-  for (const id of PISTA_IDS) {
-    const k = Math.max(0, g[id] ?? 0) / 32768;
+  for (const id of idsDe(s.pistas)) {
+    const k = Math.max(0, g[id] ?? (id === 'guitar' || id === 'piano' ? 1 : 0)) / 32768;
     if (k === 0) continue;
-    const p = s.pistas[id];
+    const p = s.pistas[id]!;
     const sol = id === 'other' ? s.solista?.datos : undefined;
     for (let i = 0; i < p.left.length; i++) {
       // con el solista sacado, «Otros» es lo que queda sin él: la suma de todo sigue dando el disco original

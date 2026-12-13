@@ -43,7 +43,7 @@ const seno = (segundos: number, amp: number) => {
 async function separarCon(ses: Sesion, calidad: 'normal' | 'alta' | 'maxima', l: Float32Array, r: Float32Array) {
   const pistas = Object.fromEntries(PISTA_IDS.map((id) => [id, new Int16Array(l.length)])) as Record<PistaId, Int16Array>;
   const info = await correr(ort(ses), { modelo: new Blob([new Uint8Array(4)]), l, r, base: 'x/', gpu: false, calidad } as Pedido, {
-    tanda: (_k, a, p) => PISTA_IDS.forEach((id) => pistas[id].set(p[id].left, a)),
+    tanda: (_k, a, p) => PISTA_IDS.forEach((id) => pistas[id].set(p[id]!.left, a)),
     progreso: () => undefined,
   });
   return { info, pistas };
@@ -118,4 +118,46 @@ describe('calidades', () => {
     expect(base.pistas.vocals[mitad] / base.pistas.drums[mitad]).toBeCloseTo(4, 1);
     expect(base.info.niveles.vocals).toBeGreaterThan(base.info.niveles.drums);
   }, 120_000);
+});
+
+/** Un modelo de una sola entrada («mix») con `n` pistas, como los ONNX de StemSplit: la pista t es la entrada por 0,1·(t+1). */
+function mono(n: number): Sesion {
+  return {
+    inputNames: ['mix'],
+    outputNames: ['stems'],
+    async run(feeds) {
+      const wf = (feeds.mix as Tensor).data;
+      const o = new Float32Array(n * 2 * SEGMENTO);
+      for (let t = 0; t < n; t++) for (let c = 0; c < 2; c++) for (let i = 0; i < SEGMENTO; i++) o[(t * 2 + c) * SEGMENTO + i] = wf[c * SEGMENTO + i] * (0.1 * (t + 1));
+      return { stems: new Tensor('float32', o, [1, n, 2, SEGMENTO]) } as never;
+    },
+  };
+}
+
+describe('modelos de 6 pistas y especialistas ft', () => {
+  const { l, r } = seno(5, 0.2);
+  it('con 6 pistas salen también guitarra y piano', async () => {
+    const vistas: string[] = [];
+    const info = await correr(ort(mono(6)), { modelo: new Blob([new Uint8Array(4)]), l, r, base: 'x/', gpu: false, calidad: 'normal' } as Pedido, {
+      tanda: (_k, _a, p) => vistas.push(...Object.keys(p)),
+      progreso: () => undefined,
+    });
+    expect(new Set(vistas)).toEqual(new Set(['drums', 'bass', 'other', 'vocals', 'guitar', 'piano']));
+    expect(info.modelo).toBe('6');
+    expect(info.niveles.piano).toBeDefined();
+  });
+  it('ft: cada archivo aporta sólo su pista y todas llegan', async () => {
+    const por: Record<string, Int16Array> = {};
+    const info = await correr(ort(mono(4)), { especialistas: PISTA_IDS.map((pista) => ({ pista, blob: new Blob([new Uint8Array(4)]) })), l, r, base: 'x/', gpu: false, calidad: 'normal' } as Pedido, {
+      tanda: (_k, a, p) => Object.entries(p).forEach(([id, x]) => (por[id] ??= new Int16Array(l.length)).set(x!.left, a)),
+      progreso: () => undefined,
+    });
+    expect(Object.keys(por).sort()).toEqual([...PISTA_IDS].sort());
+    // la fila de cada especialista: batería 0,1 · bajo 0,2 · otros 0,3 · voz 0,4 de la entrada
+    const k = (id: string) => por[id][1000] / 32767 / l[1000];
+    expect(k('drums')).toBeCloseTo(0.1, 2);
+    expect(k('vocals')).toBeCloseTo(0.4, 2);
+    expect(info.modelo).toBe('ft');
+    expect(info.entrada).toBe('cruda');
+  });
 });

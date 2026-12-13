@@ -63,3 +63,21 @@ test('separar instrumentos: elegir el modelo, separar, elegir qué suena y volve
   const lista = JSON.parse(/const FILES = (\[.*?\]);/s.exec(sw)![1]) as string[];
   expect(lista.filter((f) => /ort|worker|models\/basic-pitch|wasm/.test(f))).toEqual([]);
 });
+
+test('separar con HTDemucs ft: cuatro archivos, uno por pista', async ({ page }) => {
+  test.setTimeout(300_000);
+  await openAudio(page, await makeWav({ seconds: 8 }));
+  const panel = page.locator('details.panel', { hasText: 'Separar instrumentos' });
+  await panel.locator('summary').first().click();
+  await panel.getByLabel('Tipo de modelo').selectOption('ft');
+  const boton = panel.getByRole('button', { name: /^Separar/ });
+  await expect(boton).toBeDisabled();
+  for (const p of ['Batería', 'Bajo', 'Otros', 'Voz']) {
+    await panel.locator('label.filebtn', { hasText: `Elegir ${p}` }).locator('input[type=file]').setInputFiles({ name: `ft_${p}.onnx`, mimeType: 'application/octet-stream', buffer: modeloFalso() });
+  }
+  await expect(boton).toBeEnabled();
+  await boton.click();
+  await expect(panel.getByText('Qué suena')).toBeVisible({ timeout: 250_000 });
+  await panel.getByText('Diagnóstico de la separación').click();
+  await expect(panel.getByText(/Nivel de cada pista: Batería/)).toBeVisible();
+});

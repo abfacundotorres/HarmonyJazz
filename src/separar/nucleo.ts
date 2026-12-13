@@ -1,4 +1,4 @@
-import { PISTA_IDS, a16, type Calidad, type InfoSeparacion, type Pista16, type PistaId } from './mezcla';
+import { a16, type Calidad, type ExtraId, type InfoSeparacion, type Pista16, type PistaId } from './mezcla';
 import { SAMPLE_RATE, SEGMENTO, separarTrozo, type Ort, type Resultado, type Sesion } from './demucs/demucs';
 
 /** Se separa en tandas de un minuto (con 2 s de margen a cada lado) para no tener cuatro pistas en coma flotante de todo el disco. */
@@ -20,8 +20,10 @@ export const PERFILES: Record<Calidad, { solape: number; pasadas: number; costo:
 const CORRIMIENTO = Math.floor(SEGMENTO * 0.37);
 
 export interface Pedido {
-  /** El modelo (.onnx). */
-  modelo: Blob;
+  /** El modelo (.onnx) de 4 o de 6 pistas. */
+  modelo?: Blob;
+  /** HTDemucs ft: un archivo por pista (cada uno aporta sólo la suya). Si está, se usa en lugar de `modelo`. */
+  especialistas?: { pista: PistaId; blob: Blob }[];
   /** El audio a separar (44,1 kHz). */
   l: Float32Array;
   r: Float32Array;
@@ -34,7 +36,7 @@ export interface Pedido {
 
 export interface Salida {
   /** Una tanda lista: muestras [a, a + largo) del trozo. */
-  tanda(k: number, a: number, pistas: Record<PistaId, Pista16>): void;
+  tanda(k: number, a: number, pistas: Partial<Record<PistaId | ExtraId, Pista16>>): void;
   progreso(fraccion: number, texto: string): void;
   cancelado?(): boolean;
 }
@@ -63,6 +65,8 @@ export function escalaDe(l: Float32Array, r: Float32Array): Escala {
   return { media, desvio: Math.max(1e-4, Math.sqrt(n ? v / n : 0)) };
 }
 
+const presentes = (r: Resultado) => Object.keys(r) as (PistaId | ExtraId)[];
+
 const cadaUno = (x: Float32Array, f: (v: number) => number) => {
   const o = new Float32Array(x.length);
   for (let i = 0; i < x.length; i++) o[i] = f(x[i]);
@@ -70,18 +74,19 @@ const cadaUno = (x: Float32Array, f: (v: number) => number) => {
 };
 
 /** Separa un trozo; con `escala` el audio entra normalizado y las pistas vuelven a la escala original. */
-async function trozo(ort: Ort, ses: Sesion, l: Float32Array, r: Float32Array, solape: number, escala: Escala | null, ventana?: (h: number, n: number) => void): Promise<Resultado> {
+async function trozo(ort: Ort, ses: Sesion, l: Float32Array, r: Float32Array, solape: number, escala: Escala | null, ventana?: (h: number, n: number) => void, solo?: PistaId): Promise<Resultado> {
   const { media, desvio } = escala ?? { media: 0, desvio: 1 };
   const nl = escala ? cadaUno(l, (v) => (v - media) / desvio) : l;
   const nr = escala ? cadaUno(r, (v) => (v - media) / desvio) : r;
-  const res = await separarTrozo(ort, ses, nl, nr, { solape, ventana });
+  const res = await separarTrozo(ort, ses, nl, nr, { solape, ventana, solo });
   if (escala) {
-    // Demucs le suma la media a cada pista; acá se reparte entre las cuatro para que sumen exactamente la mezcla
-    for (const id of PISTA_IDS) {
-      const c = res[id];
+    // Demucs le suma la media a cada pista; acá se reparte entre todas para que sumen exactamente la mezcla
+    const ids = presentes(res);
+    for (const id of ids) {
+      const c = res[id]!;
       for (let i = 0; i < c.left.length; i++) {
-        c.left[i] = c.left[i] * desvio + media / 4;
-        c.right[i] = c.right[i] * desvio + media / 4;
+        c.left[i] = c.left[i] * desvio + media / (solo ? 1 : ids.length);
+        c.right[i] = c.right[i] * desvio + media / (solo ? 1 : ids.length);
       }
     }
   }
@@ -89,23 +94,24 @@ async function trozo(ort: Ort, ses: Sesion, l: Float32Array, r: Float32Array, so
 }
 
 /** Con `pasadas` = 2 se promedia con una segunda separación del audio corrido. */
-async function trozoConPasadas(ort: Ort, ses: Sesion, l: Float32Array, r: Float32Array, perfil: (typeof PERFILES)[Calidad], escala: Escala | null, ventana?: (hecho: number) => void): Promise<Resultado> {
+async function trozoConPasadas(ort: Ort, ses: Sesion, l: Float32Array, r: Float32Array, perfil: (typeof PERFILES)[Calidad], escala: Escala | null, ventana?: (hecho: number) => void, solo?: PistaId): Promise<Resultado> {
   let acc: Resultado | null = null;
   for (let p = 0; p < perfil.pasadas; p++) {
     const off = p * CORRIMIENTO;
     const pl = off ? concat(new Float32Array(off), l) : l;
     const pr = off ? concat(new Float32Array(off), r) : r;
-    const res = await trozo(ort, ses, pl, pr, perfil.solape, escala, (h, n) => ventana?.((p + h / n) / perfil.pasadas));
+    const res = await trozo(ort, ses, pl, pr, perfil.solape, escala, (h, n) => ventana?.((p + h / n) / perfil.pasadas), solo);
     const sacar = (c: { left: Float32Array; right: Float32Array }) => ({ left: c.left.subarray(off), right: c.right.subarray(off) });
     if (!acc) {
       acc = {} as Resultado;
-      for (const id of PISTA_IDS) acc[id] = off ? { left: res[id].left.slice(off), right: res[id].right.slice(off) } : res[id];
+      for (const id of presentes(res)) acc[id] = off ? { left: res[id]!.left.slice(off), right: res[id]!.right.slice(off) } : res[id]!;
     } else {
-      for (const id of PISTA_IDS) {
-        const c = sacar(res[id]);
-        for (let i = 0; i < acc[id].left.length; i++) {
-          acc[id].left[i] = (acc[id].left[i] * p + c.left[i]) / (p + 1);
-          acc[id].right[i] = (acc[id].right[i] * p + c.right[i]) / (p + 1);
+      for (const id of presentes(res)) {
+        const c = sacar(res[id]!);
+        const a = acc[id]!;
+        for (let i = 0; i < a.left.length; i++) {
+          a.left[i] = (a.left[i] * p + c.left[i]) / (p + 1);
+          a.right[i] = (a.right[i] * p + c.right[i]) / (p + 1);
         }
       }
     }
@@ -127,9 +133,9 @@ export function residuoDb(l: Float32Array, r: Float32Array, res: Resultado): num
   for (let i = 0; i < l.length; i++) {
     let sl = 0;
     let sr = 0;
-    for (const id of PISTA_IDS) {
-      sl += res[id].left[i];
-      sr += res[id].right[i];
+    for (const id of presentes(res)) {
+      sl += res[id]!.left[i];
+      sr += res[id]!.right[i];
     }
     e += (l[i] - sl) ** 2 + (r[i] - sr) ** 2;
     m += l[i] ** 2 + r[i] ** 2;
@@ -169,40 +175,67 @@ export async function correr(ort: OrtCompleto, p: Pedido, s: Salida): Promise<In
   const aislado = (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated === true && typeof SharedArrayBuffer !== 'undefined';
   const hilos = aislado ? Math.min(4, Math.max(1, Math.floor((globalThis.navigator?.hardwareConcurrency ?? 2) / 2))) : 1;
   ort.env.wasm.numThreads = hilos;
-  s.progreso(0, 'Preparando el modelo (la primera vez tarda)…');
-  const buf = await p.modelo.arrayBuffer();
-  const sesion = await ort.InferenceSession.create(buf, { executionProviders: p.gpu ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'basic' });
   const perfil = PERFILES[p.calidad];
   const escala = escalaDe(p.l, p.r);
-  s.progreso(0, 'Calibrando la entrada del modelo…');
-  const cal = await calibrar(ort, sesion, p.l, p.r, escala);
-  const entrada = cal?.uso ?? 'normalizada';
   const largo = p.l.length;
   const tandas = Math.ceil(largo / TANDA);
-  const acumulado = Object.fromEntries(PISTA_IDS.map((id) => [id, 0])) as Record<PistaId, number>;
-  const tInicio = Date.now();
-  for (let k = 0; k < tandas; k++) {
-    if (s.cancelado?.()) throw new Error('Cancelado.');
-    const a = k * TANDA;
-    const b = Math.min(largo, a + TANDA);
-    const ia = Math.max(0, a - MARGEN);
-    const ib = Math.min(largo, b + MARGEN);
-    const res = await trozoConPasadas(ort, sesion, p.l.subarray(ia, ib), p.r.subarray(ia, ib), perfil, entrada === 'normalizada' ? escala : null, (h) => {
-      const f = (k + h) / tandas;
-      const resto = f > 0.02 ? ((Date.now() - tInicio) / f) * (1 - f) / 1000 : 0;
-      s.progreso(f, `Separando… tanda ${k + 1} de ${tandas}${resto ? ` (faltan ~${Math.max(1, Math.round(resto / 60))} min)` : ''}`);
-    });
-    const pistas = {} as Record<PistaId, Pista16>;
-    for (const id of PISTA_IDS) {
-      pistas[id] = { left: a16(res[id].left.subarray(a - ia, b - ia)), right: a16(res[id].right.subarray(a - ia, b - ia)) };
-      const e = 10 ** (nivelDb(pistas[id].left, pistas[id].right) / 10);
-      acumulado[id] += e * (b - a);
+  const acumulado: Partial<Record<PistaId | ExtraId, number>> = {};
+  const crear = async (blob: Blob) => ort.InferenceSession.create(await blob.arrayBuffer(), { executionProviders: p.gpu ? ['webgpu', 'wasm'] : ['wasm'], graphOptimizationLevel: 'basic' });
+
+  /** Separa todo el audio con una sesión. `fase` de `fases`: para el avance cuando son varios archivos. */
+  const pasar = async (sesion: Sesion, usarEscala: boolean, solo: PistaId | undefined, fase: number, fases: number) => {
+    const tInicio = Date.now();
+    for (let k = 0; k < tandas; k++) {
+      if (s.cancelado?.()) throw new Error('Cancelado.');
+      const a = k * TANDA;
+      const b = Math.min(largo, a + TANDA);
+      const ia = Math.max(0, a - MARGEN);
+      const ib = Math.min(largo, b + MARGEN);
+      const res = await trozoConPasadas(ort, sesion, p.l.subarray(ia, ib), p.r.subarray(ia, ib), perfil, usarEscala ? escala : null, (h) => {
+        const f = (k + h) / tandas;
+        const resto = f > 0.02 ? ((Date.now() - tInicio) / f) * (1 - f) / 1000 + (fases - 1 - fase) * ((Date.now() - tInicio) / Math.max(f, 0.02) / 1000) : 0;
+        const quien = fases > 1 ? ` · modelo ${fase + 1} de ${fases}` : '';
+        s.progreso((fase + f) / fases, `Separando… tanda ${k + 1} de ${tandas}${quien}${resto ? ` (faltan ~${Math.max(1, Math.round(resto / 60))} min)` : ''}`);
+      }, solo);
+      const pistas: Partial<Record<PistaId | ExtraId, Pista16>> = {};
+      for (const id of presentes(res)) {
+        const c = res[id]!;
+        const q = { left: a16(c.left.subarray(a - ia, b - ia)), right: a16(c.right.subarray(a - ia, b - ia)) };
+        pistas[id] = q;
+        acumulado[id] = (acumulado[id] ?? 0) + 10 ** (nivelDb(q.left, q.right) / 10) * (b - a);
+      }
+      s.tanda(k, a, pistas);
+      // en el hilo principal esto deja respirar a la pantalla entre tandas
+      await new Promise((r) => setTimeout(r, 0));
     }
-    s.tanda(k, a, pistas);
-    // en el hilo principal esto deja respirar a la pantalla entre tandas
-    await new Promise((r) => setTimeout(r, 0));
+  };
+
+  let entrada: 'normalizada' | 'cruda' = 'cruda';
+  let cal: Awaited<ReturnType<typeof calibrar>> = null;
+  let modelo: '4' | '6' | 'ft' = 'ft';
+  if (p.especialistas?.length) {
+    // HTDemucs ft: un archivo por pista, uno por vez (así sólo hay un modelo en memoria). El modelo ya normaliza por dentro, así que se le da el audio crudo.
+    const n = p.especialistas.length;
+    for (let i = 0; i < n; i++) {
+      s.progreso(i / n, `Preparando el modelo ${i + 1} de ${n} (la primera vez tarda)…`);
+      const ses = await crear(p.especialistas[i].blob);
+      try {
+        await pasar(ses, false, p.especialistas[i].pista, i, n);
+      } finally {
+        await (ses as { release?: () => Promise<void> }).release?.();
+      }
+    }
+  } else {
+    if (!p.modelo) throw new Error('Falta el modelo.');
+    s.progreso(0, 'Preparando el modelo (la primera vez tarda)…');
+    const sesion = await crear(p.modelo);
+    s.progreso(0, 'Calibrando la entrada del modelo…');
+    cal = await calibrar(ort, sesion, p.l, p.r, escala);
+    entrada = cal?.uso ?? 'normalizada';
+    await pasar(sesion, entrada === 'normalizada', undefined, 0, 1);
+    modelo = (acumulado.guitar ?? acumulado.piano) !== undefined ? '6' : '4';
   }
-  const niveles = Object.fromEntries(PISTA_IDS.map((id) => [id, 10 * Math.log10(Math.max(acumulado[id] / largo, 1e-12))])) as Record<PistaId, number>;
+  const niveles = Object.fromEntries(Object.entries(acumulado).map(([id, e]) => [id, 10 * Math.log10(Math.max((e as number) / largo, 1e-12))])) as InfoSeparacion['niveles'];
   return {
     motor: p.gpu && ort.env.webgpu?.device ? 'webgpu' : 'wasm',
     hilos,
@@ -213,5 +246,6 @@ export async function correr(ort: OrtCompleto, p: Pedido, s: Salida): Promise<In
     entrada,
     reconstruccion: cal ? { normalizada: cal.normalizada, cruda: cal.cruda } : undefined,
     niveles,
+    modelo,
   };
 }

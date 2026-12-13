@@ -3,6 +3,9 @@ import { crearAlmacen } from '../state/blobStore';
 /** El modelo de separación (.onnx, ~170 MB) lo elige el usuario y queda guardado sólo en este navegador. */
 export const almacenSeparador = crearAlmacen('harmonyjazz-separador', 'modelo');
 
+/** HTDemucs ft: un archivo por pista (batería, bajo, otros, voz), cada uno en su propio lugar. */
+export const almacenEspecialista = (pista: string) => crearAlmacen(`harmonyjazz-separador-ft-${pista}`, 'modelo');
+
 /** Un modelo de separación de verdad pesa decenas de MB; algo más chico es otro archivo (una página de error, un texto…). */
 export const MIN_MODELO_BYTES = 5 * 1024 * 1024;
 

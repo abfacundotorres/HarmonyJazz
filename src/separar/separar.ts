@@ -1,4 +1,4 @@
-import { PISTA_IDS, type Calidad, type InfoSeparacion, type Separado } from './mezcla';
+import { PISTA_IDS, type ExtraId, type PistaId, type Pista16, type Calidad, type InfoSeparacion, type Separado } from './mezcla';
 import { maxSegundos, SR } from './limites';
 import type { DelWorker } from './separar.worker';
 import { correr, type Pedido } from './nucleo';
@@ -7,7 +7,10 @@ export { maxSegundos } from './limites';
 
 export interface Solicitud {
   audio: Blob;
-  modelo: Blob;
+  /** El modelo de 4 o de 6 pistas. */
+  modelo?: Blob;
+  /** HTDemucs ft: los cuatro especialistas (uno por pista). */
+  especialistas?: { pista: PistaId; blob: Blob }[];
   calidad?: Calidad;
   /** Tramo a separar, en segundos (sin tramo, todo el audio). */
   desde?: number;
@@ -43,6 +46,7 @@ export async function separar(p: Solicitud): Promise<Separado> {
   const total = l.length;
   const pedido: Pedido = {
     modelo: p.modelo,
+    especialistas: p.especialistas,
     l: l.slice(desde, hasta),
     r: r.slice(desde, hasta),
     base: new URL('ort/', document.baseURI).href,
@@ -52,10 +56,13 @@ export async function separar(p: Solicitud): Promise<Separado> {
   const pistas = Object.fromEntries(
     PISTA_IDS.map((id) => [id, { left: new Int16Array(largo), right: new Int16Array(largo) }]),
   ) as unknown as Separado['pistas'];
-  const guardar = (a: number, t: Record<string, { left: Int16Array; right: Int16Array }>) => {
-    for (const id of PISTA_IDS) {
-      pistas[id].left.set(t[id].left, a);
-      pistas[id].right.set(t[id].right, a);
+  const guardar = (a: number, t: Record<string, { left: Int16Array; right: Int16Array } | undefined>) => {
+    for (const [id, x] of Object.entries(t)) {
+      if (!x) continue;
+      // guitarra y piano sólo existen con el modelo de 6 pistas: se crean al llegar la primera tanda
+      const dest = (pistas[id as PistaId | ExtraId] ??= { left: new Int16Array(largo), right: new Int16Array(largo) } as Pista16);
+      dest.left.set(x.left, a);
+      dest.right.set(x.right, a);
     }
   };
 
@@ -77,7 +84,7 @@ async function probarWorker(
   pedido: Pedido,
   p: Solicitud,
   aviso: (i: { fraccion: number; texto: string }) => void,
-  guardar: (a: number, t: Record<string, { left: Int16Array; right: Int16Array }>) => void,
+  guardar: (a: number, t: Record<string, { left: Int16Array; right: Int16Array } | undefined>) => void,
 ): Promise<InfoSeparacion | null> {
   if (typeof Worker === 'undefined') return null;
   let w: Worker;
