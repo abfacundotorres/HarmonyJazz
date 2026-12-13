@@ -1,4 +1,4 @@
-import { PISTA_IDS, type Separado } from './mezcla';
+import { idsDe, PISTA_IDS, type Separado } from './mezcla';
 
 /**
  * Las pistas separadas de cada tema, en IndexedDB (sólo en este navegador): separar tarda minutos y no hay por qué repetirlo al volver.
@@ -31,7 +31,7 @@ async function con<T>(modo: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
   }
 }
 
-export const bytesPistas = (s: Separado) => PISTA_IDS.reduce((n, id) => n + s.pistas[id].left.byteLength + s.pistas[id].right.byteLength, 0) + (s.solista?.datos.byteLength ?? 0);
+export const bytesPistas = (s: Separado) => idsDe(s.pistas).reduce((n, id) => n + s.pistas[id]!.left.byteLength + s.pistas[id]!.right.byteLength, 0) + (s.solista?.datos.byteLength ?? 0);
 
 /** ¿Hay lugar? Sin la API de cuota se intenta igual (si falla, se avisa). */
 export async function hayLugar(bytes: number): Promise<boolean> {

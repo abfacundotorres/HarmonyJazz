@@ -121,7 +121,7 @@ export function Credits() {
         <p>
           «Separar instrumentos» (Transcribir) usa el motor <b>ONNX Runtime Web</b> (Microsoft, licencia MIT) y código adaptado de la librería <b>demucs-web</b> (Copyright 2024, licencia MIT; <a href="./licenses/demucs-web-MIT.txt" {...ext}>texto</a>), que ejecutan
           <b> HTDemucs</b> (Meta, licencia MIT). El modelo <b>no viene con la app</b>: lo elige el usuario y queda sólo en su navegador; todo corre en el aparato y el audio no
-          se envía a ningún lado.
+          se envía a ningún lado. También acepta los modelos <b>htdemucs_6s</b> y <b>htdemucs_ft</b> que publica StemSplit (proyecto «demucs-onnx», licencia MIT) en formato ONNX; igual que antes, los elige y los baja el usuario.
         </p>
         <p>
           «Sacar al solista de «Otros»» es código propio (sin modelo extra): sigue el tono del solista y deja pasar sólo sus armónicos. Funciona mejor con un solista claro y se confunde si otro instrumento toca la misma nota.

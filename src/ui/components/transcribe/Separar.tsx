@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { almacenSeparador, revisarArchivoModelo } from '../../../separar/modelo';
-import { mezclar, PISTAS, TODAS, type Calidad, type Ganancias, type PistaId, type Separado } from '../../../separar/mezcla';
+import { almacenEspecialista, almacenSeparador, revisarArchivoModelo } from '../../../separar/modelo';
+import { idsDe, mezclar, PISTAS, PISTAS_EXTRA, TODAS, type Calidad, type Ganancias, type PistaId, type Separado } from '../../../separar/mezcla';
 import { bytesPistas, borrarPistas, guardarPistas, hayLugar, leerPistas } from '../../../separar/pistas';
 import { SOLISTA_IDS, SOLISTAS, type SolistaId } from '../../../transcribe/solista';
 import { fmtTime } from '../../../transcribe/regions';
@@ -18,12 +18,13 @@ const db = (v: number) => `${v.toFixed(1).replace('.', ',')} dB`;
 const PRESETS: { label: string; g: Ganancias }[] = [
   { label: 'Todas', g: TODAS },
   { label: 'Sin bajo ni batería (para sacar notas)', g: { drums: 0, bass: 0, other: 1, vocals: 1 } },
-  { label: 'Sólo bajo y batería', g: { drums: 1, bass: 1, other: 0, vocals: 0 } },
+  { label: 'Sólo bajo y batería', g: { drums: 1, bass: 1, other: 0, vocals: 0, guitar: 0, piano: 0 } },
 ];
-const esTodas = (g: Ganancias) => PISTAS.every((p) => g[p.id] === 1) && (g.solista ?? 1) === 1;
+const TODAS_LAS = [...PISTAS, ...PISTAS_EXTRA];
+const esTodas = (g: Ganancias) => TODAS_LAS.every((p) => (g[p.id] ?? 1) === 1) && (g.solista ?? 1) === 1;
 /** Qué suena, en palabras; identifica la mezcla (si coincide con lo que ya suena, no se vuelve a calcular). */
-const etiquetaDe = (g: Ganancias) => {
-  const a = PISTAS.filter((p) => g[p.id] > 0).map((p) => `${p.label}${g[p.id] === 1 ? '' : ` ${Math.round(g[p.id] * 100)} %`}`);
+const etiquetaDe = (g: Ganancias, ids: string[]) => {
+  const a = TODAS_LAS.filter((p) => ids.includes(p.id) && (g[p.id] ?? 1) > 0).map((p) => `${p.label}${(g[p.id] ?? 1) === 1 ? '' : ` ${Math.round((g[p.id] ?? 1) * 100)} %`}`);
   if (g.solista !== undefined && g.solista > 0) a.push(`Solista${g.solista === 1 ? '' : ` ${Math.round(g.solista * 100)} %`}`);
   return a.length ? `Suenan: ${a.join(', ')}` : 'Silencio';
 };
@@ -53,6 +54,8 @@ export function Separar({
   usando: string | null;
 }) {
   const [modelo, setModelo] = useState<{ name: string; blob: Blob } | null>(null);
+  const [tipo, setTipo] = useState<'uno' | 'ft'>('uno');
+  const [espec, setEspec] = useState<Partial<Record<PistaId, { name: string; blob: Blob }>>>({});
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [trabajando, setTrabajando] = useState<{ fraccion: number; texto: string } | null>(null);
@@ -84,17 +87,17 @@ export function Separar({
   const [error2, setError2] = useState<string | null>(null);
   useEffect(() => {
     if (!sep) return;
-    if (esTodas(g) ? !usando : etiquetaDe(g) === usando) return;
+    if (esTodas(g) ? !usando : etiquetaDe(g, idsDe(sep?.pistas ?? {})) === usando) return;
     const mio = ++ticket.current;
     const t = setTimeout(() => {
       // ya suena así (por ejemplo lo puso «Aislar solista»): nada que hacer
-      if (esTodas(g) ? !usandoAhora.current : etiquetaDe(g) === usandoAhora.current) return;
+      if (esTodas(g) ? !usandoAhora.current : etiquetaDe(g, idsDe(sep?.pistas ?? {})) === usandoAhora.current) return;
       void (async () => {
         try {
           if (esTodas(g)) await aplicar(null, '');
           else {
             const m = mezclar(sep, g);
-            await aplicar({ ...m, sampleRate: sep.sampleRate }, etiquetaDe(g));
+            await aplicar({ ...m, sampleRate: sep.sampleRate }, etiquetaDe(g, idsDe(sep.pistas)));
           }
           if (mio === ticket.current) setError2(null);
         } catch (e) {
@@ -110,6 +113,11 @@ export function Separar({
   useEffect(() => {
     let vivo = true;
     void almacenSeparador.leer().then((a) => vivo && a && setModelo({ name: a.name, blob: a.blob }));
+    for (const x of PISTAS) {
+      void almacenEspecialista(x.id).leer().then((a) => {
+        if (vivo && a) setEspec((e) => ({ ...e, [x.id]: { name: a.name, blob: a.blob } }));
+      }).catch(() => undefined);
+    }
     return () => {
       vivo = false;
       cancel.current?.abort();
@@ -161,8 +169,24 @@ export function Separar({
     }
   };
 
+  const elegirEspecialista = async (id: PistaId, f: File | undefined) => {
+    if (!f) return;
+    const mal = revisarArchivoModelo(f);
+    if (mal) return setError(mal);
+    setError(null);
+    setEspec((e) => ({ ...e, [id]: { name: f.name, blob: f } }));
+    try {
+      await almacenEspecialista(id).guardar({ name: f.name, type: 'application/octet-stream', blob: f });
+    } catch {
+      setAviso('El navegador no dejó guardar ese modelo (poco espacio): se usa esta vez y tendrás que elegirlo de nuevo.');
+    }
+  };
+  const especialistas = PISTAS.map((x) => (espec[x.id] ? { pista: x.id, blob: espec[x.id]!.blob } : null));
+  const ftListo = especialistas.every(Boolean);
+  const listo = tipo === 'ft' ? ftListo : !!modelo;
+
   const separarYa = async () => {
-    if (!modelo) return;
+    if (!listo) return;
     setError(null);
     setAviso(null);
     const c = new AbortController();
@@ -170,7 +194,7 @@ export function Separar({
     setTrabajando({ fraccion: 0, texto: 'Empezando…' });
     try {
       const { separar } = await import('../../../separar/separar');
-      const r = await separar({ audio: original, modelo: modelo.blob, desde: tramo?.start, hasta: tramo?.end, calidad, progreso: setTrabajando, cancelar: c.signal });
+      const r = await separar({ audio: original, modelo: tipo === 'uno' ? modelo?.blob : undefined, especialistas: tipo === 'ft' ? (especialistas as { pista: PistaId; blob: Blob }[]) : undefined, desde: tramo?.start, hasta: tramo?.end, calidad, progreso: setTrabajando, cancelar: c.signal });
       setSep(r);
       setG(TODAS);
       void (async () => {
@@ -195,12 +219,33 @@ export function Separar({
   return (
     <>
       <p className="muted small">
-        Un modelo de IA (HTDemucs) separa el audio en cuatro pistas y vos elegís cuáles suenan; después todo lo demás (onda, loops, notas) trabaja sobre esa mezcla. Corre en
+        Un modelo de IA (HTDemucs) separa el audio en pistas (cuatro, o seis con el modelo de 6) y vos elegís cuáles suenan; después todo lo demás (onda, loops, notas) trabaja sobre esa mezcla. Corre en
         este aparato y no sube nada. <b>No separa piano de trompeta:</b> en el jazz ambos caen en «Otros». Es lento: en un teléfono puede tardar muchos minutos; mejor en
         la compu y con un pasaje marcado.
       </p>
 
-      <div className="row">
+      <label>
+        Tipo de modelo
+        <select value={tipo} onChange={(e) => setTipo(e.target.value as 'uno' | 'ft')} disabled={!!trabajando}>
+          <option value="uno">Un solo archivo (4 pistas, o 6 con guitarra y piano)</option>
+          <option value="ft">HTDemucs «ft»: 4 archivos, uno por pista (más fiel, ~4 veces más lento)</option>
+        </select>
+      </label>
+      {tipo === 'ft' && (
+        <div>
+          {PISTAS.map((x) => (
+            <div key={x.id} className="row">
+              <label className="button filebtn">
+                {espec[x.id] ? `Cambiar ${x.label}` : `Elegir ${x.label}`} (.onnx)
+                <input type="file" accept=".onnx" hidden onChange={(e) => { void elegirEspecialista(x.id, e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+              <small className="muted" role="status">{espec[x.id] ? `${espec[x.id]!.name} (${MB(espec[x.id]!.blob.size)})` : 'sin elegir'}</small>
+            </div>
+          ))}
+          <p className="muted small">Cada pista usa su propio modelo, uno por vez. Hace falta tener los cuatro.</p>
+        </div>
+      )}
+      <div className="row" hidden={tipo === 'ft'}>
         <label className="button filebtn">
           {modelo ? 'Cambiar el modelo (.onnx)' : 'Elegir el modelo (.onnx)'}
           <input type="file" accept=".onnx" hidden onChange={(e) => { void elegirModelo(e.target.files?.[0]); e.target.value = ''; }} />
@@ -209,7 +254,7 @@ export function Separar({
           <button onClick={() => { void almacenSeparador.borrar(); setModelo(null); setAviso('Modelo borrado de este navegador.'); }}>Borrar el modelo</button>
         )}
       </div>
-      <p className="muted small" role="status">{modelo ? `Modelo: ${modelo.name} (${MB(modelo.blob.size)})` : 'Todavía no elegiste el modelo. Mirá abajo de dónde bajarlo.'}</p>
+      <p className="muted small" role="status" hidden={tipo === 'ft'}>{modelo ? `Modelo: ${modelo.name} (${MB(modelo.blob.size)})` : 'Todavía no elegiste el modelo. Mirá abajo de dónde bajarlo.'}</p>
 
       <label>
         Calidad
@@ -220,7 +265,7 @@ export function Separar({
         </select>
       </label>
       <div className="row">
-        <button className="primary" onClick={() => void separarYa()} disabled={!modelo || !!trabajando}>
+        <button className="primary" onClick={() => void separarYa()} disabled={!listo || !!trabajando}>
           {trabajando ? 'Separando…' : tramo ? `Separar la selección (${fmtTime(tramo.end - tramo.start, 0)})` : 'Separar todo el audio'}
         </button>
         {trabajando && <button onClick={() => cancel.current?.abort()}>Cancelar</button>}
@@ -236,19 +281,19 @@ export function Separar({
       {sep && (
         <fieldset className="mezcla">
           <legend>Qué suena</legend>
-          {PISTAS.map((p) => (
+          {[...PISTAS, ...PISTAS_EXTRA.filter((x) => sep.pistas[x.id])].map((p) => (
             <div key={p.id} className="row">
               <label className="check">
-                <input type="checkbox" checked={g[p.id] > 0} onChange={(e) => setG({ ...g, [p.id]: e.target.checked ? 1 : 0 })} /> <b>{p.label}</b>
+                <input type="checkbox" checked={(g[p.id] ?? 1) > 0} onChange={(e) => setG({ ...g, [p.id]: e.target.checked ? 1 : 0 })} /> <b>{p.label}</b>
               </label>
               <input
                 type="range"
                 min={0}
                 max={1.5}
                 step={0.05}
-                value={g[p.id]}
+                value={g[p.id] ?? 1}
                 aria-label={`Volumen de ${p.label}`}
-                onChange={(e) => setG({ ...g, [p.id as PistaId]: Number(e.target.value) })}
+                onChange={(e) => setG({ ...g, [p.id]: Number(e.target.value) })}
               />
               <small className="muted">{p.ayuda}</small>
             </div>
@@ -273,7 +318,7 @@ export function Separar({
           <div className="row">
             {sep.solista && (
               <>
-                <button onClick={() => setG({ drums: 0, bass: 0, other: 0, vocals: 0, solista: 1 })}>Sólo el solista</button>
+                <button onClick={() => setG({ drums: 0, bass: 0, other: 0, vocals: 0, guitar: 0, piano: 0, solista: 1 })}>Sólo el solista</button>
                 <button onClick={() => setG({ ...TODAS, solista: 0 })}>Todo menos el solista (para tocar encima)</button>
               </>
             )}
@@ -315,7 +360,7 @@ export function Separar({
                   Entrada del modelo: {sep.info.entrada === 'normalizada' ? 'normalizada (como se entrena Demucs)' : 'cruda'}.
                   {sep.info.reconstruccion && ` Error de reconstrucción de una ventana de prueba: ${db(sep.info.reconstruccion.normalizada)} normalizada, ${db(sep.info.reconstruccion.cruda)} cruda (más negativo es mejor; se eligió la mejor). Es un indicador, no una medida de qué tan bien suena cada pista.`}
                 </li>
-                <li>Nivel de cada pista: {PISTAS.map((p) => `${p.label} ${db(sep.info!.niveles[p.id])}`).join(' · ')}. Una pista muy por debajo de las demás (−50 dB o menos) probablemente no tiene ese instrumento.</li>
+                <li>Nivel de cada pista: {[...PISTAS, ...PISTAS_EXTRA.filter((x) => sep.info!.niveles[x.id] !== undefined)].map((p) => `${p.label} ${db(sep.info!.niveles[p.id] ?? -120)}`).join(' · ')}. Una pista muy por debajo de las demás (−50 dB o menos) probablemente no tiene ese instrumento.</li>
               </ul>
             </details>
           )}
@@ -337,6 +382,12 @@ export function Separar({
           «demucs-web» (MIT) en Hugging Face:{' '}
           <a href="https://huggingface.co/timcsy/demucs-web-onnx/tree/main" target="_blank" rel="noopener noreferrer">huggingface.co/timcsy/demucs-web-onnx</a>. La app no
           lo baja sola: lo bajás vos desde ahí y lo elegís con el botón de arriba. Es una conversión de terceros: la app no puede comprobar que sea idéntica al original.
+        </p>
+        <p className="muted small">
+          Otros modelos (MIT, del proyecto «demucs-onnx» de StemSplit, en <a href="https://huggingface.co/StemSplitio" target="_blank" rel="noopener noreferrer">huggingface.co/StemSplitio</a>):{' '}
+          <b>htdemucs_6s</b> (136 MB con «fp16weights»; separa además <b>guitarra y piano</b>: elegilo en «Un solo archivo») y <b>htdemucs_ft</b> (cuatro archivos de 166 MB,
+          «htdemucs_ft_drums», «_bass», «_other» y «_vocals»; el más fiel, pero ~4 veces más lento: elegí «HTDemucs ft» y cargá los cuatro). Es lo que dice la documentación
+          del proyecto: no están verificados acá.
         </p>
       </details>
     </>

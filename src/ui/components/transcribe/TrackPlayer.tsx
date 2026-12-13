@@ -181,7 +181,7 @@ function Loaded({
   const prepararSolista = async () => {
     if (!pistas.sep || !soloSinBase) return;
     // con el solista ya sacado de «Otros», se analiza sólo él: ahí no se cuelan el piano ni los acordes
-    const g: Ganancias = pistas.sep.solista ? { drums: 0, bass: 0, other: 0, vocals: 0, solista: 1 } : { drums: 0, bass: 0, other: 1, vocals: 1 };
+    const g: Ganancias = pistas.sep.solista ? { drums: 0, bass: 0, other: 0, vocals: 0, guitar: 0, piano: 0, solista: 1 } : { drums: 0, bass: 0, other: 1, vocals: 1, guitar: 0, piano: 0 };
     const etiqueta = `Suenan: ${[...PISTAS.filter((p) => g[p.id] > 0).map((p) => p.label), ...((g.solista ?? 0) > 0 ? ['Solista'] : [])].join(', ')}`;
     pistas.setG(g);
     if (usando !== etiqueta) await aplicarMezcla({ ...mezclar(pistas.sep, g), sampleRate: pistas.sep.sampleRate }, etiqueta);
