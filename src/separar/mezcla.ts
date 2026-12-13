@@ -43,9 +43,14 @@ export interface Separado {
   desde: number;
   pistas: Record<PistaId, Pista16>;
   info?: InfoSeparacion;
+  /** El solista sacado de «Otros» (mono, 16 bits, mismo largo que cada pista): ver `solistaDeOtros.ts`. «Otros» sigue entera; al mezclar, si hay solista, «Otros» suena sin él. */
+  solista?: { datos: Int16Array; instrumento: string };
 }
 
-export type Ganancias = Record<PistaId, number>;
+export type Ganancias = Record<PistaId, number> & {
+  /** Volumen del solista (sólo si se lo sacó de «Otros»; si no se dice, suena a 1). */
+  solista?: number;
+};
 
 export function a16(x: Float32Array): Int16Array {
   const o = new Int16Array(x.length);
@@ -67,9 +72,22 @@ export function mezclar(s: Separado, g: Ganancias): { left: Float32Array; right:
     const k = Math.max(0, g[id] ?? 0) / 32768;
     if (k === 0) continue;
     const p = s.pistas[id];
+    const sol = id === 'other' ? s.solista?.datos : undefined;
     for (let i = 0; i < p.left.length; i++) {
-      left[s.desde + i] += p.left[i] * k;
-      right[s.desde + i] += p.right[i] * k;
+      // con el solista sacado, «Otros» es lo que queda sin él: la suma de todo sigue dando el disco original
+      const q = sol ? sol[i] : 0;
+      left[s.desde + i] += (p.left[i] - q) * k;
+      right[s.desde + i] += (p.right[i] - q) * k;
+    }
+  }
+  if (s.solista) {
+    const k = Math.max(0, g.solista ?? 1) / 32768;
+    if (k > 0) {
+      const d = s.solista.datos;
+      for (let i = 0; i < d.length; i++) {
+        left[s.desde + i] += d[i] * k;
+        right[s.desde + i] += d[i] * k;
+      }
     }
   }
   let pico = 0;

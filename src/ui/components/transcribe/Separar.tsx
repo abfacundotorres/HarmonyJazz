@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { almacenSeparador, revisarArchivoModelo } from '../../../separar/modelo';
 import { mezclar, PISTAS, TODAS, type Calidad, type Ganancias, type PistaId, type Separado } from '../../../separar/mezcla';
 import { bytesPistas, borrarPistas, guardarPistas, hayLugar, leerPistas } from '../../../separar/pistas';
+import { SOLISTA_IDS, SOLISTAS, type SolistaId } from '../../../transcribe/solista';
 import { fmtTime } from '../../../transcribe/regions';
 
 const MB = (n: number) => `${Math.round(n / 1048576)} MB`;
@@ -19,10 +20,11 @@ const PRESETS: { label: string; g: Ganancias }[] = [
   { label: 'Sin bajo ni batería (para sacar notas)', g: { drums: 0, bass: 0, other: 1, vocals: 1 } },
   { label: 'Sólo bajo y batería', g: { drums: 1, bass: 1, other: 0, vocals: 0 } },
 ];
-const esTodas = (g: Ganancias) => PISTAS.every((p) => g[p.id] === 1);
+const esTodas = (g: Ganancias) => PISTAS.every((p) => g[p.id] === 1) && (g.solista ?? 1) === 1;
 /** Qué suena, en palabras; identifica la mezcla (si coincide con lo que ya suena, no se vuelve a calcular). */
 const etiquetaDe = (g: Ganancias) => {
   const a = PISTAS.filter((p) => g[p.id] > 0).map((p) => `${p.label}${g[p.id] === 1 ? '' : ` ${Math.round(g[p.id] * 100)} %`}`);
+  if (g.solista !== undefined && g.solista > 0) a.push(`Solista${g.solista === 1 ? '' : ` ${Math.round(g.solista * 100)} %`}`);
   return a.length ? `Suenan: ${a.join(', ')}` : 'Silencio';
 };
 
@@ -57,6 +59,7 @@ export function Separar({
   const cancel = useRef<AbortController | null>(null);
   const [guardadas, setGuardadas] = useState<number | null>(null);
   const [calidad, setCalidad] = useState<Calidad>('normal');
+  const [inst, setInst] = useState<SolistaId>('trompeta');
 
   // las pistas de la vez anterior (si el tema ya se separó)
   useEffect(() => {
@@ -112,6 +115,36 @@ export function Separar({
       cancel.current?.abort();
     };
   }, []);
+
+  /** Saca al solista de «Otros» (ver `solistaDeOtros.ts`) y lo guarda junto a las pistas. */
+  const sacarSolista = async () => {
+    if (!sep) return;
+    const c = new AbortController();
+    cancel.current = c;
+    setError(null);
+    setAviso(null);
+    setTrabajando({ fraccion: 0, texto: 'Buscando el tono del solista…' });
+    try {
+      const { solistaDePista } = await import('../../../separar/solistaDeOtros');
+      const o = sep.pistas.other;
+      const r = await solistaDePista(o.left, o.right, sep.sampleRate, SOLISTAS[inst], (f) => setTrabajando({ fraccion: f, texto: `Sacando al solista… ${Math.round(f * 100)} %` }), () => c.signal.aborted);
+      const nuevo: Separado = { ...sep, solista: { datos: r.datos, instrumento: inst } };
+      setSep(nuevo);
+      setG({ ...g, solista: 1 });
+      setAviso(
+        r.presencia < 0.15
+          ? 'Casi no se encontró al solista: ¿es otro instrumento, o hay un tramo largo sin solo? Probá con otro instrumento o elegí un tramo con solo.'
+          : `Listo: se encontró al solista en el ${Math.round(r.presencia * 100)} % del audio.`,
+      );
+      void guardarPistas(pistaId, nuevo).then(() => setGuardadas(bytesPistas(nuevo))).catch(() => undefined);
+    } catch (e) {
+      const m = (e as Error).message;
+      if (m === 'Cancelado.') setAviso('Cancelado.');
+      else setError(m || 'No se pudo sacar al solista.');
+    } finally {
+      setTrabajando(null);
+    }
+  };
 
   const elegirModelo = async (f: File | undefined) => {
     if (!f) return;
@@ -220,11 +253,47 @@ export function Separar({
               <small className="muted">{p.ayuda}</small>
             </div>
           ))}
+          {sep.solista && (
+            <div className="row">
+              <label className="check">
+                <input type="checkbox" checked={(g.solista ?? 1) > 0} onChange={(e) => setG({ ...g, solista: e.target.checked ? 1 : 0 })} /> <b>Solista ({SOLISTAS[sep.solista.instrumento as SolistaId]?.label ?? sep.solista.instrumento})</b>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={1.5}
+                step={0.05}
+                value={g.solista ?? 1}
+                aria-label="Volumen del solista"
+                onChange={(e) => setG({ ...g, solista: Number(e.target.value) })}
+              />
+              <small className="muted">Sacado de «Otros»: con él encendido y «Otros» también, suena todo como antes; «Otros» solo queda sin el solista.</small>
+            </div>
+          )}
           <div className="row">
+            {sep.solista && (
+              <>
+                <button onClick={() => setG({ drums: 0, bass: 0, other: 0, vocals: 0, solista: 1 })}>Sólo el solista</button>
+                <button onClick={() => setG({ ...TODAS, solista: 0 })}>Todo menos el solista (para tocar encima)</button>
+              </>
+            )}
             {PRESETS.map((p) => (
               <button key={p.label} onClick={() => setG(p.g)}>{p.label}</button>
             ))}
           </div>
+          <div className="row">
+            <label>
+              Instrumento solista{' '}
+              <select aria-label="Instrumento del solista" value={inst} onChange={(e) => setInst(e.target.value as SolistaId)}>
+                {SOLISTA_IDS.map((id) => <option key={id} value={id}>{SOLISTAS[id].label}</option>)}
+              </select>
+            </label>
+            <button onClick={() => void sacarSolista()} disabled={!!trabajando}>{sep.solista ? 'Volver a sacar al solista' : 'Sacar al solista de «Otros»'}</button>
+          </div>
+          <p className="muted small">
+            «Otros» junta piano, guitarra y vientos. Esto sigue el tono del solista (una nota a la vez) y se queda sólo con sus armónicos: no separa donde el piano toca la
+            misma nota ni los ruidos sin altura. Corre en este aparato; tarda unos segundos por minuto de audio.
+          </p>
           <p className="muted small">Lo que suena cambia al tocar una casilla o un volumen, sin parar la reproducción ni perder el loop.</p>
           {error2 && <p role="alert" style={{ color: 'var(--bad)' }}>{error2}</p>}
           {guardadas != null && (
