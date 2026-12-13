@@ -23,6 +23,13 @@ export function normRegion(a: number, b: number, duration: number): Region | nul
   return end - start >= MIN_REGION ? { start, end } : null;
 }
 
+/** Desplaza una selección entera `dt` segundos sin cambiar su largo: se frena en los extremos del audio. */
+export function moveRegion(r: Region, dt: number, duration: number): Region {
+  const len = r.end - r.start;
+  const start = clamp(r.start + dt, 0, Math.max(0, duration - len));
+  return { start, end: start + len };
+}
+
 /** Si el loop está activo y se pasó del final de la selección, a qué tiempo volver (si no, null). */
 export function loopTarget(time: number, region: Region | null, loopOn: boolean, guard = 0.02): number | null {
   if (!loopOn || !region) return null;

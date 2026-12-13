@@ -419,3 +419,46 @@ test.describe('Transcribir en el celular', () => {
     expect(await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)).toBe(true);
   });
 });
+
+test('la selección se mueve entera arrastrando desde adentro y se agranda o achica desde el borde', async ({ page }) => {
+  await openAudio(page, await makeWav({ seconds: 20 }));
+  const sel = page.locator('.selection');
+  const leer = async () => {
+    const m = /Selección:\s*([\d:.]+)\s*–\s*([\d:.]+)/.exec((await sel.innerText()).replace(/\s+/g, ' '))!;
+    return [secs(m[1]), secs(m[2])];
+  };
+  await drag(page, 0.2, 0.4);
+  const [a0, b0] = await leer();
+  const box = (await page.locator('canvas.wave').boundingBox())!;
+  const y = box.y + 60;
+  // desde adentro: se mueve todo, el largo no cambia
+  await page.mouse.move(box.x + box.width * 0.3, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, y, { steps: 6 });
+  await page.mouse.move(box.x + box.width * 0.5, y, { steps: 6 });
+  await page.mouse.up();
+  const [a1, b1] = await leer();
+  expect(a1).toBeGreaterThan(a0 + 3);
+  expect(b1 - a1).toBeCloseTo(b0 - a0, 0);
+  // del borde derecho: se agranda
+  await page.mouse.move(box.x + box.width * (b1 / 20), y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * (b1 / 20 + 0.1), y, { steps: 6 });
+  await page.mouse.up();
+  const [a2, b2] = await leer();
+  expect(a2).toBeCloseTo(a1, 0);
+  expect(b2).toBeGreaterThan(b1 + 1.5);
+  // del borde izquierdo: se achica
+  await page.mouse.move(box.x + box.width * (a2 / 20), y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * (a2 / 20 + 0.1), y, { steps: 6 });
+  await page.mouse.up();
+  const [a3, b3] = await leer();
+  expect(a3).toBeGreaterThan(a2 + 1.5);
+  expect(b3).toBeCloseTo(b2, 0);
+  // un toque adentro sin arrastrar no mueve la selección
+  await page.mouse.click(box.x + box.width * ((a3 + b3) / 40), y);
+  const [a4, b4] = await leer();
+  expect(a4).toBeCloseTo(a3, 1);
+  expect(b4).toBeCloseTo(b3, 1);
+});
