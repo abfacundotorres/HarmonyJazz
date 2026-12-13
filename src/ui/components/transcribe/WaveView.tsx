@@ -2,7 +2,7 @@ import { MutableRefObject, useEffect, useMemo, useRef, useState } from 'react';
 import type { Analysis } from '../../../transcribe/engine';
 import { Grid, gridLines, Marker } from '../../../transcribe/grid';
 import type { DetectedNote } from '../../../transcribe/pitch';
-import { clampView, fmtTime, normRegion, peakRange, Peaks, Region, View, zoomView } from '../../../transcribe/regions';
+import { clampView, fmtTime, moveRegion, normRegion, peakRange, Peaks, Region, View, zoomView } from '../../../transcribe/regions';
 import { computeSpectro, estimateRefDb, midiToRow, ROWS_PER_SEMITONE, SPEC_HI, SPEC_LO, SPEC_ROWS, SpectroImage } from '../../../transcribe/spectro';
 import { midiName, prettyAcc } from '../../../theory/notes';
 
@@ -355,6 +355,7 @@ export function WaveView(p: Props) {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<
     | { kind: 'select'; x0: number; t0: number; moved: boolean; edge: 'start' | 'end' | null }
+    | { kind: 'move'; x0: number; t0: number; moved: boolean; region: Region }
     | { kind: 'pinch'; d0: number; mid0: number; view0: View }
     | null
   >(null);
@@ -380,14 +381,39 @@ export function WaveView(p: Props) {
       const de = Math.abs(e.clientX - px(q.region.end));
       if (Math.min(ds, de) < 18) edge = ds <= de ? 'start' : 'end';
     }
+    // adentro de la selección (lejos de los bordes): se arrastra entera; un toque sin mover sigue yendo a ese punto
+    if (!edge && q.region && tAt(e.clientX) > q.region.start && tAt(e.clientX) < q.region.end) {
+      gesture.current = { kind: 'move', x0: e.clientX, t0: tAt(e.clientX), moved: false, region: q.region };
+      return;
+    }
     gesture.current = { kind: 'select', x0: e.clientX, t0: tAt(e.clientX), moved: edge !== null, edge };
   };
+  /** Cursor según lo que haría un arrastre ahí: bordes para cambiar el largo, adentro para mover. */
+  const hover = (e: React.PointerEvent) => {
+    const q = propsRef.current;
+    const cv = canvasRef.current;
+    if (!cv || !q.region || pointers.current.size) return;
+    const rect = cv.getBoundingClientRect();
+    const px = (t: number) => rect.left + ((t - q.view.start) / q.view.dur) * rect.width;
+    const near = Math.min(Math.abs(e.clientX - px(q.region.start)), Math.abs(e.clientX - px(q.region.end))) < 18;
+    const t = tAt(e.clientX);
+    cv.style.cursor = near ? 'ew-resize' : t > q.region.start && t < q.region.end ? 'grab' : '';
+  };
   const onMove = (e: React.PointerEvent) => {
-    if (!pointers.current.has(e.pointerId)) return;
+    if (!pointers.current.has(e.pointerId)) return hover(e);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const g = gesture.current;
     const q = propsRef.current;
     if (!g) return;
+    if (g.kind === 'move') {
+      if (!g.moved && Math.abs(e.clientX - g.x0) > 6) g.moved = true;
+      if (!g.moved) return;
+      const snap = q.snap ?? ((t: number) => t);
+      const len = g.region.end - g.region.start;
+      const start = snap(g.region.start + (tAt(e.clientX) - g.t0));
+      q.onRegion(moveRegion({ start, end: start + len }, 0, q.duration));
+      return;
+    }
     if (g.kind === 'pinch') {
       if (pointers.current.size < 2) return;
       const [a, b] = [...pointers.current.values()];
@@ -414,7 +440,10 @@ export function WaveView(p: Props) {
     pointers.current.delete(e.pointerId);
     const g = gesture.current;
     const q = propsRef.current;
-    if (g?.kind === 'select') {
+    if (g?.kind === 'move') {
+      if (!g.moved) q.onSeek(Math.min(Math.max(0, g.t0), q.duration));
+      gesture.current = null;
+    } else if (g?.kind === 'select') {
       if (!g.moved) q.onSeek(Math.min(Math.max(0, g.t0), q.duration));
       gesture.current = null;
     } else if (pointers.current.size < 2) gesture.current = null;
@@ -454,7 +483,7 @@ export function WaveView(p: Props) {
           pointers.current.delete(e.pointerId);
           gesture.current = null;
         }}
-        aria-label="Tocá para ir a un punto, arrastrá para seleccionar un pasaje, pellizcá para acercar"
+        aria-label="Tocá para ir a un punto, arrastrá para seleccionar un pasaje, arrastrá la selección para moverla o sus bordes para cambiar el largo, pellizcá para acercar"
       />
       <Overview p={p} gain={gain} />
     </div>

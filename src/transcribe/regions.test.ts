@@ -75,3 +75,15 @@ describe('picos', () => {
     expect(peakRange(p, 1.4, 1.6)[0]).toBeCloseTo(-0.8);
   });
 });
+
+describe('moveRegion', () => {
+  it('desplaza la selección entera conservando el largo', async () => {
+    const { moveRegion } = await import('./regions');
+    expect(moveRegion({ start: 2, end: 5 }, 1.5, 20)).toEqual({ start: 3.5, end: 6.5 });
+  });
+  it('se frena en el principio y en el final del audio', async () => {
+    const { moveRegion } = await import('./regions');
+    expect(moveRegion({ start: 2, end: 5 }, -10, 20)).toEqual({ start: 0, end: 3 });
+    expect(moveRegion({ start: 2, end: 5 }, 100, 20)).toEqual({ start: 17, end: 20 });
+  });
+});
