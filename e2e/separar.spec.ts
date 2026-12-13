@@ -41,6 +41,13 @@ test('separar instrumentos: elegir el modelo, separar, elegir qué suena y volve
   if (!(await panel.evaluate((e: HTMLDetailsElement) => e.open))) await panel.locator('summary').first().click();
   await expect(panel.getByText('Suenan: Otros, Voz')).toBeVisible();
   expect(await onda!.evaluate((e) => e.isConnected)).toBe(true);
+  // el solista sacado de «Otros»: aparece su volumen y los atajos
+  await panel.getByRole('button', { name: /Sacar al solista de «Otros»/ }).click();
+  await expect(panel.getByRole('slider', { name: 'Volumen del solista' })).toBeVisible({ timeout: 120_000 });
+  await panel.getByRole('button', { name: 'Sólo el solista' }).click();
+  await expect(panel.getByText('Suenan: Solista')).toBeVisible({ timeout: 60_000 });
+  await panel.getByRole('button', { name: /Todo menos el solista/ }).click();
+  await expect(panel.getByText(/Suenan: Batería, Bajo, Otros, Voz/)).toBeVisible({ timeout: 60_000 });
   // las pistas quedan guardadas: al recargar el tema se reabre solo y ya está separado
   await page.reload();
   await page.waitForSelector('canvas.wave');

@@ -123,6 +123,9 @@ export function Credits() {
           <b> HTDemucs</b> (Meta, licencia MIT). El modelo <b>no viene con la app</b>: lo elige el usuario y queda sólo en su navegador; todo corre en el aparato y el audio no
           se envía a ningún lado.
         </p>
+        <p>
+          «Sacar al solista de «Otros»» es código propio (sin modelo extra): sigue el tono del solista y deja pasar sólo sus armónicos. Funciona mejor con un solista claro y se confunde si otro instrumento toca la misma nota.
+        </p>
       </Plegable>
 
       <Plegable titulo="Tipografía">

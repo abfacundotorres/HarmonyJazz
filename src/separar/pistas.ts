@@ -31,7 +31,7 @@ async function con<T>(modo: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
   }
 }
 
-export const bytesPistas = (s: Separado) => PISTA_IDS.reduce((n, id) => n + s.pistas[id].left.byteLength + s.pistas[id].right.byteLength, 0);
+export const bytesPistas = (s: Separado) => PISTA_IDS.reduce((n, id) => n + s.pistas[id].left.byteLength + s.pistas[id].right.byteLength, 0) + (s.solista?.datos.byteLength ?? 0);
 
 /** ¿Hay lugar? Sin la API de cuota se intenta igual (si falla, se avisa). */
 export async function hayLugar(bytes: number): Promise<boolean> {
@@ -55,6 +55,8 @@ export async function leerPistas(id: string): Promise<Separado | null> {
       const x = r.pistas[p];
       if (!x || !(x.left instanceof Int16Array) || !(x.right instanceof Int16Array)) return null;
     }
+    const sol = (r as Separado).solista;
+    if (sol && !(sol.datos instanceof Int16Array)) delete (r as Partial<Separado>).solista;
     return r as Separado;
   } catch {
     return null;

@@ -22,6 +22,14 @@ describe('mezcla de pistas', () => {
     expect(m.ganancia).toBeLessThan(1);
     expect(Math.max(...m.left)).toBeLessThanOrEqual(1);
   });
+  it('con solista: todo encendido sigue sumando el original y «otros» pierde al solista', () => {
+    const c = { ...sep(), solista: { datos: a16(new Float32Array([0.1, 0.1, 0.1])), instrumento: 'trompeta' } };
+    expect(mezclar(c, TODAS).left[1]).toBeCloseTo(1, 3);
+    const sinSol = mezclar(c, { ...TODAS, solista: 0 });
+    expect(sinSol.left[1]).toBeCloseTo(0.9, 3);
+    const soloSol = mezclar(c, { drums: 0, bass: 0, other: 0, vocals: 0, solista: 1 });
+    expect(soloSol.left[1]).toBeCloseTo(0.1, 3);
+  });
   it('todas apagadas dan silencio', () => {
     const m = mezclar(sep(), { drums: 0, bass: 0, other: 0, vocals: 0 });
     expect(Math.max(...m.left)).toBe(0);
