@@ -12,7 +12,7 @@ import { Pendulum } from '../components/Pendulum';
 interface MetroState {
   tempo: number;
   beats: number;
-  sub: 1 | 2 | 3 | 4;
+  sub: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   sound: VoiceId;
   custom: SoundParams;
   accent: boolean;
@@ -108,6 +108,9 @@ export function Metronome() {
               <option value={2}>Corcheas</option>
               <option value={3}>Tresillos</option>
               <option value={4}>Semicorcheas</option>
+              <option value={5}>Quintillas (5 por pulso)</option>
+              <option value={6}>Sextillas (6 por pulso)</option>
+              <option value={7}>Septillas (7 por pulso)</option>
             </select>
           </label>
           <label>Sonido

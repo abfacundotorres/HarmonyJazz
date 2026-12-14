@@ -34,6 +34,16 @@ test.describe('metrónomo', () => {
     await expect(page.getByLabel('Subdivisión')).toHaveValue('3');
   });
 
+  test('quintillas, sextillas y septillas se eligen y se recuerdan', async ({ page }) => {
+    await page.goto('/#/metronomo');
+    await page.getByLabel('Subdivisión').selectOption('5');
+    await expect(page.getByLabel('Subdivisión')).toHaveValue('5');
+    await page.reload();
+    await expect(page.getByLabel('Subdivisión')).toHaveValue('5');
+    await page.getByLabel('Subdivisión').selectOption('7');
+    await expect(page.getByLabel('Subdivisión')).toHaveValue('7');
+  });
+
   test('la pesa del péndulo cambia el tempo con el teclado y el nombre italiano acompaña', async ({ page }) => {
     await page.goto('/#/metronomo');
     const pesa = page.getByRole('slider', { name: /Pesa del metrónomo/ });

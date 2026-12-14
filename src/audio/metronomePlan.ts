@@ -9,8 +9,8 @@ export interface MetroOpts {
   tempo: number;
   /** Pulsos por compás (1 a 12). */
   beats: number;
-  /** Subdivisión de cada pulso: 1 = nada, 2 = corcheas, 3 = tresillos, 4 = semicorcheas. */
-  sub: 1 | 2 | 3 | 4;
+  /** Subdivisión de cada pulso: 1 = nada, 2 = corcheas, 3 = tresillos, 4 = semicorcheas, 5 = quintillas, 6 = sextillas, 7 = septillas. */
+  sub: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** Acento en el primer pulso. */
   accent: boolean;
   /** Sólo los contratiempos (2 y 4 en 4/4; los pulsos pares del compás): como el pedal del hi-hat en jazz. */
