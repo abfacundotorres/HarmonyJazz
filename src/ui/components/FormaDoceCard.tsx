@@ -4,11 +4,13 @@ import { formaEnDoce } from '../../content/formaDoce';
 import { ORDENES_DOCE, type OrdenDoce } from '../../content/lickDoce';
 import { useReading } from '../hooks';
 import { usePosition } from '../usePosition';
+import { AdivinaTonalidad } from './AdivinaTonalidad';
 import { Player } from './Player';
 
 /** La forma del tema recorrida de corrido por las doce tonalidades: un coro en cada una, sin cortar. */
 export function FormaDoceCard({ id, chart, claveBase, inicio, tempo, style }: { id: string; chart: string; claveBase: string; inicio: string; tempo: number; style?: Style }) {
   const [armado, setArmado] = useState(false);
+  const [oculta, setOculta] = useState(false);
   const [orden, setOrden] = useState<OrdenDoce>('cuartas');
   const [t, setT] = useState(tempo);
   const { keyLabel } = useReading();
@@ -35,8 +37,9 @@ export function FormaDoceCard({ id, chart, claveBase, inicio, tempo, style }: { 
         </select>
       </label>
       <p role="status" aria-live="polite">
-        {sec >= 0 ? <>Ahora: <b>{keyLabel(f.claves[sec])}</b> ({sec + 1} de 12){sec < 11 ? <> · sigue {keyLabel(f.claves[sec + 1])}</> : ' · última'}</> : <>Empieza en <b>{keyLabel(f.claves[0])}</b>: {f.claves.map((k) => keyLabel(k)).join(' → ')}</>}
+        {oculta ? (sec >= 0 ? `Vuelta ${sec + 1} de 12: la tonalidad está tapada.` : 'La tonalidad está tapada: poné a sonar el recorrido.') : sec >= 0 ? <>Ahora: <b>{keyLabel(f.claves[sec])}</b> ({sec + 1} de 12){sec < 11 ? <> · sigue {keyLabel(f.claves[sec + 1])}</> : ' · última'}</> : <>Empieza en <b>{keyLabel(f.claves[0])}</b>: {f.claves.map((k) => keyLabel(k)).join(' → ')}</>}
       </p>
+      <AdivinaTonalidad actual={sec >= 0 ? f.claves[sec] : null} oculta={oculta} onOculta={setOculta} />
       <Player chart={f.chart} tempo={t} onTempo={setT} style={style} owner={owner} />
     </div>
   );

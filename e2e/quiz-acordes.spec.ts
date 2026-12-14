@@ -102,3 +102,16 @@ test('la forma del tema se puede recorrer de corrido por las 12 tonalidades', as
   await page.getByLabel('Orden').selectOption('semitonos');
   await expect(page.getByText(/Empieza en/)).toBeVisible();
 });
+
+test('la forma recorrida admite adivinar la tonalidad de oído', async ({ page }) => {
+  await page.addInitScript((t) => localStorage.setItem('harmonyjazz:library', JSON.stringify({ tunes: [t] })), TEMA);
+  await page.goto('/#/playalong?p=u:quizfake');
+  await page.waitForSelector('.board');
+  await abrirEstudio(page);
+  const cabecera = page.getByRole('heading', { name: 'Recorrer las 12 tonalidades de corrido' });
+  await cabecera.click();
+  if (!(await page.getByRole('button', { name: 'Armar el recorrido' }).isVisible())) await cabecera.click();
+  await page.getByRole('button', { name: 'Armar el recorrido' }).click();
+  await page.getByLabel('Ocultar la tonalidad y adivinarla de oído').check();
+  await expect(page.getByText(/Poné a sonar el recorrido/).first()).toBeVisible();
+});
