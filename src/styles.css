@@ -1525,3 +1525,14 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .corpus .tabla-sm th, .corpus .tabla-sm td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
 .corpus .tabla-sm thead th { color: var(--muted); font-weight: 600; }
 .corpus-stats summary { cursor: pointer; font-weight: 600; margin-top: 8px; }
+
+/* Impresión / PDF: sólo el contenido (título, partitura, grilla, notas), en blanco y negro y sin controles. */
+@media print {
+  :root, body { background: #fff !important; color: #000 !important; }
+  header.top, .updatebar, .barra-flotante, .player, .no-imprimir, button, select, input, textarea, .pad, .keys, summary::marker, .sr { display: none !important; }
+  .card, .plegable { box-shadow: none !important; border: 0 !important; background: #fff !important; break-inside: avoid; }
+  .muted, .small { color: #333 !important; }
+  svg { max-width: 100% !important; }
+  a { color: #000 !important; text-decoration: none !important; }
+  details:not([open]) > :not(summary) { display: none; }
+}
