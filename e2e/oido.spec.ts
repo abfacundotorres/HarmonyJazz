@@ -168,3 +168,17 @@ test.describe('el oído en el repaso', () => {
     await expect(page.locator('#repaso')).toContainText('Hace 5 días que no practicás el oído');
   });
 });
+
+test('dictado de frases reales: suena una frase, se escribe y se corrige', async ({ page }) => {
+  await page.goto('/#/oido');
+  const sec = page.getByRole('heading', { name: 'Dictado de frases reales' });
+  await expect(sec).toBeVisible();
+  await page.getByRole('button', { name: 'Dictar una frase' }).click();
+  await expect(page.getByRole('button', { name: 'Otra frase' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ver la frase' }).click();
+  const notas = page.getByRole('list', { name: 'La frase, nota por nota' }).getByRole('listitem');
+  expect(await notas.count()).toBeGreaterThan(3);
+  await page.getByRole('textbox').last().fill('C4 D4 E4');
+  await page.getByRole('button', { name: 'Corregir' }).click();
+  await expect(page.getByText(/de \d+ notas bien/)).toBeVisible();
+});

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../../audio/engine';
+import { DictadoFrases } from '../components/DictadoFrases';
 import {
   ALL_ITEMS, CHORD_MODE_LABEL, CHORD_SETS, type ChordMode, type ChordSet, chordId, chordQuestion, GT_DEGREES, GT_DEGREE_LABEL, type GtDegree, PROG_IDS, progId, progQuestion, DICT_DEGREES, DICT_LEN, PATRON_IDS, patronId, patronQuestion, dictadoQuestion, dictId, type DictQuestion,
   type GtQuestion, gtId, guideToneQuestion, INTERVAL_SEMIS, type IntervalMode, intervalId, intervalQuestion, MODE_LABEL, pickItem, type Question, rate, record, type EarStats,
@@ -338,6 +339,7 @@ export function Ear() {
           ))
         )}
       </section>
+      <DictadoFrases />
     </div>
   );
 }
