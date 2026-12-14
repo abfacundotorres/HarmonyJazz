@@ -18,6 +18,7 @@ import { LineaGuiaTones } from '../components/LineaGuiaTones';
 import { TemasParecidos } from '../components/TemasParecidos';
 import { MapaArmonico } from '../components/MapaArmonico';
 import { QuizAcordes } from '../components/QuizAcordes';
+import { ImprimirBoton } from '../components/ImprimirBoton';
 import { PracticaTramos } from '../components/PracticaTramos';
 import { alternarFloja, flojosDentro, sumarFlojos, secciones as seccionesDe, sonados, tramoSiguiente, tramosFlojos } from '../../content/flojos';
 import type { Flojos } from '../../content/flojos';
@@ -435,6 +436,7 @@ export function PlayAlong() {
         {selected.listen && <p className="muted small">Escuchá: {selected.listen.join(' · ')}</p>}
         <div className="acciones">
           <button onClick={() => setAtril(true)}>Modo atril (pantalla grande)</button>
+          <ImprimirBoton texto="Imprimir la grilla / PDF" />
           <button className={esEstudio ? 'on' : ''} aria-pressed={esEstudio} onClick={() => setTemaEstudio((t) => (esEstudio ? { patron: t.patron } : { ...t, id: selected.id }))}>
             {esEstudio ? 'Es tu tema en estudio · dejar de estudiarlo' : 'Estudiar este tema ahora'}
           </button>

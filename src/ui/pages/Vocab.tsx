@@ -17,6 +17,7 @@ import { fraseRealById } from '../../content/vocabularioReal';
 import { fraseArbanById } from '../../content/arban';
 import { fraseCitadaById } from '../../content/frasesCitadas';
 import { FrasesCitadas } from '../components/FrasesCitadas';
+import { ImprimirBoton } from '../components/ImprimirBoton';
 import { ArbanEstudios } from '../components/ArbanEstudios';
 
 const LEVELS: LickLevel[] = ['Esencial', 'Intermedio', 'Avanzado'];
@@ -248,6 +249,7 @@ function LickCard({ lick, initialKey }: { lick: Lick; initialKey: string | null 
     <section className="card">
       <h3>Tocarla en las 12 tonalidades, de corrido</h3>
       <p className="muted small">La grilla suena sin parar y la frase pasa por las doce tonalidades, una detrás de otra; no hace falta tocar nada entre tonalidad y tonalidad.</p>
+      <ImprimirBoton texto="Imprimir la frase / PDF" />
       <button aria-expanded={doce} onClick={() => setDoce(!doce)}>{doce ? 'Ocultar' : 'Armar el recorrido'}</button>
       {doce && <LickDoceCard lick={lick} inicio={key} />}
     </section>

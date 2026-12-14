@@ -47,3 +47,13 @@ test('una frase se puede armar de corrido en las 12 tonalidades', async ({ page 
   await page.getByLabel('Vueltas por tonalidad').selectOption('1');
   await expect(page.locator('svg').first()).toBeVisible();
 });
+
+test('al imprimir una frase salen la partitura y el título, sin botones ni reproductor', async ({ page }) => {
+  await page.goto('/#/vocabulario/arb-48');
+  await expect(page.getByRole('button', { name: /Imprimir la frase/ })).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('header.top')).toBeHidden();
+  await expect(page.locator('.player').first()).toBeHidden();
+  await expect(page.getByRole('button', { name: /Imprimir la frase/ })).toBeHidden();
+  await expect(page.locator('svg').first()).toBeVisible();
+});
