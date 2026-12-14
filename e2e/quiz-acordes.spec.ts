@@ -97,6 +97,7 @@ test('la forma del tema se puede recorrer de corrido por las 12 tonalidades', as
   const cabecera = page.getByRole('heading', { name: 'Recorrer las 12 tonalidades de corrido' });
   await expect(cabecera).toBeVisible();
   if (!(await page.getByLabel('Orden').isVisible())) await cabecera.click();
+  await page.getByRole('button', { name: 'Armar el recorrido' }).click();
   await expect(page.getByText(/Empieza en .* → /)).toBeVisible();
   await page.getByLabel('Orden').selectOption('semitonos');
   await expect(page.getByText(/Empieza en/)).toBeVisible();

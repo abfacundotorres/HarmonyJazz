@@ -8,6 +8,7 @@ import { Player } from './Player';
 
 /** La forma del tema recorrida de corrido por las doce tonalidades: un coro en cada una, sin cortar. */
 export function FormaDoceCard({ id, chart, claveBase, inicio, tempo, style }: { id: string; chart: string; claveBase: string; inicio: string; tempo: number; style?: Style }) {
+  const [armado, setArmado] = useState(false);
   const [orden, setOrden] = useState<OrdenDoce>('cuartas');
   const [t, setT] = useState(tempo);
   const { keyLabel } = useReading();
@@ -21,6 +22,8 @@ export function FormaDoceCard({ id, chart, claveBase, inicio, tempo, style }: { 
   const owner = `forma12:${id}`;
   const pos = usePosition();
   if (!f) return null;
+  // el reproductor sólo existe una vez armado el recorrido: así no se duplican los controles de la pantalla mientras no se usa
+  if (!armado) return <div><p className="muted small">Un coro en cada tonalidad, sin parar: la grilla cambia sola al terminar cada vuelta. Sirve para llevar las mismas ideas por todo el mapa.</p><button onClick={() => setArmado(true)}>Armar el recorrido</button></div>;
   const sec = pos && pos.owner === owner && !pos.countIn && pos.bar >= 0 ? Math.min(11, Math.floor(pos.bar / f.compasesPorClave)) : -1;
   return (
     <div>
