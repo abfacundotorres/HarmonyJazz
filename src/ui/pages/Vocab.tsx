@@ -3,14 +3,15 @@ import { lickEnDoce, ORDENES_DOCE, type OrdenDoce } from '../../content/lickDoce
 import { Lick, lickInKey, LickLevel, parseLine } from '../../content/licks';
 import { takePhraseDraft } from '../../content/phraseDraft';
 import { buildPhrase, MAX_PHRASES, newPhraseId, PhraseInput, PhraseLibrary, Reading, validatePhrase } from '../../content/phrases';
-import { toAbc } from '../../exercises/abc';
+import { toAbc, toAbcMap } from '../../exercises/abc';
 import { concertRange, usePersistent } from '../../state/storage';
 import { CONCERT_KEYS, parseChart } from '../../theory/chart';
 import { BB_TRUMPET, INTERVAL } from '../../theory/notes';
 import { ExerciseCard } from '../components/ExerciseCard';
 import { Notation } from '../components/Notation';
 import { NotePad } from '../components/NotePad';
-import { useReading, useRoute, useSettings } from '../hooks';
+import { useMark, useMastery, useReading, useRoute, useSettings } from '../hooks';
+import { Player } from '../components/Player';
 import { usePosition } from '../usePosition';
 import { CorpusReal } from '../components/CorpusReal';
 import { fraseRealById } from '../../content/vocabularioReal';
@@ -259,14 +260,29 @@ function LickCard({ lick, initialKey }: { lick: Lick; initialKey: string | null 
 
 function LickDoceCard({ lick, inicio }: { lick: Lick; inicio: string }) {
   const [settings] = useSettings();
-  const { keyLabel } = useReading();
+  const { keyLabel, iv } = useReading();
+  const [mastery] = useMastery();
+  const markDone = useMark();
   const [orden, setOrden] = useState<OrdenDoce>('cuartas');
   const [vueltas, setVueltas] = useState(2);
-  const d = useMemo(() => lickEnDoce(lick, inicio, orden, vueltas, concertRange(settings.register)), [lick, inicio, orden, vueltas, settings.register]);
+  const [tempo, setTempo] = useState(lick.tempo ?? 130);
+  const rango = concertRange(settings.register);
+  const d = useMemo(() => lickEnDoce(lick, inicio, orden, vueltas, rango), [lick, inicio, orden, vueltas, rango]);
   const mode = lick.mode ?? (/m7b5|m6/.test(lick.chart) ? 'minor' : 'major');
   const id = `lick12:${lick.id}`;
   const pos = usePosition();
   const sec = pos && pos.owner === id && !pos.countIn && pos.bar >= 0 ? Math.min(11, Math.floor(pos.bar / d.compasesPorClave)) : -1;
+  // la última tonalidad que sonó se recuerda al parar, para poder marcarla como limpia
+  const [ultima, setUltima] = useState(0);
+  useEffect(() => {
+    if (sec >= 0) setUltima(sec);
+  }, [sec]);
+  const claveAhora = d.claves[sec >= 0 ? sec : Math.min(ultima, 11)];
+  const hechas: Record<string, number> = mastery[`lick:${lick.id}`] ?? {};
+  // la frase en la tonalidad que suena: su partitura es la de una sola vuelta (doce partituras de corrido no se leen)
+  const uno = useMemo(() => lickInKey(lick, claveAhora, rango), [lick, claveAhora, rango]);
+  const { abc } = useMemo(() => toAbcMap(uno.chart, uno.notes, { transpose: iv, key: claveAhora, mode, barsPerLine: 4 }), [uno, iv, claveAhora, mode]);
+  const hechasN = d.claves.filter((k) => hechas[k]).length;
   return (
     <>
       <div className="row">
@@ -286,7 +302,22 @@ function LickDoceCard({ lick, inicio }: { lick: Lick; inicio: string }) {
       <p role="status" aria-live="polite">
         {sec >= 0 ? <>Ahora: <b>{keyLabel(d.claves[sec])}</b> ({sec + 1} de 12){sec < 11 ? <> · sigue {keyLabel(d.claves[sec + 1])}</> : ' · última'}</> : <>Empieza en <b>{keyLabel(d.claves[0])}</b>: {d.claves.map((k) => keyLabel(k)).join(' → ')}</>}
       </p>
-      <ExerciseCard id={id} title={`${lick.name} · las 12 tonalidades`} chart={d.chart} notes={d.notes} keyValue={null} mode={mode} tempo={lick.tempo ?? 130} />
+      <ul className="keys" aria-label="Las doce tonalidades de este recorrido">
+        {d.claves.map((k, i) => (
+          <li key={k} className={`key ${hechas[k] ? 'done' : ''} ${i === sec ? 'on' : ''}`} aria-current={i === sec ? 'true' : undefined}>
+            {keyLabel(k)}
+            {hechas[k] ? <small>{hechas[k]}</small> : null}
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">{hechasN}/12 tonalidades dominadas (el mismo registro de «salió limpio» de la frase, con su mejor tempo).</p>
+      <Notation abc={abc} />
+      <Player chart={d.chart} tempo={tempo} onTempo={setTempo} melody={d.notes} allowMelody owner={id} />
+      <div className="row">
+        <button className="primary" onClick={() => markDone(`lick:${lick.id}`, claveAhora, tempo)}>
+          ✓ Salió limpio en {keyLabel(claveAhora)} a {tempo} bpm
+        </button>
+      </div>
     </>
   );
 }

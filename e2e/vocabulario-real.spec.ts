@@ -41,9 +41,13 @@ test('una frase se puede armar de corrido en las 12 tonalidades', async ({ page 
   await page.goto('/#/vocabulario/arb-48');
   await page.getByRole('button', { name: 'Armar el recorrido' }).click();
   await expect(page.getByText(/Empieza en .*C → F/)).toBeVisible();
-  await expect(page.getByRole('heading', { name: /las 12 tonalidades/ })).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: /las 12 tonalidades/ })).toHaveCount(1);
   await page.getByLabel('Orden').selectOption('semitonos');
   await expect(page.getByText(/D → E♭ → E/)).toBeVisible();
+  await expect(page.getByRole('list', { name: /doce tonalidades de este recorrido/ }).getByRole('listitem')).toHaveCount(12);
+  await expect(page.getByText(/0\/12 tonalidades dominadas \(el mismo/)).toBeVisible();
+  await page.getByRole('button', { name: /Salió limpio en/ }).click();
+  await expect(page.getByText(/1\/12 tonalidades dominadas \(el mismo/)).toBeVisible();
   await page.getByLabel('Vueltas por tonalidad').selectOption('1');
   await expect(page.locator('svg').first()).toBeVisible();
 });

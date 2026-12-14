@@ -412,6 +412,8 @@ textarea { width: 100%; font-family: ui-monospace, monospace; cursor: text; }
 
 /* teclas de tonalidad */
 .keys { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin: 10px 0 4px; }
+ul.keys { list-style: none; padding: 0; }
+ul.keys .key { border: 1px solid var(--line, #8884); border-radius: 6px; }
 .key { padding: .4em 0; text-align: center; position: relative; font-weight: 600; }
 .key.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .key.done::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
