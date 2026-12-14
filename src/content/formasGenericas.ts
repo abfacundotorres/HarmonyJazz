@@ -220,6 +220,54 @@ export const FORMAS_GENERICAS: Progression[] = [
     notes: 'El ♭II7 (B♭7) en lugar del V7: resuelve a la tónica menor por semitono. Escuchá cómo suena la caída por semitono (B♭7→Am7) frente al V7 clásico (E7→Am7).',
   }),
 
+  F({
+    id: 'rhythm-ab', name: 'Rhythm changes en A♭', key: 'Ab', tempo: 180, style: 'swing',
+    chart:
+      'Abmaj7 F7 | Bbm7 Eb7 | Cm7 F7 | Bbm7 Eb7 | Ebm7 Ab7 | Dbmaj7 Gb7 | Cm7 F7 | Bbm7 Eb7 | ' +
+      'Abmaj7 F7 | Bbm7 Eb7 | Cm7 F7 | Bbm7 Eb7 | Ebm7 Ab7 | Dbmaj7 Gb7 | Bbm7 Eb7 | Ab6 | ' +
+      'C7 | C7 | F7 | F7 | Bb7 | Bb7 | Eb7 | Eb7 | ' +
+      'Abmaj7 F7 | Bbm7 Eb7 | Cm7 F7 | Bbm7 Eb7 | Ebm7 Ab7 | Dbmaj7 Gb7 | Bbm7 Eb7 | Ab6',
+    notes: 'La misma AABA de 32 compases en A♭ (F en la trompeta): obliga a pensar la forma por funciones y no por la tonalidad de siempre.',
+  }),
+  F({
+    id: 'rhythm-g', name: 'Rhythm changes en G', key: 'G', tempo: 200, style: 'swing',
+    chart:
+      'Gmaj7 E7b9 | Am7 D7 | Bm7 E7b9 | Am7 D7 | Dm7 G7 | Cmaj7 F7 | Bm7 E7b9 | Am7 D7 | ' +
+      'Gmaj7 E7b9 | Am7 D7 | Bm7 E7b9 | Am7 D7 | Dm7 G7 | Cmaj7 F7 | Am7 D7 | G6 | ' +
+      'B7 | B7 | E7 | E7 | A7 | A7 | D7 | D7 | ' +
+      'Gmaj7 E7b9 | Am7 D7 | Bm7 E7b9 | Am7 D7 | Dm7 G7 | Cmaj7 F7 | Am7 D7 | G6',
+    notes: 'AABA en G (A en la trompeta). El puente baja por dominantes de a una cuarta: B7, E7, A7, D7.',
+  }),
+  F({
+    id: 'blues-bebop-f', name: 'Blues bebop en F (12 compases)', key: 'F', tempo: 200, style: 'swing',
+    chart: 'F7 | Bb7 Bdim7 | F7 Cm7 | F7 | Bb7 | Bdim7 | F7 D7 | Gm7 C7 | Gm7 | C7 | F7 D7 | Gm7 C7',
+    notes: 'Blues de 12 compases con la armonía de movimiento constante: el IV7 con su disminuido, el VI7 que lleva al ii–V, y el turnaround. Pensá las líneas de tonos guía entre acorde y acorde.',
+  }),
+
+  // ───── Cambios tipo Coltrane (ciclos de terceras mayores) ─────
+  F({
+    id: 'coltrane-descendente', name: 'Ciclo de terceras mayores, descendente (C, A♭, E; 8 compases)', key: 'C', tempo: 170, style: 'swing',
+    chart: 'Cmaj7 | Bbm7 Eb7 | Abmaj7 | F#m7 B7 | Emaj7 | Dm7 G7 | Cmaj7 | %',
+    notes: 'Tres centros tonales a distancia de tercera mayor (C, A♭, E). Cada uno llega con su ii–V. Practicá una sola idea melódica que se mueva sin tropezar entre los tres centros.',
+  }),
+  F({
+    id: 'coltrane-ascendente', name: 'Ciclo de terceras mayores, ascendente (C, E, A♭; 8 compases)', key: 'C', tempo: 170, style: 'swing',
+    chart: 'Cmaj7 | F#m7 B7 | Emaj7 | Bbm7 Eb7 | Abmaj7 | Dm7 G7 | Cmaj7 | %',
+    notes: 'El mismo sistema de tres centros pero en sentido contrario: sube de tercera mayor. Es otra dirección de la misma idea, y las líneas aprendidas descendiendo no sirven al revés.',
+  }),
+  F({
+    id: 'coltrane-dominantes', name: 'Ciclo de terceras mayores con dominantes (C, A♭, E; 4 compases)', key: 'C', tempo: 220, style: 'swing',
+    chart: 'Cmaj7 Eb7 | Abmaj7 B7 | Emaj7 G7 | Cmaj7',
+    notes: 'La versión rápida: sólo un dominante entre centro y centro (E♭7, B7, G7), uno por compás. Es la forma más densa; empezá a la mitad del tempo.',
+  }),
+  F({
+    id: 'coltrane-doble', name: 'Ciclo de terceras mayores en las dos direcciones (16 compases)', key: 'C', tempo: 160, style: 'swing',
+    chart:
+      'Cmaj7 | Bbm7 Eb7 | Abmaj7 | F#m7 B7 | Emaj7 | Dm7 G7 | Cmaj7 | % | ' +
+      'Cmaj7 | F#m7 B7 | Emaj7 | Bbm7 Eb7 | Abmaj7 | Dm7 G7 | Cmaj7 | %',
+    notes: 'Ocho compases descendiendo y ocho subiendo. Sirve para pasar de un sentido al otro sin cortar el discurso.',
+  }),
+
   // ───── Modales ─────
   F({
     id: 'modal-16', name: 'Modal de 16 compases (D dórico / E♭ dórico)', key: 'D', mode: 'minor', tempo: 150, style: 'swing',

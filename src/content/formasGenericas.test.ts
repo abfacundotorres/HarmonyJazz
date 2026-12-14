@@ -14,5 +14,5 @@ describe('formas genéricas', () => {
       expect(c.bars, f.id).toBeGreaterThanOrEqual(4);
     }
   });
-  it('hay al menos 30', () => expect(FORMAS_GENERICAS.length).toBeGreaterThanOrEqual(30));
+  it('hay al menos 40', () => expect(FORMAS_GENERICAS.length).toBeGreaterThanOrEqual(40));
 });
