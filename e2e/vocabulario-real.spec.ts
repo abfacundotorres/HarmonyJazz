@@ -61,3 +61,16 @@ test('al imprimir una frase salen la partitura y el título, sin botones ni repr
   await expect(page.getByRole('button', { name: /Imprimir la frase/ })).toBeHidden();
   await expect(page.locator('svg').first()).toBeVisible();
 });
+
+test('«¿en qué tonalidad estamos?»: con la tonalidad tapada no se ve la partitura ni los nombres, y se puede elegir', async ({ page }) => {
+  await page.goto('/#/vocabulario/arb-48');
+  await page.getByRole('button', { name: 'Armar el recorrido' }).click();
+  await page.getByLabel('Ocultar la tonalidad y adivinarla de oído').check();
+  await expect(page.getByText(/La tonalidad está tapada/)).toBeVisible();
+  await expect(page.getByRole('list', { name: /doce tonalidades de este recorrido/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Salió limpio en/ })).toHaveCount(0);
+  // sin sonar, no se puede elegir
+  await expect(page.getByRole('group', { name: '¿En qué tonalidad estamos?' }).getByRole('button').first()).toBeDisabled();
+  await page.getByLabel('Ocultar la tonalidad y adivinarla de oído').uncheck();
+  await expect(page.getByRole('list', { name: /doce tonalidades de este recorrido/ })).toBeVisible();
+});

@@ -12,6 +12,7 @@ import { Notation } from '../components/Notation';
 import { NotePad } from '../components/NotePad';
 import { useMark, useMastery, useReading, useRoute, useSettings } from '../hooks';
 import { Player } from '../components/Player';
+import { AdivinaTonalidad } from '../components/AdivinaTonalidad';
 import { usePosition } from '../usePosition';
 import { CorpusReal } from '../components/CorpusReal';
 import { fraseRealById } from '../../content/vocabularioReal';
@@ -265,6 +266,7 @@ function LickDoceCard({ lick, inicio }: { lick: Lick; inicio: string }) {
   const markDone = useMark();
   const [orden, setOrden] = useState<OrdenDoce>('cuartas');
   const [vueltas, setVueltas] = useState(2);
+  const [oculta, setOculta] = useState(false);
   const [tempo, setTempo] = useState(lick.tempo ?? 130);
   const rango = concertRange(settings.register);
   const d = useMemo(() => lickEnDoce(lick, inicio, orden, vueltas, rango), [lick, inicio, orden, vueltas, rango]);
@@ -300,24 +302,27 @@ function LickDoceCard({ lick, inicio }: { lick: Lick; inicio: string }) {
         </label>
       </div>
       <p role="status" aria-live="polite">
-        {sec >= 0 ? <>Ahora: <b>{keyLabel(d.claves[sec])}</b> ({sec + 1} de 12){sec < 11 ? <> · sigue {keyLabel(d.claves[sec + 1])}</> : ' · última'}</> : <>Empieza en <b>{keyLabel(d.claves[0])}</b>: {d.claves.map((k) => keyLabel(k)).join(' → ')}</>}
+        {oculta ? (sec >= 0 ? `Tonalidad ${sec + 1} de 12: está tapada.` : 'La tonalidad está tapada: poné a sonar el recorrido.') : sec >= 0 ? <>Ahora: <b>{keyLabel(d.claves[sec])}</b> ({sec + 1} de 12){sec < 11 ? <> · sigue {keyLabel(d.claves[sec + 1])}</> : ' · última'}</> : <>Empieza en <b>{keyLabel(d.claves[0])}</b>: {d.claves.map((k) => keyLabel(k)).join(' → ')}</>}
       </p>
-      <ul className="keys" aria-label="Las doce tonalidades de este recorrido">
+      <AdivinaTonalidad actual={sec >= 0 ? d.claves[sec] : null} oculta={oculta} onOculta={setOculta} />
+      {!oculta && <ul className="keys" aria-label="Las doce tonalidades de este recorrido">
         {d.claves.map((k, i) => (
           <li key={k} className={`key ${hechas[k] ? 'done' : ''} ${i === sec ? 'on' : ''}`} aria-current={i === sec ? 'true' : undefined}>
             {keyLabel(k)}
             {hechas[k] ? <small>{hechas[k]}</small> : null}
           </li>
         ))}
-      </ul>
+      </ul>}
       <p className="muted small">{hechasN}/12 tonalidades dominadas (el mismo registro de «salió limpio» de la frase, con su mejor tempo).</p>
-      <Notation abc={abc} />
+      {!oculta && <Notation abc={abc} />}
       <Player chart={d.chart} tempo={tempo} onTempo={setTempo} melody={d.notes} allowMelody owner={id} />
-      <div className="row">
-        <button className="primary" onClick={() => markDone(`lick:${lick.id}`, claveAhora, tempo)}>
-          ✓ Salió limpio en {keyLabel(claveAhora)} a {tempo} bpm
-        </button>
-      </div>
+      {!oculta && (
+        <div className="row">
+          <button className="primary" onClick={() => markDone(`lick:${lick.id}`, claveAhora, tempo)}>
+            ✓ Salió limpio en {keyLabel(claveAhora)} a {tempo} bpm
+          </button>
+        </div>
+      )}
     </>
   );
 }
