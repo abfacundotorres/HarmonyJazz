@@ -1,0 +1,96 @@
+import type { Lick } from './licks';
+
+/**
+ * Técnica de trompeta: ejercicios de flexibilidad (ligaduras por armónicos), registro y rutina de calentamiento.
+ * Los patrones están escritos en concierto sobre una raíz de referencia (C) y la app los lleva a las doce raíces.
+ */
+export interface PatronFlex {
+  id: string;
+  nombre: string;
+  ayuda: string;
+  chart: string;
+  line: string;
+}
+
+export const PATRONES_FLEX: PatronFlex[] = [
+  {
+    id: 'dos', nombre: 'Dos notas: fundamental y quinta', chart: 'C7',
+    line: 'C4 G4 C4 G4 C4 G4 C4 G4',
+    ayuda: 'Ligá todo con el aire y la lengua suave: el cambio lo hace la embocadura, no el pistón. Cuidá que la nota de llegada no se aplaste.',
+  },
+  {
+    id: 'tres', nombre: 'Tres notas: arpegio de la serie', chart: 'C7',
+    line: 'C4 G4 C5 E5 C5 G4 C4 r',
+    ayuda: 'Fundamental, quinta, octava y tercera de la serie, ida y vuelta sin cortar el aire. La tercera de la serie sale algo baja: se corrige con los labios.',
+  },
+  {
+    id: 'cinco', nombre: 'Cinco notas, ida y vuelta (dos compases)', chart: 'C7 | C7',
+    line: 'C4 G4 C5 E5 G5 E5 C5 G4 C4 G4 C5 E5 G5 E5 C5 G4',
+    ayuda: 'La serie completa hasta la quinta del registro agudo. Si la última nota no sale, bajá el tempo y no apretes: subí cuando salga limpia.',
+  },
+  {
+    id: 'octavas', nombre: 'Saltos de octava ligados', chart: 'C7',
+    line: 'C4 C5 C4 C5 G4 G5 G4 G5',
+    ayuda: 'Octavas ligadas sobre la fundamental y la quinta. Pensá la nota de llegada antes de saltar.',
+  },
+];
+
+export const flexLick = (p: PatronFlex): Lick => ({ id: `flex-${p.id}`, name: p.nombre, key: 'C', mode: 'major', tempo: 70, chart: p.chart, line: p.line, idea: p.ayuda });
+
+/** Un paso de la rutina de calentamiento. */
+export interface PasoRutina {
+  id: string;
+  titulo: string;
+  minutos: number;
+  que: string;
+  href: string;
+}
+
+const BASE: { id: string; titulo: string; peso: number; que: string; href: string }[] = [
+  { id: 'respirar', titulo: 'Respiración y buzzing', peso: 10, que: 'Aire largo y relajado; zumbido de labios sin boquilla y con ella, sin presionar.', href: '#/tecnica' },
+  { id: 'largas', titulo: 'Notas largas', peso: 20, que: 'Notas sostenidas y parejas en el registro medio; el afinador te muestra cuánto se mueven.', href: '#/escucha' },
+  { id: 'flex', titulo: 'Flexibilidad', peso: 25, que: 'Ligaduras por armónicos, despacio y sin forzar.', href: '#/tecnica' },
+  { id: 'escalas', titulo: 'Escalas', peso: 20, que: 'Una escala en las doce tonalidades, o la que toque hoy.', href: '#/escalas' },
+  { id: 'frase', titulo: 'Una frase por las 12 tonalidades', peso: 25, que: 'Una frase del Vocabulario por las doce, de corrido.', href: '#/vocabulario' },
+];
+
+/** La rutina para `minutos` minutos (de 5 a 60): cada paso lleva su parte, sin pasos de menos de un minuto y sumando justo el total. */
+export function rutina(minutos: number): PasoRutina[] {
+  const total = Math.max(5, Math.min(60, Math.round(minutos)));
+  const pesos = BASE.reduce((a, b) => a + b.peso, 0);
+  const min = BASE.map((b) => Math.max(1, Math.floor((total * b.peso) / pesos)));
+  let falta = total - min.reduce((a, b) => a + b, 0);
+  // lo que sobra o falta se reparte de a un minuto empezando por los pasos de más peso
+  const orden = BASE.map((_, i) => i).sort((a, b) => BASE[b].peso - BASE[a].peso);
+  for (let k = 0; falta !== 0 && k < 1000; k++) {
+    const i = orden[k % orden.length];
+    if (falta > 0) {
+      min[i]++;
+      falta--;
+    } else if (min[i] > 1) {
+      min[i]--;
+      falta++;
+    }
+  }
+  return BASE.map((b, i) => ({ id: b.id, titulo: b.titulo, minutos: min[i], que: b.que, href: b.href }));
+}
+
+/** Registro: la nota más aguda que salió limpia cada día. */
+export interface FilaRegistro {
+  day: number;
+  midi: number;
+}
+export const MAX_FILAS_REGISTRO = 400;
+
+/** Anota la nota de hoy (si ya había una, queda la más aguda). */
+export function anotarRegistro(rows: FilaRegistro[], day: number, midi: number): FilaRegistro[] {
+  const otras = rows.filter((r) => r.day !== day);
+  const hoy = rows.find((r) => r.day === day);
+  return [...otras, { day, midi: Math.max(midi, hoy?.midi ?? 0) }].sort((a, b) => a.day - b.day).slice(-MAX_FILAS_REGISTRO);
+}
+
+/** Mejor nota de siempre y mejor de los últimos `dias` días. */
+export function resumenRegistro(rows: FilaRegistro[], hoy: number, dias = 14): { mejor: number | null; reciente: number | null } {
+  const m = (xs: FilaRegistro[]) => (xs.length ? Math.max(...xs.map((r) => r.midi)) : null);
+  return { mejor: m(rows), reciente: m(rows.filter((r) => r.day > hoy - dias)) };
+}

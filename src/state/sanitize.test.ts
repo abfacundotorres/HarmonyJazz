@@ -186,3 +186,10 @@ describe('sanitize: piano y batería', () => {
     expect(m.drums).toBeUndefined();
   });
 });
+
+describe('registro de técnica', () => {
+  it('descarta filas sin día o sin altura y recorta los valores', () => {
+    expect(sanitizeKey('registro', { rows: [{ day: 100, midi: 84.4 }, { day: 'x', midi: 80 }, { day: 5, midi: 3 }, null] })).toEqual({ rows: [{ day: 100, midi: 84 }, { day: 5, midi: 40 }] });
+    expect(sanitizeKey('registro', 'basura')).toBeNull();
+  });
+});
