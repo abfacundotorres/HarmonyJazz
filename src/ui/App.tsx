@@ -20,6 +20,7 @@ const PAGES = {
   escucha: () => import('./pages/Listen').then((m) => ({ default: m.Listen })),
   creditos: () => import('./pages/Credits').then((m) => ({ default: m.Credits })),
   mas: () => import('./pages/More').then((m) => ({ default: m.More })),
+  tecnica: () => import('./pages/Tecnica').then((m) => ({ default: m.Tecnica })),
   metronomo: () => import('./pages/Metronome').then((m) => ({ default: m.Metronome })),
   curricula: () => import('./pages/Curricula').then((m) => ({ default: m.Curricula })),
   lineas: () => import('./pages/Lineas').then((m) => ({ default: m.Lineas })),
@@ -43,6 +44,7 @@ const Repertorio = lazy(PAGES.repertorio);
 const Month = lazy(PAGES.mes);
 const PlanDelDia = lazy(PAGES.plan);
 const Metronome = lazy(PAGES.metronomo);
+const Tecnica = lazy(PAGES.tecnica);
 
 
 
@@ -131,6 +133,7 @@ export function App() {
           {page === 'oido' && <Ear />}
           {page === 'escucha' && <Listen />}
           {page === 'metronomo' && <Metronome />}
+          {page === 'tecnica' && <Tecnica />}
           {page === 'creditos' && <Credits />}
           {page === 'mas' && <More />}
         </Suspense>

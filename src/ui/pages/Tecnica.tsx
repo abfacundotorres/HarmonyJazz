@@ -1,0 +1,100 @@
+import { useMemo, useState } from 'react';
+import { flexLick, anotarRegistro, MAX_FILAS_REGISTRO, PATRONES_FLEX, resumenRegistro, rutina, type FilaRegistro } from '../../content/tecnica';
+import { lickInKey } from '../../content/licks';
+import { concertRange, usePersistent } from '../../state/storage';
+import { dayNum } from '../../state/progress';
+import { midiName, prettyAcc } from '../../theory/notes';
+import { ExerciseCard } from '../components/ExerciseCard';
+import { useReading, useSettings } from '../hooks';
+
+const MINUTOS = [5, 10, 15, 20, 30];
+// concierto: de Do5 a Do7 (en la trompeta en Si♭ se lee un tono más arriba)
+const NOTAS_REGISTRO = Array.from({ length: 25 }, (_, i) => 72 + i);
+
+/** Técnica: rutina de calentamiento a medida, flexibilidad por armónicos y registro. */
+export function Tecnica() {
+  const [settings] = useSettings();
+  const { view } = useReading();
+  const [minutos, setMinutos] = useState(10);
+  const [hechos, setHechos] = useState<Record<string, boolean>>({});
+  const pasos = useMemo(() => rutina(minutos), [minutos]);
+  const [patron, setPatron] = useState(PATRONES_FLEX[0].id);
+  const [key, setKey] = useState('C');
+  const [reg, setReg] = usePersistent<{ rows: FilaRegistro[] }>('registro', { rows: [] });
+  const [nota, setNota] = useState(84);
+  const p = PATRONES_FLEX.find((x) => x.id === patron) ?? PATRONES_FLEX[0];
+  const lick = useMemo(() => flexLick(p), [p]);
+  const { chart, notes } = useMemo(() => lickInKey(lick, key, concertRange(settings.register)), [lick, key, settings.register]);
+  const hoy = dayNum();
+  const res = resumenRegistro(reg.rows, hoy);
+  const nombre = (m: number) => prettyAcc(midiName(m + (view === 'Bb' ? 2 : 0)));
+  return (
+    <div className="page tecnica">
+      <section className="card">
+        <h2>Rutina de calentamiento</h2>
+        <p className="muted small">Elegí cuánto tiempo tenés y la app reparte los minutos entre los pasos. Es una sugerencia de orden, no un temporizador: tildá cada paso cuando lo termines.</p>
+        <label>
+          Tiempo disponible
+          <select value={minutos} onChange={(e) => { setMinutos(Number(e.target.value)); setHechos({}); }}>
+            {MINUTOS.map((m) => <option key={m} value={m}>{m} minutos</option>)}
+          </select>
+        </label>
+        <ol className="rutina">
+          {pasos.map((s) => (
+            <li key={s.id}>
+              <label className="check">
+                <input type="checkbox" checked={!!hechos[s.id]} onChange={(e) => setHechos({ ...hechos, [s.id]: e.target.checked })} /> <b>{s.titulo}</b> · {s.minutos} min
+              </label>
+              <p className="muted small">{s.que} {s.href !== '#/tecnica' && <a href={s.href}>Abrir →</a>}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="card">
+        <h2>Flexibilidad: ligaduras por armónicos</h2>
+        <p className="muted small">Cada ejercicio se toca ligado, con el mismo dedo (las notas son de la serie armónica de la fundamental elegida). Empezá lento y subí el tempo sólo cuando salga limpio.</p>
+        <label>
+          Ejercicio
+          <select value={patron} onChange={(e) => setPatron(e.target.value)}>
+            {PATRONES_FLEX.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+          </select>
+        </label>
+        <ExerciseCard
+          key={p.id}
+          id={`tecnica:${p.id}`}
+          title={p.nombre}
+          description={p.ayuda}
+          chart={chart}
+          notes={notes}
+          keyValue={key}
+          mode="major"
+          onKey={setKey}
+          tempo={lick.tempo ?? 70}
+        />
+      </section>
+
+      <section className="card">
+        <h2>Registro</h2>
+        <p className="muted small">Anotá la nota más aguda que te salió <b>limpia y sin forzar</b> hoy. Sirve para ver cómo evoluciona, no para competir con vos: un día malo no cuenta en contra.</p>
+        <label>
+          Nota más aguda de hoy ({view === 'Bb' ? 'como se lee en Si♭' : 'concierto'})
+          <select value={nota} onChange={(e) => setNota(Number(e.target.value))}>
+            {NOTAS_REGISTRO.map((m) => <option key={m} value={m}>{nombre(m)}</option>)}
+          </select>
+        </label>
+        <button className="primary" onClick={() => setReg({ rows: anotarRegistro(reg.rows, hoy, nota).slice(-MAX_FILAS_REGISTRO) })}>Anotar hoy</button>
+        <p role="status" aria-live="polite">
+          {res.mejor === null ? 'Todavía no anotaste nada.' : <>Mejor de siempre: <b>{nombre(res.mejor)}</b>{res.reciente !== null ? <> · últimos 14 días: <b>{nombre(res.reciente)}</b></> : null}.</>}
+        </p>
+        {reg.rows.length > 0 && (
+          <ul className="muted small" aria-label="Últimos registros">
+            {reg.rows.slice(-8).reverse().map((r) => (
+              <li key={r.day}>{hoy - r.day === 0 ? 'Hoy' : hoy - r.day === 1 ? 'Ayer' : `Hace ${hoy - r.day} días`}: {nombre(r.midi)}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

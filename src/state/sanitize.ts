@@ -176,6 +176,19 @@ export const sanitizeLongNotes: Sanitizer = (raw) => {
   return { rows: out };
 };
 
+/** Registro de técnica: la nota más aguda limpia de cada día (número de día y MIDI en concierto). */
+export const sanitizeRegistro: Sanitizer = (raw) => {
+  if (!isObj(raw) || !Array.isArray(raw.rows)) return null;
+  const out: { day: number; midi: number }[] = [];
+  for (const r of raw.rows.slice(-400)) {
+    if (!isObj(r)) continue;
+    const day = num(r.day, 0, 200000), midi = num(r.midi, 40, 110);
+    if (day === undefined || midi === undefined) continue;
+    out.push({ day: Math.round(day), midi: Math.round(midi) });
+  }
+  return { rows: out };
+};
+
 /** Aciertos del entrenamiento del oído: por ítem, respuestas, aciertos y último día. */
 export const sanitizeEar: Sanitizer = (raw) => {
   if (!isObj(raw)) return null;
@@ -264,6 +277,7 @@ export const SANITIZERS: Record<string, Sanitizer> = {
   editor: sanitizeEditor,
   metro: sanitizeMetro,
   longnotes: sanitizeLongNotes,
+  registro: sanitizeRegistro,
   ear: sanitizeEar,
   earset: sanitizeEarSet,
   camino: sanitizeCamino,

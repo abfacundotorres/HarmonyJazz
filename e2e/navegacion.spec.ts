@@ -13,7 +13,7 @@ test.describe('menú de pantallas', () => {
     await expect(boton).toHaveAttribute('aria-expanded', 'true');
     await expect(barra(page).getByRole('link')).toHaveText([
       'Hoy', 'Plan del día', 'Mi mes', 'Currícula', 'Progreso',
-      'Lecciones', 'Camino de líneas', 'Escalas', 'Vocabulario',
+      'Lecciones', 'Camino de líneas', 'Escalas', 'Técnica', 'Vocabulario',
       'Play-along', 'Temas', 'Metrónomo',
       'Transcribir', 'Oído', 'Afinador',
       'Ajustes', 'Créditos',
