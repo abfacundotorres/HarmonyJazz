@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { lickEnDoce, ORDENES_DOCE, type OrdenDoce } from '../../content/lickDoce';
 import { Lick, lickInKey, LickLevel, parseLine } from '../../content/licks';
 import { takePhraseDraft } from '../../content/phraseDraft';
 import { buildPhrase, MAX_PHRASES, newPhraseId, PhraseInput, PhraseLibrary, Reading, validatePhrase } from '../../content/phrases';
@@ -10,6 +11,7 @@ import { ExerciseCard } from '../components/ExerciseCard';
 import { Notation } from '../components/Notation';
 import { NotePad } from '../components/NotePad';
 import { useReading, useRoute, useSettings } from '../hooks';
+import { usePosition } from '../usePosition';
 import { CorpusReal } from '../components/CorpusReal';
 import { fraseRealById } from '../../content/vocabularioReal';
 import { fraseArbanById } from '../../content/arban';
@@ -229,7 +231,9 @@ function LickCard({ lick, initialKey }: { lick: Lick; initialKey: string | null 
   const [key, setKey] = useState(initialKey ?? lick.key);
   const { chart, notes } = useMemo(() => lickInKey(lick, key, concertRange(settings.register)), [lick, key, settings.register]);
   const mode = lick.mode ?? (/m7b5|m6/.test(lick.chart) ? 'minor' : 'major');
+  const [doce, setDoce] = useState(false);
   return (
+    <>
     <ExerciseCard
       id={`lick:${lick.id}`}
       title={lick.name}
@@ -241,5 +245,46 @@ function LickCard({ lick, initialKey }: { lick: Lick; initialKey: string | null 
       onKey={setKey}
       tempo={lick.tempo ?? 130}
     />
+    <section className="card">
+      <h3>Tocarla en las 12 tonalidades, de corrido</h3>
+      <p className="muted small">La grilla suena sin parar y la frase pasa por las doce tonalidades, una detrás de otra; no hace falta tocar nada entre tonalidad y tonalidad.</p>
+      <button aria-expanded={doce} onClick={() => setDoce(!doce)}>{doce ? 'Ocultar' : 'Armar el recorrido'}</button>
+      {doce && <LickDoceCard lick={lick} inicio={key} />}
+    </section>
+    </>
+  );
+}
+
+function LickDoceCard({ lick, inicio }: { lick: Lick; inicio: string }) {
+  const [settings] = useSettings();
+  const { keyLabel } = useReading();
+  const [orden, setOrden] = useState<OrdenDoce>('cuartas');
+  const [vueltas, setVueltas] = useState(2);
+  const d = useMemo(() => lickEnDoce(lick, inicio, orden, vueltas, concertRange(settings.register)), [lick, inicio, orden, vueltas, settings.register]);
+  const mode = lick.mode ?? (/m7b5|m6/.test(lick.chart) ? 'minor' : 'major');
+  const id = `lick12:${lick.id}`;
+  const pos = usePosition();
+  const sec = pos && pos.owner === id && !pos.countIn && pos.bar >= 0 ? Math.min(11, Math.floor(pos.bar / d.compasesPorClave)) : -1;
+  return (
+    <>
+      <div className="row">
+        <label>
+          Orden
+          <select value={orden} onChange={(e) => setOrden(e.target.value as OrdenDoce)}>
+            {ORDENES_DOCE.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </select>
+        </label>
+        <label>
+          Vueltas por tonalidad
+          <select value={vueltas} onChange={(e) => setVueltas(Number(e.target.value))}>
+            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+      </div>
+      <p role="status" aria-live="polite">
+        {sec >= 0 ? <>Ahora: <b>{keyLabel(d.claves[sec])}</b> ({sec + 1} de 12){sec < 11 ? <> · sigue {keyLabel(d.claves[sec + 1])}</> : ' · última'}</> : <>Empieza en <b>{keyLabel(d.claves[0])}</b>: {d.claves.map((k) => keyLabel(k)).join(' → ')}</>}
+      </p>
+      <ExerciseCard id={id} title={`${lick.name} · las 12 tonalidades`} chart={d.chart} notes={d.notes} keyValue={null} mode={mode} tempo={lick.tempo ?? 130} />
+    </>
   );
 }
