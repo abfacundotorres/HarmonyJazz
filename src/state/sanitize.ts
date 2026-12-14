@@ -154,7 +154,7 @@ export const sanitizeMetro: Sanitizer = (raw) => {
   const set = (k: string, v: unknown) => v !== undefined && (out[k] = v);
   set('tempo', num(raw.tempo, 20, 320));
   set('beats', num(raw.beats, 1, 12));
-  set('sub', [1, 2, 3, 4].includes(raw.sub as number) ? raw.sub : undefined);
+  set('sub', [1, 2, 3, 4, 5, 6, 7].includes(raw.sub as number) ? raw.sub : undefined);
   set('sound', oneOf(raw.sound, ['wood', 'click', 'hat', 'cowbell', 'real', 'custom'] as const));
   for (const k of ['accent', 'backbeat', 'silenceOn', 'rampOn'] as const) if (typeof raw[k] === 'boolean') out[k] = raw[k];
   for (const k of ['play', 'mute', 'step', 'every'] as const) set(k, num(raw[k], 1, 64));

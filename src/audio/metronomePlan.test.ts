@@ -30,6 +30,15 @@ describe('metrónomo: qué suena en cada compás', () => {
     expect(at({ ...base, sub: 4 }).ticks).toHaveLength(16);
     expect(at({ ...base, sub: 4 }).ticks.filter((t) => t.kind === 'sub')).toHaveLength(12);
   });
+  it('quintillas, sextillas y septillas: n golpes por pulso, parejos', () => {
+    for (const n of [5, 6, 7] as const) {
+      const t = at({ ...base, sub: n }).ticks;
+      expect(t).toHaveLength(4 * n);
+      expect(t.filter((x) => x.kind === 'sub')).toHaveLength(4 * (n - 1));
+      expect(t[1].t).toBeCloseTo(0.5 / n, 9);
+      expect(t[n].t).toBeCloseTo(0.5, 9);
+    }
+  });
   it('sólo contratiempos: en 4/4 suenan el 2 y el 4, sin acento ni subdivisiones', () => {
     const p = at({ ...base, backbeat: true, sub: 2 });
     expect(p.ticks.map((t) => [t.beat, t.kind, t.t])).toEqual([[1, 'beat', 0.5], [3, 'beat', 1.5]]);
