@@ -227,3 +227,11 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 ## Camino de líneas (paquete 2)
 - Oído → «Patrones de línea»: suena un acorde (piano) y una línea (trompeta) de `tri`, `tri1`, `cel`, `arp` o `pent` sobre un acorde mayor, menor o dominante al azar; se elige el patrón y las cinco opciones se pueden oír sobre el mismo acorde. Estadística `pt:*`; `sanitizeEarSet` acepta `pat`.
 - Camino de líneas → «Armá tu ejercicio» (`EjercicioPorAcorde.tsx`, `cartaPorAcorde` en `content/lineas.ts`): patrón × tipo de acorde (maj7, m7, 7, m7♭5) × tonalidad o «las doce» (un compás por tonalidad por el ciclo de cuartas), con partitura, play-along y «Salió limpio». Las marcas van con id `libre:patrón:tipo` (no entran al repaso ni a las matrices: sólo muestran la mejor marca ahí).
+
+## Etapa de separación, recorridos y técnica (resumen)
+- **Separar** (`src/separar/*`): solista aislado desde «Otros» (`solistaDeOtros.ts`, Viterbi + máscara armónica), modo 6 pistas (guitarra, piano) y modo «ft» (4 especialistas StemSplit, `almacenEspecialista`), reintento sin optimizaciones si el modelo da `std::bad_alloc` (`nucleo.ts crear()`). **Sin probar con modelos reales** (sin red a Hugging Face): sólo modelos de juguete en tests. Los enlaces de modelos salen de la documentación de StemSplit; los de ft drums/bass/other están inferidos.
+- En el celular la separación falló por memoria; se decidió usarla en la PC. **No hecho**: descargar los mezclas/pistas como WAV para llevarlas al celular, y botón de borrar los modelos ft.
+- **MusicXML**: D.S./D.C./coda/fine/to coda se expanden (`expandirSaltos` en `content/musicxml.ts`).
+- **Recorridos por las 12 tonalidades**: frases (`content/lickDoce.ts`, Vocabulario) y formas (`content/formaDoce.ts`, `FormaDoceCard`, Tocar encima); sello por tonalidad; `AdivinaTonalidad`. Más formas genéricas en `formasGenericas.ts`.
+- **Oído**: dictado de frases reales (`ear/frases.ts`, `DictadoFrases.tsx`). **Metrónomo**: subdivisiones 5–7. **Técnica** (`pages/Tecnica.tsx`, `content/tecnica.ts`): rutina, flexibilidad, registro. **Imprimir/PDF**: `ImprimirBoton` + `@media print`.
+- Pendiente de decisión del usuario: PDF de Clarke, qué estudios de Arban, reporte del afinador en Do♯, si se queda «Plan del día», color de splash/theme-color, mensaje exacto del fallo en el celular.
