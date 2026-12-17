@@ -194,12 +194,12 @@ export async function correr(ort: OrtCompleto, p: Pedido, s: Salida): Promise<In
         return await ort.InferenceSession.create(await blob.arrayBuffer(), { executionProviders: p.gpu && i === 0 ? ['webgpu', 'wasm'] : ['wasm'], ...o });
       } catch (e) {
         ultimo = e;
-        if (!/alloc|memory|out of/i.test(String((e as Error)?.message ?? e))) break;
+        if (!/alloc|memory/i.test(String((e as Error)?.message ?? e))) break;
         s.progreso(0, 'Poca memoria: reintentando de una forma más liviana…');
       }
     }
     const m = String((ultimo as Error)?.message ?? ultimo);
-    if (/alloc|memory|out of/i.test(m)) {
+    if (/alloc|memory/i.test(m)) {
       throw new Error('Al navegador no le alcanzó la memoria para cargar este modelo. Probá cerrar otras pestañas y apps, o usá un modelo más chico (el de 4 pistas) o el de otro tipo. Detalle: ' + m);
     }
     throw ultimo;
