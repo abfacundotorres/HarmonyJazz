@@ -193,7 +193,10 @@ export function expandirSaltos(orden: number[], marcas: Marcas[], casilla: (numb
   if (i < 0) return null;
   const out = orden.slice(0, p + 1);
   let saltoCoda = false;
+  // sin «fine» ni «to coda» que lo corte, se toca hasta el compás del salto: lo que viene después es la coda, que no suena
+  const hastaElSalto = i <= orden[p];
   while (i < marcas.length) {
+    if (hastaElSalto && !saltoCoda && i > orden[p]) break;
     if (casilla[i] !== 1) out.push(i);
     const x = marcas[i];
     if (x.fine) break;

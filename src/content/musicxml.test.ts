@@ -149,6 +149,12 @@ describe('MusicXML: D.C., D.S., coda y fine', () => {
     expect(t.texto).toContain('C | D | E | F');
     expect(t.texto).toContain('D | E | G');
   });
+  it('un D.C. sin fine ni to coda no toca la coda que viene después', () => {
+    const t = textoDe(doc(m(1, 'C') + m(2, 'D') + m(3, 'E', 'dacapo="yes"') + m(4, 'G', 'coda="c"')));
+    // C D E · C D E · (la coda G no se toca)
+    expect(t.compases).toBe(3 + 3);
+    expect(t.texto).not.toContain('G');
+  });
   it('sin saltos no avisa nada y deja la grilla como está', () => {
     const t = textoDe(doc(m(1, 'C') + m(2, 'D')));
     expect(t.compases).toBe(2);
