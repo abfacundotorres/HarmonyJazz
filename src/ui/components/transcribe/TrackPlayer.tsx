@@ -1036,7 +1036,7 @@ function Loaded({
       </Panel>
 
       <Panel title="Separar instrumentos" open={!!pistas.sep}>
-        <Separar pistaId={pistaId} original={original} tramo={region} usando={usando} aplicar={aplicarMezcla} {...pistas} />
+        <Separar pistaId={pistaId} original={original} nombre={meta.name} tramo={region} usando={usando} aplicar={aplicarMezcla} {...pistas} />
       </Panel>
 
       <Panel title="Acordes del audio" open={!!acordes}>
