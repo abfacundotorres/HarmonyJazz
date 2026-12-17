@@ -80,4 +80,11 @@ test('separar con HTDemucs ft: cuatro archivos, uno por pista', async ({ page })
   await expect(panel.getByText('Qué suena')).toBeVisible({ timeout: 250_000 });
   await panel.getByText('Diagnóstico de la separación').click();
   await expect(panel.getByText(/Nivel de cada pista: Batería/)).toBeVisible();
+  // se baja la mezcla como WAV
+  const [wav] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Bajar lo que suena (WAV)' }).click()]);
+  expect(wav.suggestedFilename()).toMatch(/mezcla\.wav$/);
+  // y los modelos ft se pueden borrar
+  await panel.getByRole('button', { name: /Borrar los modelos «ft»/ }).click();
+  await expect(panel.getByText(/Modelos «ft» borrados/)).toBeVisible();
+  await expect(panel.getByText('sin elegir')).toHaveCount(4);
 });

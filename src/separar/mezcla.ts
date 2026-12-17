@@ -140,4 +140,36 @@ export function aWav(left: Float32Array, right: Float32Array, sampleRate: number
   return new Blob([buf], { type: 'audio/wav' });
 }
 
+const aFloat = (x: Int16Array) => {
+  const o = new Float32Array(x.length);
+  for (let i = 0; i < x.length; i++) o[i] = x[i] / 32768;
+  return o;
+};
+
+/** Una pista sola como WAV (sólo el tramo que se separó): para llevarla a otro aparato, por ejemplo del compu al celular. */
+export function pistaAWav(s: Separado, id: PistaId | ExtraId | 'solista'): Blob | null {
+  if (id === 'solista') return s.solista ? aWav(aFloat(s.solista.datos), aFloat(s.solista.datos), s.sampleRate) : null;
+  const p = s.pistas[id];
+  if (!p) return null;
+  if (id === 'other' && s.solista) {
+    // con el solista sacado, «Otros» suena sin él
+    const q = s.solista.datos;
+    const l = new Float32Array(p.left.length);
+    const r = new Float32Array(p.right.length);
+    for (let i = 0; i < l.length; i++) {
+      l[i] = (p.left[i] - q[i]) / 32768;
+      r[i] = (p.right[i] - q[i]) / 32768;
+    }
+    return aWav(l, r, s.sampleRate);
+  }
+  return aWav(aFloat(p.left), aFloat(p.right), s.sampleRate);
+}
+
+/** La mezcla que suena ahora como WAV, sin el silencio de antes del tramo separado ni de después. */
+export function mezclaAWav(s: Separado, g: Ganancias): Blob {
+  const m = mezclar(s, g);
+  const largo = s.pistas.bass.left.length;
+  return aWav(m.left.subarray(s.desde, s.desde + largo), m.right.subarray(s.desde, s.desde + largo), s.sampleRate);
+}
+
 export const TODAS: Ganancias = { drums: 1, bass: 1, other: 1, vocals: 1 };

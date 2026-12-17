@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { a16, aWav, mezclar, PISTA_IDS, Separado, TODAS } from './mezcla';
+import { a16, aWav, mezclaAWav, mezclar, pistaAWav, PISTA_IDS, Separado, TODAS } from './mezcla';
 
 const sep = (): Separado => {
   const mk = (v: number) => ({ left: a16(new Float32Array([v, v, v])), right: a16(new Float32Array([v, v, v])) });
@@ -41,5 +41,21 @@ describe('mezcla de pistas', () => {
     const v = new DataView(await b.arrayBuffer());
     expect(v.getInt16(48, true)).toBe(16384);
     expect(v.getInt16(50, true)).toBe(-16383);
+  });
+});
+
+describe('WAV para llevar a otro aparato', () => {
+  it('una pista sola o la mezcla salen sin el silencio de afuera del tramo', () => {
+    expect(pistaAWav(sep(), 'bass')!.size).toBe(44 + 3 * 4);
+    expect(mezclaAWav(sep(), TODAS).size).toBe(44 + 3 * 4);
+  });
+  it('sin solista o sin esa pista no hay archivo', () => {
+    expect(pistaAWav(sep(), 'solista')).toBeNull();
+    expect(pistaAWav(sep(), 'piano')).toBeNull();
+  });
+  it('«Otros» sale sin el solista si se lo sacó', () => {
+    const c = { ...sep(), solista: { datos: a16(new Float32Array([0.1, 0.1, 0.1])), instrumento: 'trompeta' } };
+    expect(pistaAWav(c, 'solista')!.size).toBe(44 + 3 * 4);
+    expect(pistaAWav(c, 'other')!.size).toBe(44 + 3 * 4);
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { almacenEspecialista, almacenSeparador, revisarArchivoModelo } from '../../../separar/modelo';
-import { idsDe, mezclar, PISTAS, PISTAS_EXTRA, TODAS, type Calidad, type Ganancias, type PistaId, type Separado } from '../../../separar/mezcla';
+import { idsDe, mezclaAWav, mezclar, pistaAWav, PISTAS, PISTAS_EXTRA, TODAS, type Calidad, type Ganancias, type PistaId, type Separado } from '../../../separar/mezcla';
 import { bytesPistas, borrarPistas, guardarPistas, hayLugar, leerPistas } from '../../../separar/pistas';
 import { SOLISTA_IDS, SOLISTAS, type SolistaId } from '../../../transcribe/solista';
 import { fmtTime } from '../../../transcribe/regions';
@@ -11,6 +11,16 @@ const CALIDADES: { id: Calidad; label: string }[] = [
   { id: 'alta', label: 'Alta (~2 veces más lenta: menos empalmes audibles)' },
   { id: 'maxima', label: 'Máxima (~4 veces más lenta: promedia dos pasadas)' },
 ];
+/** Baja un Blob como archivo (para llevarlo al celular). */
+function bajar(b: Blob, nombre: string) {
+  const url = URL.createObjectURL(b);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+const nombreBase = (n: string) => n.replace(/\.[^.]+$/, '').replace(/[^\w\- ]+/g, '').trim().slice(0, 40) || 'tema';
 const db = (v: number) => `${v.toFixed(1).replace('.', ',')} dB`;
 
 /** «Separar instrumentos»: el modelo de IA (que elige el usuario) separa el audio en pistas y se arma la mezcla que suena. */
@@ -32,6 +42,7 @@ const etiquetaDe = (g: Ganancias, ids: string[]) => {
 export function Separar({
   pistaId,
   original,
+  nombre,
   tramo,
   usando,
   aplicar,
@@ -50,6 +61,8 @@ export function Separar({
   g: Ganancias;
   setG: (g: Ganancias) => void;
   original: Blob;
+  /** Nombre del tema (para nombrar los WAV que se bajan). */
+  nombre: string;
   tramo: { start: number; end: number } | null;
   usando: string | null;
 }) {
@@ -243,6 +256,17 @@ export function Separar({
             </div>
           ))}
           <p className="muted small">Cada pista usa su propio modelo, uno por vez. Hace falta tener los cuatro.</p>
+          {PISTAS.some((x) => espec[x.id]) && (
+            <button
+              onClick={() => {
+                for (const x of PISTAS) void almacenEspecialista(x.id).borrar();
+                setEspec({});
+                setAviso('Modelos «ft» borrados de este navegador.');
+              }}
+            >
+              Borrar los modelos «ft» ({MB(PISTAS.reduce((n, x) => n + (espec[x.id]?.blob.size ?? 0), 0))})
+            </button>
+          )}
         </div>
       )}
       <div className="row" hidden={tipo === 'ft'}>
@@ -338,6 +362,22 @@ export function Separar({
           <p className="muted small">
             «Otros» junta piano, guitarra y vientos. Esto sigue el tono del solista (una nota a la vez) y se queda sólo con sus armónicos: no separa donde el piano toca la
             misma nota ni los ruidos sin altura. Corre en este aparato; tarda unos segundos por minuto de audio.
+          </p>
+          <div className="row">
+            <button onClick={() => bajar(mezclaAWav(sep, g), `${nombreBase(nombre)} - mezcla.wav`)}>Bajar lo que suena (WAV)</button>
+            <button
+              onClick={() => {
+                for (const id of [...idsDe(sep.pistas), ...(sep.solista ? (['solista'] as const) : [])]) {
+                  const b = pistaAWav(sep, id);
+                  if (b) bajar(b, `${nombreBase(nombre)} - ${id}.wav`);
+                }
+              }}
+            >
+              Bajar cada pista (WAV)
+            </button>
+          </div>
+          <p className="muted small">
+            Para el celular: separá en la compu, bajá la mezcla o las pistas y abrilas en «Transcribir» con «+ Cargar audio». Así el celular no corre el modelo.
           </p>
           <p className="muted small">Lo que suena cambia al tocar una casilla o un volumen, sin parar la reproducción ni perder el loop.</p>
           {error2 && <p role="alert" style={{ color: 'var(--bad)' }}>{error2}</p>}
