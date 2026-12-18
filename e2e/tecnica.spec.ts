@@ -8,6 +8,15 @@ test('Técnica: rutina a medida, flexibilidad con sello por tonalidad y registro
   expect(textos).toHaveLength(5);
   const suma = textos.map((t) => Number(/(\d+) min/.exec(t)![1])).reduce((a, b) => a + b, 0);
   expect(suma).toBe(20);
+  // temporizador guiado: arranca en el primer paso, se puede saltar y reiniciar
+  await expect(page.getByRole('heading', { name: 'Temporizador guiado' })).toBeVisible();
+  await page.getByRole('button', { name: 'Empezar la rutina' }).click();
+  await expect(page.getByText(/paso 1 de 9/)).toBeVisible();
+  await page.getByRole('button', { name: 'Saltar este tramo' }).click();
+  await expect(page.getByText(/Descanso · paso 2 de 9/)).toBeVisible();
+  await page.getByRole('button', { name: 'Pausar' }).click();
+  await page.getByRole('button', { name: 'Reiniciar' }).click();
+  await expect(page.getByText(/paso 1 de 9/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Flexibilidad: ligaduras por armónicos' })).toBeVisible();
   await page.getByLabel('Ejercicio').selectOption('cinco');
   await expect(page.getByRole('heading', { name: /Cinco notas/ }).first()).toBeVisible();

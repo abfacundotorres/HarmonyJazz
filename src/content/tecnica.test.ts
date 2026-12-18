@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anotarRegistro, flexLick, PATRONES_FLEX, resumenRegistro, rutina } from './tecnica';
+import { anotarRegistro, DESCANSO_SEG, flexLick, secuenciaGuiada, PATRONES_FLEX, resumenRegistro, rutina } from './tecnica';
 import { lickInKey, parseLine } from './licks';
 import { parseChart } from '../theory/chart';
 
@@ -31,5 +31,20 @@ describe('técnica', () => {
     expect(r.find((x) => x.day === 100)!.midi).toBe(77);
     expect(resumenRegistro(r, 101)).toEqual({ mejor: 84, reciente: 79 });
     expect(resumenRegistro([], 5)).toEqual({ mejor: null, reciente: null });
+  });
+});
+
+describe('rutina guiada', () => {
+  it('intercala descansos entre pasos y no los pone al principio ni al final', () => {
+    const t = secuenciaGuiada(rutina(15));
+    expect(t).toHaveLength(5 + 4);
+    expect(t[0].descanso).toBe(false);
+    expect(t[t.length - 1].descanso).toBe(false);
+    expect(t.filter((x) => x.descanso).every((x) => x.segundos === DESCANSO_SEG)).toBe(true);
+  });
+  it('los pasos suman justo los minutos pedidos y los descansos van aparte', () => {
+    const t = secuenciaGuiada(rutina(20));
+    expect(t.filter((x) => !x.descanso).reduce((a, x) => a + x.segundos, 0)).toBe(20 * 60);
+    expect(secuenciaGuiada(rutina(20), 0).every((x) => !x.descanso)).toBe(true);
   });
 });

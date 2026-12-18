@@ -75,6 +75,29 @@ export function rutina(minutos: number): PasoRutina[] {
   return BASE.map((b, i) => ({ id: b.id, titulo: b.titulo, minutos: min[i], que: b.que, href: b.href }));
 }
 
+/** Un tramo de la rutina guiada: un paso o un descanso entre pasos. */
+export interface TramoGuiado {
+  id: string;
+  titulo: string;
+  segundos: number;
+  que: string;
+  descanso: boolean;
+  href: string;
+}
+
+/** Descanso de labios entre un paso y el siguiente (no cuenta en los minutos de la rutina: se suma aparte). */
+export const DESCANSO_SEG = 30;
+
+/** La rutina como una lista de tramos para el temporizador: cada paso, con un descanso corto entre uno y otro. */
+export function secuenciaGuiada(pasos: PasoRutina[], descanso = DESCANSO_SEG): TramoGuiado[] {
+  const out: TramoGuiado[] = [];
+  pasos.forEach((p, i) => {
+    if (i > 0 && descanso > 0) out.push({ id: `descanso-${i}`, titulo: 'Descanso', segundos: descanso, que: 'Sacá la boquilla de los labios, respirá y relajá la cara.', descanso: true, href: '#/tecnica' });
+    out.push({ id: p.id, titulo: p.titulo, segundos: p.minutos * 60, que: p.que, descanso: false, href: p.href });
+  });
+  return out;
+}
+
 /** Registro: la nota más aguda que salió limpia cada día. */
 export interface FilaRegistro {
   day: number;

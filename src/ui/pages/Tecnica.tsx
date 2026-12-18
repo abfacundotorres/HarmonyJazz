@@ -5,6 +5,7 @@ import { concertRange, usePersistent } from '../../state/storage';
 import { dayNum } from '../../state/progress';
 import { midiName, prettyAcc } from '../../theory/notes';
 import { ExerciseCard } from '../components/ExerciseCard';
+import { RutinaGuiada } from '../components/RutinaGuiada';
 import { useReading, useSettings } from '../hooks';
 
 const MINUTOS = [5, 10, 15, 20, 30];
@@ -32,7 +33,7 @@ export function Tecnica() {
     <div className="page tecnica">
       <section className="card">
         <h2>Rutina de calentamiento</h2>
-        <p className="muted small">Elegí cuánto tiempo tenés y la app reparte los minutos entre los pasos. Es una sugerencia de orden, no un temporizador: tildá cada paso cuando lo termines.</p>
+        <p className="muted small">Elegí cuánto tiempo tenés y la app reparte los minutos entre los pasos. Podés tildar cada paso cuando lo termines o usar el temporizador guiado de más abajo.</p>
         <label>
           Tiempo disponible
           <select value={minutos} onChange={(e) => { setMinutos(Number(e.target.value)); setHechos({}); }}>
@@ -49,6 +50,7 @@ export function Tecnica() {
             </li>
           ))}
         </ol>
+        <RutinaGuiada pasos={pasos} />
       </section>
 
       <section className="card">
