@@ -182,3 +182,16 @@ test('dictado de frases reales: suena una frase, se escribe y se corrige', async
   await page.getByRole('button', { name: 'Corregir' }).click();
   await expect(page.getByText(/de \d+ notas bien/)).toBeVisible();
 });
+
+test('cuatro acordes seguidos: se contesta cada uno y las estadísticas guardan los cuatro', async ({ page }) => {
+  await page.goto('/#/oido');
+  const sec = page.locator('section', { has: page.getByRole('heading', { name: 'Cuatro acordes seguidos' }) });
+  await sec.getByRole('button', { name: 'Tocar cuatro acordes' }).click();
+  await expect(sec.getByRole('button', { name: 'Corregir' })).toBeDisabled();
+  for (let i = 1; i <= 4; i++) await sec.getByLabel(`Acorde ${i}`).selectOption({ index: 1 });
+  await sec.getByRole('button', { name: 'Corregir' }).click();
+  await expect(sec.getByText(/de 4 bien/)).toBeVisible();
+  const g = await guardado(page);
+  const n = Object.entries(g as Record<string, { n: number }>).filter(([k]) => k.startsWith('c:block:')).reduce((a, [, v]) => a + v.n, 0);
+  expect(n).toBe(4);
+});
