@@ -58,7 +58,7 @@ export function usePersistent<T extends object>(key: string, fallback: T): [T, (
 // ---------- modelos ----------
 
 export type View = 'Bb' | 'C';
-export type Register = 'grave' | 'medio' | 'agudo';
+export type Register = 'pedal' | 'grave' | 'medio' | 'agudo';
 
 export interface Settings {
   view: View;
@@ -95,6 +95,7 @@ export const DEFAULT_SETTINGS: Settings = { view: 'Bb', register: 'medio', swing
 
 /** Rango escrito para trompeta (MIDI) según el registro elegido. */
 export const WRITTEN_RANGE: Record<Register, [number, number]> = {
+  pedal: [42, 66], // F#2 – F#4: pedales y contrapedales altos, y el registro grave
   grave: [54, 74], // F#3 – D5
   medio: [57, 79], // A3 – G5
   agudo: [62, 84], // D4 – C6

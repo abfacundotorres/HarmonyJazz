@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { flexLick, anotarRegistro, MAX_FILAS_REGISTRO, PATRONES_FLEX, resumenRegistro, rutina, type FilaRegistro } from '../../content/tecnica';
-import { lickInKey } from '../../content/licks';
+import { flexLick, anotarRegistro, EJERCICIOS_PEDAL, MAX_FILAS_REGISTRO, pedalLick, PATRONES_FLEX, resumenRegistro, rutina, type FilaRegistro } from '../../content/tecnica';
+import { lickInKey, parseLine } from '../../content/licks';
+import { parseChart } from '../../theory/chart';
 import { concertRange, usePersistent } from '../../state/storage';
 import { dayNum } from '../../state/progress';
 import { midiName, prettyAcc } from '../../theory/notes';
@@ -26,6 +27,11 @@ export function Tecnica() {
   const p = PATRONES_FLEX.find((x) => x.id === patron) ?? PATRONES_FLEX[0];
   const lick = useMemo(() => flexLick(p), [p]);
   const { chart, notes } = useMemo(() => lickInKey(lick, key, concertRange(settings.register)), [lick, key, settings.register]);
+  const [pedal, setPedal] = useState(EJERCICIOS_PEDAL[0].id);
+  const ep = EJERCICIOS_PEDAL.find((x) => x.id === pedal) ?? EJERCICIOS_PEDAL[0];
+  // los pedales van en concierto, tal cual: ni se transportan ni se acomodan al registro
+  const pedalChart = useMemo(() => parseChart(pedalLick(ep).chart), [ep]);
+  const pedalNotas = useMemo(() => parseLine(ep.line), [ep]);
   const hoy = dayNum();
   const res = resumenRegistro(reg.rows, hoy);
   const nombre = (m: number) => prettyAcc(midiName(m + (view === 'Bb' ? 2 : 0)));
@@ -74,6 +80,18 @@ export function Tecnica() {
           onKey={setKey}
           tempo={lick.tempo ?? 70}
         />
+      </section>
+
+      <section className="card">
+        <h2>Pedales y contrapedales</h2>
+        <p className="muted small">Ejercicios en el registro grave, más abajo de la nota más baja normal. Las notas se escriben tal cual (no se transportan). El afinador las reconoce hasta unos 28 Hz, pero si tu celular corta los graves, pegá el micrófono a la campana.</p>
+        <label>
+          Serie de pedales
+          <select value={pedal} onChange={(e) => setPedal(e.target.value)}>
+            {EJERCICIOS_PEDAL.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+          </select>
+        </label>
+        <ExerciseCard key={ep.id} id={`pedal:${ep.id}`} title={ep.nombre} description={ep.ayuda} chart={pedalChart} notes={pedalNotas} keyValue={null} mode="major" tempo={ep.tempo} />
       </section>
 
       <section className="card">

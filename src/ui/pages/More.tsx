@@ -73,6 +73,7 @@ export function More() {
           <label>
             Registro{' '}
             <select value={settings.register} onChange={(e) => setSettings({ register: e.target.value as typeof settings.register })} aria-label="Registro">
+              <option value="pedal">Con pedales (de Fa♯2 a Fa♯4 escrito)</option>
               <option value="grave">Grave</option>
               <option value="medio">Medio</option>
               <option value="agudo">Agudo</option>
