@@ -41,8 +41,8 @@ export function SecuenciaAcordes({ onResultado }: { onResultado: (items: { id: s
         <label>
           Acordes{' '}
           <select value={set} onChange={(e) => { setSet(e.target.value as ChordSet); setQ(null); setRes(null); }}>
-            <option value="sevenths">Con séptima (maj7, m7, 7, m7♭5)</option>
-            <option value="triads">Tríadas (mayor, menor, disminuido, aumentado)</option>
+            <option value="sevenths">Con séptima</option>
+            <option value="triads">Tríadas</option>
           </select>
         </label>
         <button className="primary" onClick={nueva}>{q ? 'Otros cuatro' : 'Tocar cuatro acordes'}</button>
