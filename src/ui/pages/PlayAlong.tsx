@@ -20,6 +20,7 @@ import { MapaArmonico } from '../components/MapaArmonico';
 import { QuizAcordes } from '../components/QuizAcordes';
 import { ImprimirBoton } from '../components/ImprimirBoton';
 import { FormaDoceCard } from '../components/FormaDoceCard';
+import { SustitucionesCard } from '../components/SustitucionesCard';
 import { Plegable } from '../components/Plegable';
 import { PracticaTramos } from '../components/PracticaTramos';
 import { alternarFloja, flojosDentro, sumarFlojos, secciones as seccionesDe, sonados, tramoSiguiente, tramosFlojos } from '../../content/flojos';
@@ -582,6 +583,11 @@ export function PlayAlong() {
             setFlojosTodos((f) => (f[selected.id]?.includes(w) ? f : { ...f, [selected.id]: alternarFloja(f[selected.id], w) }));
           }}
         />
+        {baseKey && (
+          <Plegable titulo="Probar sustituciones armónicas">
+            <SustitucionesCard id={selected.id} chart={base.chart} claveBase={baseKey} clave={key} tempo={tempo} style={base.style} />
+          </Plegable>
+        )}
         {baseKey && (
           <Plegable titulo="Recorrer las 12 tonalidades de corrido">
             <FormaDoceCard id={selected.id} chart={base.chart} claveBase={baseKey} inicio={key} tempo={tempo} style={base.style} />

@@ -115,3 +115,19 @@ test('la forma recorrida admite adivinar la tonalidad de oído', async ({ page }
   await page.getByLabel('Ocultar la tonalidad y adivinarla de oído').check();
   await expect(page.getByText(/Poné a sonar el recorrido/).first()).toBeVisible();
 });
+
+test('se pueden probar sustituciones armónicas sobre la grilla del tema', async ({ page }) => {
+  await conTema(page);
+  await page.goto('/#/playalong?p=u:quizfake');
+  await page.waitForSelector('.board');
+  await abrirEstudio(page);
+  const cabecera = page.getByRole('heading', { name: 'Probar sustituciones armónicas' });
+  await cabecera.click();
+  if (!(await page.getByLabel('Sustitución').isVisible())) await cabecera.click();
+  // dominante por tritono: G7 → D♭7 y A7 → E♭7
+  await expect(page.getByRole('list', { name: 'Qué cambia' }).getByText(/G7 → Db7/).first()).toBeVisible();
+  await page.getByLabel('Sustitución').selectOption('preparar');
+  await expect(page.getByRole('list', { name: 'Qué cambia' }).getByText(/Cmaj7 .*→/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Escucharla con la sustitución' }).click();
+  await expect(page.getByRole('button', { name: 'Escucharla con la sustitución' })).toHaveCount(0);
+});
