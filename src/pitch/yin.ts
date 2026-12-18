@@ -1,6 +1,7 @@
 /**
  * Detector de altura YIN (de Cheveigné & Kawahara, 2002), suficiente para trompeta:
- * rango de trabajo ~80 Hz – 1500 Hz (concierto E3 ≈ 165 Hz, techo D6 ≈ 1175 Hz).
+ * rango de trabajo ~80 Hz – 1500 Hz (concierto E3 ≈ 165 Hz, techo D6 ≈ 1175 Hz). Los pedales y contrapedales (más graves que
+ * la nota más baja normal) se detectan aparte con `detectPitchAmplio`.
  */
 export interface PitchResult {
   freq: number;
@@ -61,6 +62,43 @@ export function detectPitch(
     if (den !== 0) better = tau + (a - c) / (2 * den);
   }
   return { freq: sampleRate / better, clarity: 1 - cmnd[tau], rms };
+}
+
+/** Promedia de a `f` muestras (baja la frecuencia de muestreo y filtra lo agudo, que a las notas graves no les sirve). */
+function bajarMuestreo(buf: Float32Array, f: number): Float32Array {
+  if (f <= 1) return buf;
+  const out = new Float32Array(Math.floor(buf.length / f));
+  for (let i = 0; i < out.length; i++) {
+    let s = 0;
+    for (let k = 0; k < f; k++) s += buf[i * f + k];
+    out[i] = s / f;
+  }
+  return out;
+}
+
+/** Nota más baja que se detecta como nota normal, y límite de lo que se busca como grave (Hz). */
+const NORMAL_MIN = 140;
+const GRAVE_MAX = 400;
+/** Con el micrófono: mínimo ~28 Hz (un contrapedal de Si♭ está en 29 Hz); hace falta tener mucho audio para ver dos períodos. */
+export const MUESTRAS_AMPLIO = 8192;
+
+/**
+ * Detecta la altura en todo el rango de la trompeta, pedales y contrapedales incluidos. `buf` tiene que traer al menos `MUESTRAS_AMPLIO`
+ * muestras (las últimas). Primero se mira como siempre (140 Hz en adelante, con las últimas 2048 muestras); aparte se busca una nota grave
+ * (28–400 Hz) con el audio más largo y a menor frecuencia de muestreo. Una nota grave sólo cuenta si la normal no encontró nada o encontró
+ * un múltiplo exacto de ella (el 2.º, 3.º o 4.º armónico de un pedal: la trompeta tiene muy fuertes los armónicos de los pedales).
+ * El detector grave busca de lo corto a lo largo, así que una nota normal nunca se confunde con un pedal: el primer período que cierra gana.
+ */
+export function detectPitchAmplio(buf: Float32Array, sampleRate: number, { threshold = 0.12, minRms = 0.01 } = {}): PitchResult | null {
+  const normal = detectPitch(buf.subarray(Math.max(0, buf.length - 2048)), sampleRate, { minFreq: NORMAL_MIN, maxFreq: 1400, threshold, minRms });
+  if (buf.length < MUESTRAS_AMPLIO) return normal;
+  const f = Math.max(1, Math.floor(sampleRate / 12000));
+  const grave = detectPitch(bajarMuestreo(buf.subarray(buf.length - MUESTRAS_AMPLIO), f), sampleRate / f, { minFreq: 28, maxFreq: GRAVE_MAX, threshold, minRms });
+  if (!grave || grave.freq >= NORMAL_MIN || grave.clarity < 0.9) return normal;
+  if (!normal) return grave;
+  const k = normal.freq / grave.freq;
+  // la normal es un armónico de la grave (2×, 3×…) con menos de 4 % de desvío: era un pedal
+  return k >= 1.8 && Math.abs(k - Math.round(k)) < 0.04 * Math.round(k) ? grave : normal;
 }
 
 /**

@@ -42,3 +42,16 @@ test.describe('afinador: velocímetro', () => {
     await expect.poll(() => page.locator('.velo .aguja').evaluate((e) => (e as SVGGElement).style.transform)).toMatch(/rotate\(-/);
   });
 });
+
+test.describe('afinador: pedales y contrapedales', () => {
+  for (const [freq, escrita, octava] of [[116.54, 'C', 'C3'], [58.27, 'C', 'C2']] as const) {
+    test(`registra ${freq} Hz (Si♭ de concierto, ${octava} escrito)`, async ({ page }) => {
+      await micFalso(page);
+      await page.goto('/#/escucha');
+      await page.getByRole('button', { name: 'Activar micrófono' }).click();
+      await page.evaluate((f) => ((window as unknown as { __osc: OscillatorNode }).__osc.frequency.value = f), freq);
+      await expect(page.locator('.dial .note')).toHaveText(escrita, { timeout: 10_000 });
+      await expect(page.locator('.dial .octave')).toContainText(octava);
+    });
+  }
+});
