@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { flexLick, anotarRegistro, EJERCICIOS_PEDAL, MAX_FILAS_REGISTRO, pedalLick, PATRONES_FLEX, resumenRegistro, rutina, type FilaRegistro } from '../../content/tecnica';
+import { flexLick, anotarGrave, anotarRegistro, EJERCICIOS_PEDAL, MAX_FILAS_REGISTRO, pedalLick, PATRONES_FLEX, resumenGrave, resumenRegistro, rutina, type FilaRegistro } from '../../content/tecnica';
 import { lickInKey, parseLine } from '../../content/licks';
 import { parseChart } from '../../theory/chart';
 import { concertRange, usePersistent } from '../../state/storage';
@@ -12,6 +12,8 @@ import { useReading, useSettings } from '../hooks';
 const MINUTOS = [5, 10, 15, 20, 30];
 // concierto: de Do5 a Do7 (en la trompeta en Si♭ se lee un tono más arriba)
 const NOTAS_REGISTRO = Array.from({ length: 25 }, (_, i) => 72 + i);
+// la más grave: de Mi1 a Mi3 de concierto (de los contrapedales a la nota más baja normal)
+const NOTAS_GRAVES = Array.from({ length: 37 }, (_, i) => 28 + i);
 
 /** Técnica: rutina de calentamiento a medida, flexibilidad por armónicos y registro. */
 export function Tecnica() {
@@ -24,6 +26,7 @@ export function Tecnica() {
   const [key, setKey] = useState('C');
   const [reg, setReg] = usePersistent<{ rows: FilaRegistro[] }>('registro', { rows: [] });
   const [nota, setNota] = useState(84);
+  const [grave, setGrave] = useState(46);
   const p = PATRONES_FLEX.find((x) => x.id === patron) ?? PATRONES_FLEX[0];
   const lick = useMemo(() => flexLick(p), [p]);
   const { chart, notes } = useMemo(() => lickInKey(lick, key, concertRange(settings.register)), [lick, key, settings.register]);
@@ -34,6 +37,7 @@ export function Tecnica() {
   const pedalNotas = useMemo(() => parseLine(ep.line), [ep]);
   const hoy = dayNum();
   const res = resumenRegistro(reg.rows, hoy);
+  const resG = resumenGrave(reg.rows, hoy);
   const nombre = (m: number) => prettyAcc(midiName(m + (view === 'Bb' ? 2 : 0)));
   return (
     <div className="page tecnica">
@@ -96,7 +100,7 @@ export function Tecnica() {
 
       <section className="card">
         <h2>Registro</h2>
-        <p className="muted small">Anotá la nota más aguda que te salió <b>limpia y sin forzar</b> hoy. Sirve para ver cómo evoluciona, no para competir con vos: un día malo no cuenta en contra.</p>
+        <p className="muted small">Anotá la nota más aguda (y más abajo la más grave) que te salió <b>limpia y sin forzar</b> hoy. Sirve para ver cómo evoluciona, no para competir con vos: un día malo no cuenta en contra.</p>
         <label>
           Nota más aguda de hoy ({view === 'Bb' ? 'como se lee en Si♭' : 'concierto'})
           <select value={nota} onChange={(e) => setNota(Number(e.target.value))}>
@@ -107,9 +111,27 @@ export function Tecnica() {
         <p role="status" aria-live="polite">
           {res.mejor === null ? 'Todavía no anotaste nada.' : <>Mejor de siempre: <b>{nombre(res.mejor)}</b>{res.reciente !== null ? <> · últimos 14 días: <b>{nombre(res.reciente)}</b></> : null}.</>}
         </p>
-        {reg.rows.length > 0 && (
+        {reg.rows.some((r) => !r.grave) && (
           <ul className="muted small" aria-label="Últimos registros">
-            {reg.rows.slice(-8).reverse().map((r) => (
+            {reg.rows.filter((r) => !r.grave).slice(-8).reverse().map((r) => (
+              <li key={r.day}>{hoy - r.day === 0 ? 'Hoy' : hoy - r.day === 1 ? 'Ayer' : `Hace ${hoy - r.day} días`}: {nombre(r.midi)}</li>
+            ))}
+          </ul>
+        )}
+        <h3>Nota más grave</h3>
+        <label>
+          Nota más grave de hoy ({view === 'Bb' ? 'como se lee en Si♭' : 'concierto'})
+          <select value={grave} onChange={(e) => setGrave(Number(e.target.value))}>
+            {NOTAS_GRAVES.map((m) => <option key={m} value={m}>{nombre(m)}</option>)}
+          </select>
+        </label>
+        <button className="primary" onClick={() => setReg({ rows: anotarGrave(reg.rows, hoy, grave).slice(-MAX_FILAS_REGISTRO) })}>Anotar la más grave de hoy</button>
+        <p role="status" aria-live="polite">
+          {resG.mejor === null ? 'Todavía no anotaste ninguna nota grave.' : <>Más grave de siempre: <b>{nombre(resG.mejor)}</b>{resG.reciente !== null ? <> · últimos 14 días: <b>{nombre(resG.reciente)}</b></> : null}.</>}
+        </p>
+        {reg.rows.some((r) => r.grave) && (
+          <ul className="muted small" aria-label="Últimas notas graves">
+            {reg.rows.filter((r) => r.grave).slice(-8).reverse().map((r) => (
               <li key={r.day}>{hoy - r.day === 0 ? 'Hoy' : hoy - r.day === 1 ? 'Ayer' : `Hace ${hoy - r.day} días`}: {nombre(r.midi)}</li>
             ))}
           </ul>

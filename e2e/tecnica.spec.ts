@@ -25,6 +25,13 @@ test('Técnica: rutina a medida, flexibilidad con sello por tonalidad y registro
   await expect(page.getByText(/Mejor de siempre/)).toBeVisible();
   await page.reload();
   await expect(page.getByText(/Mejor de siempre/)).toBeVisible();
+  // la nota más grave (un contrapedal) se anota aparte y se recuerda
+  await page.getByLabel(/Nota más grave de hoy/).selectOption('34');
+  await page.getByRole('button', { name: 'Anotar la más grave de hoy' }).click();
+  await expect(page.getByText(/Más grave de siempre/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Más grave de siempre/)).toBeVisible();
+  await expect(page.getByText(/Mejor de siempre/)).toBeVisible();
 });
 
 test('Técnica: pedales y contrapedales se estudian tal cual y el registro «Con pedales» se elige en Ajustes', async ({ page }) => {

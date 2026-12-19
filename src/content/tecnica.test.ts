@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anotarRegistro, EJERCICIOS_PEDAL, DESCANSO_SEG, flexLick, secuenciaGuiada, PATRONES_FLEX, resumenRegistro, rutina } from './tecnica';
+import { anotarGrave, anotarRegistro, resumenGrave, EJERCICIOS_PEDAL, DESCANSO_SEG, flexLick, secuenciaGuiada, PATRONES_FLEX, resumenRegistro, rutina } from './tecnica';
 import { lickInKey, parseLine } from './licks';
 import { midi } from '../theory/notes';
 import { parseChart } from '../theory/chart';
@@ -65,5 +65,24 @@ describe('pedales y contrapedales', () => {
   });
   it('los contrapedales empiezan en Si♭1', () => {
     expect(midi(parseLine(EJERCICIOS_PEDAL[2].line)[0].pitch!)).toBe(34);
+  });
+});
+
+describe('registro: la nota más grave', () => {
+  it('guarda la más grave del día, sin mezclarla con la más aguda', () => {
+    let r = anotarRegistro([], 100, 80);
+    r = anotarGrave(r, 100, 40);
+    r = anotarGrave(r, 100, 44);
+    r = anotarGrave(r, 101, 36);
+    r = anotarRegistro(r, 101, 82);
+    expect(r.filter((x) => x.grave).map((x) => [x.day, x.midi])).toEqual([[100, 40], [101, 36]]);
+    expect(r.filter((x) => !x.grave).map((x) => [x.day, x.midi])).toEqual([[100, 80], [101, 82]]);
+    expect(resumenRegistro(r, 101)).toEqual({ mejor: 82, reciente: 82 });
+    expect(resumenGrave(r, 101)).toEqual({ mejor: 36, reciente: 36 });
+    expect(resumenGrave([], 5)).toEqual({ mejor: null, reciente: null });
+  });
+  it('lo reciente sólo mira los últimos 14 días', () => {
+    const r = anotarGrave(anotarGrave([], 10, 30), 100, 40);
+    expect(resumenGrave(r, 101)).toEqual({ mejor: 30, reciente: 40 });
   });
 });

@@ -187,6 +187,12 @@ describe('sanitize: piano y batería', () => {
   });
 });
 
+describe('registro de técnica: nota grave', () => {
+  it('conserva las graves (aun por debajo de la nota más baja normal) y descarta las imposibles', () => {
+    expect(sanitizeKey('registro', { rows: [{ day: 5, midi: 28.4, grave: true }, { day: 6, midi: 3, grave: true }, { day: 7, midi: 28, grave: 'sí' }] })).toEqual({ rows: [{ day: 5, midi: 28, grave: true }, { day: 6, midi: 20, grave: true }, { day: 7, midi: 40 }] });
+  });
+});
+
 describe('registro de técnica', () => {
   it('descarta filas sin día o sin altura y recorta los valores', () => {
     expect(sanitizeKey('registro', { rows: [{ day: 100, midi: 84.4 }, { day: 'x', midi: 80 }, { day: 5, midi: 3 }, null] })).toEqual({ rows: [{ day: 100, midi: 84 }, { day: 5, midi: 40 }] });
