@@ -111,7 +111,7 @@ export function App() {
       )}
       <header className="top">
         <a href="#/hoy" className="brand">
-          <img src="./icon.svg" alt="" width="38" height="38" /> <span className="brandname">HarmonyJazz</span>
+          <img src="./icon-192.png" alt="" width="38" height="38" /> <span className="brandname">HarmonyJazz</span>
         </a>
         <NavMenu page={page} />
       </header>
