@@ -1062,6 +1062,7 @@ function Loaded({
           Elegí qué instrumento solea: «Detectar notas» busca sólo en su registro. Es una ayuda por rango y por cómo se sostiene el sonido, no separa los
           instrumentos: con una base muy fuerte puede seguir confundiéndose.
         </p>
+        <p className="muted small">Si tocás pedales o contrapedales, elegí «Trompeta con pedales y contrapedales»: busca más abajo de lo normal (más grave que Mi3).</p>
         <label>
           Instrumento solista
           <select value={solista.inst} onChange={(e) => setSolista({ inst: e.target.value as SolistaId })}>
