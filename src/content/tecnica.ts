@@ -131,22 +131,45 @@ export function secuenciaGuiada(pasos: PasoRutina[], descanso = DESCANSO_SEG): T
   return out;
 }
 
-/** Registro: la nota más aguda que salió limpia cada día. */
+/** Registro: la nota más aguda y la más grave que salieron limpias cada día. */
 export interface FilaRegistro {
   day: number;
   midi: number;
+  /** Verdadero si es la nota más grave del día (si falta, es la más aguda). */
+  grave?: true;
 }
 export const MAX_FILAS_REGISTRO = 400;
 
-/** Anota la nota de hoy (si ya había una, queda la más aguda). */
+const porDia = (a: FilaRegistro, b: FilaRegistro) => a.day - b.day;
+
+/** Anota la nota más aguda de hoy (si ya había una, queda la más aguda). */
 export function anotarRegistro(rows: FilaRegistro[], day: number, midi: number): FilaRegistro[] {
-  const otras = rows.filter((r) => r.day !== day);
-  const hoy = rows.find((r) => r.day === day);
-  return [...otras, { day, midi: Math.max(midi, hoy?.midi ?? 0) }].sort((a, b) => a.day - b.day).slice(-MAX_FILAS_REGISTRO);
+  const graves = rows.filter((r) => r.grave);
+  const agudas = rows.filter((r) => !r.grave);
+  const hoy = agudas.find((r) => r.day === day);
+  const nuevas = [...agudas.filter((r) => r.day !== day), { day, midi: Math.max(midi, hoy?.midi ?? 0) }];
+  return [...nuevas, ...graves].sort(porDia).slice(-MAX_FILAS_REGISTRO);
 }
 
-/** Mejor nota de siempre y mejor de los últimos `dias` días. */
+/** Anota la nota más grave de hoy (si ya había una, queda la más grave). */
+export function anotarGrave(rows: FilaRegistro[], day: number, midi: number): FilaRegistro[] {
+  const agudas = rows.filter((r) => !r.grave);
+  const graves = rows.filter((r) => r.grave);
+  const hoy = graves.find((r) => r.day === day);
+  const nuevas = [...graves.filter((r) => r.day !== day), { day, midi: Math.min(midi, hoy?.midi ?? 999), grave: true as const }];
+  return [...agudas, ...nuevas].sort(porDia).slice(-MAX_FILAS_REGISTRO);
+}
+
+/** Mejor nota aguda de siempre y mejor de los últimos `dias` días. */
 export function resumenRegistro(rows: FilaRegistro[], hoy: number, dias = 14): { mejor: number | null; reciente: number | null } {
+  const agudas = rows.filter((r) => !r.grave);
   const m = (xs: FilaRegistro[]) => (xs.length ? Math.max(...xs.map((r) => r.midi)) : null);
-  return { mejor: m(rows), reciente: m(rows.filter((r) => r.day > hoy - dias)) };
+  return { mejor: m(agudas), reciente: m(agudas.filter((r) => r.day > hoy - dias)) };
+}
+
+/** Lo mismo para la nota más grave: «mejor» es la más baja de siempre. */
+export function resumenGrave(rows: FilaRegistro[], hoy: number, dias = 14): { mejor: number | null; reciente: number | null } {
+  const graves = rows.filter((r) => r.grave);
+  const m = (xs: FilaRegistro[]) => (xs.length ? Math.min(...xs.map((r) => r.midi)) : null);
+  return { mejor: m(graves), reciente: m(graves.filter((r) => r.day > hoy - dias)) };
 }

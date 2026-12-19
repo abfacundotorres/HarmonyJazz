@@ -176,15 +176,16 @@ export const sanitizeLongNotes: Sanitizer = (raw) => {
   return { rows: out };
 };
 
-/** Registro de técnica: la nota más aguda limpia de cada día (número de día y MIDI en concierto). */
+/** Registro de técnica: la nota más aguda (y la más grave, con `grave`) limpia de cada día (número de día y MIDI en concierto). */
 export const sanitizeRegistro: Sanitizer = (raw) => {
   if (!isObj(raw) || !Array.isArray(raw.rows)) return null;
-  const out: { day: number; midi: number }[] = [];
+  const out: { day: number; midi: number; grave?: true }[] = [];
   for (const r of raw.rows.slice(-400)) {
     if (!isObj(r)) continue;
-    const day = num(r.day, 0, 200000), midi = num(r.midi, 40, 110);
+    const grave = r.grave === true;
+    const day = num(r.day, 0, 200000), midi = num(r.midi, grave ? 20 : 40, 110);
     if (day === undefined || midi === undefined) continue;
-    out.push({ day: Math.round(day), midi: Math.round(midi) });
+    out.push({ day: Math.round(day), midi: Math.round(midi), ...(grave ? { grave: true as const } : {}) });
   }
   return { rows: out };
 };
