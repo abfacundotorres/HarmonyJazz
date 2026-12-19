@@ -5,7 +5,7 @@ import type { PitchOptions } from './pitch';
  * si se pide, descarta las notas que decaen después del golpe (piano, bajo, pizzicato): un instrumento de soplo
  * sostiene el nivel. NO separa los instrumentos: es una ayuda por rango y por cómo se sostiene el sonido.
  */
-export type SolistaId = 'trompeta' | 'saxAlto' | 'saxTenor' | 'saxBaritono';
+export type SolistaId = 'trompeta' | 'trompetaPedal' | 'saxAlto' | 'saxTenor' | 'saxBaritono';
 
 export interface Solista {
   label: string;
@@ -16,6 +16,8 @@ export interface Solista {
 
 export const SOLISTAS: Record<SolistaId, Solista> = {
   trompeta: { label: 'Trompeta o fliscorno', fmin: 155, fmax: 1250 }, // el rango de siempre
+  // pedales (Si♭2–Mi2) y contrapedales (Si♭1 y más abajo): llega hasta ~28 Hz, así que con bajo o ruido grave en la base se confunde más
+  trompetaPedal: { label: 'Trompeta con pedales y contrapedales', fmin: 28, fmax: 1250 },
   saxAlto: { label: 'Saxo alto', fmin: 135, fmax: 880 }, // escrito Si♭3–Fa6 suena Re♭3–La♭5
   saxTenor: { label: 'Saxo tenor', fmin: 100, fmax: 700 }, // suena La♭2–Mi♭5
   saxBaritono: { label: 'Saxo barítono', fmin: 65, fmax: 470 }, // suena Re♭2–La♭4
