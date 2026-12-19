@@ -1,5 +1,5 @@
 import { freqToMidi } from '../theory/notes';
-import { detectPitch, NoteTracker } from './yin';
+import { detectPitchAmplio, MUESTRAS_AMPLIO, NoteTracker } from './yin';
 
 export interface PitchFrame {
   /** Altura en concierto (MIDI fraccional) o null. */
@@ -33,7 +33,7 @@ export async function listen(
   const ctx = new AudioContext();
   const src = ctx.createMediaStreamSource(stream);
   const analyser = ctx.createAnalyser();
-  analyser.fftSize = 2048;
+  analyser.fftSize = MUESTRAS_AMPLIO;
   src.connect(analyser);
   const buf = new Float32Array(analyser.fftSize);
   const tracker = new NoteTracker();
@@ -43,7 +43,7 @@ export async function listen(
   const tick = () => {
     if (stopped) return;
     analyser.getFloatTimeDomainData(buf);
-    const r = detectPitch(buf, ctx.sampleRate, { minFreq: 140, maxFreq: 1400 });
+    const r = detectPitchAmplio(buf, ctx.sampleRate);
     const now = performance.now();
     const m = r && r.clarity > 0.85 ? freqToMidi(r.freq) : null;
     onFrame({ midi: m, freq: r?.freq ?? null, clarity: r?.clarity ?? 0, rms: r?.rms ?? 0, time: now });
