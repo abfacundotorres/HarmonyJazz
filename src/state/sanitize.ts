@@ -27,7 +27,7 @@ export const sanitizeSettings: Sanitizer = (raw) => {
   const out: Record<string, unknown> = {};
   const set = (k: string, v: unknown) => v !== undefined && (out[k] = v);
   set('view', oneOf(raw.view, ['Bb', 'C'] as const));
-  set('register', oneOf(raw.register, ['grave', 'medio', 'agudo'] as const));
+  set('register', oneOf(raw.register, ['pedal', 'grave', 'medio', 'agudo'] as const));
   set('swing', num(raw.swing, 0.5, 0.72));
   set('focusLesson', str(raw.focusLesson, 40));
   set('volume', num(raw.volume, VOLUME.min, VOLUME.max));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { anotarRegistro, DESCANSO_SEG, flexLick, secuenciaGuiada, PATRONES_FLEX, resumenRegistro, rutina } from './tecnica';
+import { anotarRegistro, EJERCICIOS_PEDAL, DESCANSO_SEG, flexLick, secuenciaGuiada, PATRONES_FLEX, resumenRegistro, rutina } from './tecnica';
 import { lickInKey, parseLine } from './licks';
+import { midi } from '../theory/notes';
 import { parseChart } from '../theory/chart';
 
 describe('técnica', () => {
@@ -46,5 +47,23 @@ describe('rutina guiada', () => {
     const t = secuenciaGuiada(rutina(20));
     expect(t.filter((x) => !x.descanso).reduce((a, x) => a + x.segundos, 0)).toBe(20 * 60);
     expect(secuenciaGuiada(rutina(20), 0).every((x) => !x.descanso)).toBe(true);
+  });
+});
+
+describe('pedales y contrapedales', () => {
+  it('cada ejercicio parsea, llena sus compases y queda por debajo de la nota más baja normal (Mi3 de concierto)', () => {
+    for (const e of EJERCICIOS_PEDAL) {
+      const largo = parseLine(e.line).reduce((a, n) => a + n.dur, 0);
+      expect(largo, e.id).toBe(parseChart(e.chart).bars * 8);
+      const graves = parseLine(e.line).filter((n) => n.pitch).map((n) => midi(n.pitch!));
+      expect(Math.min(...graves), e.id).toBeLessThan(52);
+    }
+  });
+  it('la serie de pedales baja un semitono por vez desde el pedal de Si♭2 hasta Mi2', () => {
+    const m = parseLine(EJERCICIOS_PEDAL[0].line).filter((n) => n.pitch).map((n) => midi(n.pitch!));
+    expect(m).toEqual([46, 45, 44, 43, 42, 41, 40]);
+  });
+  it('los contrapedales empiezan en Si♭1', () => {
+    expect(midi(parseLine(EJERCICIOS_PEDAL[2].line)[0].pitch!)).toBe(34);
   });
 });

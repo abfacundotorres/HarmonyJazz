@@ -26,3 +26,14 @@ test('Técnica: rutina a medida, flexibilidad con sello por tonalidad y registro
   await page.reload();
   await expect(page.getByText(/Mejor de siempre/)).toBeVisible();
 });
+
+test('Técnica: pedales y contrapedales se estudian tal cual y el registro «Con pedales» se elige en Ajustes', async ({ page }) => {
+  await page.goto('/#/tecnica');
+  await expect(page.getByRole('heading', { name: 'Pedales y contrapedales' })).toBeVisible();
+  await page.getByLabel('Serie de pedales').selectOption('contra');
+  await expect(page.getByRole('heading', { name: /Contrapedales/ }).first()).toBeVisible();
+  await page.goto('/#/mas');
+  await page.getByLabel('Registro', { exact: true }).selectOption('pedal');
+  await page.reload();
+  await expect(page.getByLabel('Registro', { exact: true })).toHaveValue('pedal');
+});

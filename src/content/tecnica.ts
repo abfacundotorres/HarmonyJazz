@@ -37,6 +37,39 @@ export const PATRONES_FLEX: PatronFlex[] = [
 
 export const flexLick = (p: PatronFlex): Lick => ({ id: `flex-${p.id}`, name: p.nombre, key: 'C', mode: 'major', tempo: 70, chart: p.chart, line: p.line, idea: p.ayuda });
 
+/**
+ * Pedales y contrapedales. Las notas están en concierto y no se transportan ni se acomodan al registro elegido: la gracia es justo
+ * dónde caen. Escritas para la trompeta en Si♭ van un tono arriba: el pedal «Do3» suena Si♭2.
+ */
+export interface EjercicioPedal {
+  id: string;
+  nombre: string;
+  ayuda: string;
+  chart: string;
+  line: string;
+  tempo: number;
+}
+
+export const EJERCICIOS_PEDAL: EjercicioPedal[] = [
+  {
+    id: 'serie', nombre: 'Serie cromática de pedales', chart: 'Bb7 | Bb7', tempo: 60,
+    line: 'Bb2:2 A2:2 Ab2:2 G2:2 Gb2:2 F2:2 E2:2 r:2',
+    ayuda: 'Del pedal de Do3 (escrito) hacia abajo, un semitono por vez, hasta Fa♯2: las siete posiciones de los pistones. Aire abierto y labios flojos; no empujes con la presión. Con la nota que no sale, parás y volvés a empezar.',
+  },
+  {
+    id: 'octavas', nombre: 'Del pedal a la octava, ida y vuelta', chart: 'Bb7 | Bb7', tempo: 60,
+    line: 'Bb2:2 Bb3:2 F4:2 Bb3:2 | Bb2:2 F3:2 Bb3:2 r:2',
+    ayuda: 'Pedal, octava, quinta y vuelta ligado, sin cortar el aire. Sirve para que la embocadura no se cierre al volver de lo agudo a lo grave.',
+  },
+  {
+    id: 'contra', nombre: 'Contrapedales (Si♭1 hacia abajo)', chart: 'Bb7 | Bb7', tempo: 50,
+    line: 'Bb1:4 A1:4 | Ab1:4 G1:4',
+    ayuda: 'El primer contrapedal (Do2 escrito) y tres semitonos hacia abajo, cada uno largo. Es un registro de efecto: tocalo sólo si te sale sin tensión, y descansá entre repeticiones.',
+  },
+];
+
+export const pedalLick = (e: EjercicioPedal): Lick => ({ id: `pedal-${e.id}`, name: e.nombre, key: 'Bb', mode: 'major', tempo: e.tempo, chart: e.chart, line: e.line, idea: e.ayuda });
+
 /** Un paso de la rutina de calentamiento. */
 export interface PasoRutina {
   id: string;
