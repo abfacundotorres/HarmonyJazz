@@ -20,6 +20,7 @@ import { MapaArmonico } from '../components/MapaArmonico';
 import { QuizAcordes } from '../components/QuizAcordes';
 import { ImprimirBoton } from '../components/ImprimirBoton';
 import { EscalaContexto } from '../components/EscalaContexto';
+import { CaminoAcumulativo } from '../components/CaminoAcumulativo';
 import { FormaDoceCard } from '../components/FormaDoceCard';
 import { SustitucionesCard } from '../components/SustitucionesCard';
 import { Plegable } from '../components/Plegable';
@@ -564,6 +565,14 @@ export function PlayAlong() {
             setTramoFloja(null);
           }}
           tramoActual={tramoFloja}
+        />
+        <CaminoAcumulativo
+          compases={chart.bars}
+          partes={secciones.map((x) => x.desde)}
+          loop={loopValid}
+          vuelta={mine && !mine.countIn ? mine.chorus : -1}
+          onTramo={(t) => { setTramoFloja(null); loopDe(t[0], t[1]); }}
+          onSalir={() => { setLoop(null); setPending(null); }}
         />
         <LineaGuiaTones chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} notaActual={ci >= 0 ? ci + offset : -1} oir={oirGuia} onOir={() => setOirGuia((v) => !v)} />
         <FichaAcordes chart={chart} layout={layout} />

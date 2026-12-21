@@ -131,3 +131,19 @@ test('se pueden probar sustituciones armónicas sobre la grilla del tema', async
   await page.getByRole('button', { name: 'Escucharla con la sustitución' }).click();
   await expect(page.getByRole('button', { name: 'Escucharla con la sustitución' })).toHaveCount(0);
 });
+
+test('aprender por tramos: loops que crecen, a mano y solos', async ({ page }) => {
+  await conTema(page);
+  await page.goto('/#/playalong?p=u:quizfake');
+  await page.waitForSelector('.board');
+  await abrirEstudio(page);
+  await page.getByRole('button', { name: /Aprender por tramos/ }).click();
+  await expect(page.getByText(/Paso 1 de 7/)).toBeVisible();
+  await expect(page.getByText('Loop: compases 1–2')).toBeVisible();
+  await page.getByRole('button', { name: /Siguiente →/ }).click();
+  await expect(page.getByText('Loop: compases 3–4')).toBeVisible();
+  await page.getByRole('button', { name: /Siguiente →/ }).click();
+  await expect(page.getByText('Loop: compases 1–4')).toBeVisible();
+  await page.getByRole('button', { name: 'Terminar' }).click();
+  await expect(page.getByText(/Loop: compases/)).toHaveCount(0);
+});
