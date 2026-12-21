@@ -8,6 +8,8 @@ export interface RawEvent {
   chorus: number;
   eighth: number;
   midi: number | null;
+  /** Cuánto se corrió el ataque de su posición ideal en el compás, en ms (+ = tarde). Sólo de los ataques medidos con el reloj del acompañamiento. */
+  desvioMs?: number;
 }
 
 export interface ChorusTranscription {

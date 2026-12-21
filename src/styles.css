@@ -1538,3 +1538,8 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
   a { color: #000 !important; text-decoration: none !important; }
   details:not([open]) > :not(summary) { display: none; }
 }
+
+.desvios-coros { list-style: none; padding: 0; margin: 8px 0; }
+.desvios-coros li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; }
+.desvios-barra { position: relative; display: inline-block; width: 120px; height: 8px; background: var(--line); border-radius: 4px; }
+.desvios-barra i { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: 4px; }

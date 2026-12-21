@@ -1131,7 +1131,7 @@ export class JazzEngine {
    * Ubica un instante (performance.now()) en la forma: chorus y corchea cuantizada,
    * teniendo en cuenta el swing. Sirve para transcribir lo que se toca por micrófono.
    */
-  locate(perfMs: number): { chorus: number; eighth: number } | null {
+  locate(perfMs: number): { chorus: number; eighth: number; desvioMs: number } | null {
     const opts = this.lastOpts;
     if (!opts || !this.playing || this.chorusStarts.length === 0) return null;
     const raw = Tone.getContext().rawContext as AudioContext;
@@ -1151,13 +1151,16 @@ export class JazzEngine {
     // posiciones posibles dentro del tiempo: 0 (tiempo), sw (contratiempo), 1 (siguiente tiempo)
     const pulse = pulseLen(opts.chart);
     let eighth: number;
+    let desvioMs = 0;
     if (pulse === 3) {
       // 6/8: tres corcheas iguales por pulso, sin swing
       eighth = Math.round(pos * 3);
+      desvioMs = ((pos * 3 - eighth) * beat * 1000) / 3;
     } else {
       const cands: [number, number][] = [[0, 0], [sw, 1], [1, 2]];
       const best = cands.reduce((a, c) => (Math.abs(c[0] - frac) < Math.abs(a[0] - frac) ? c : a));
       eighth = b * 2 + best[1];
+      desvioMs = (frac - best[0]) * beat * 1000;
     }
     let chorus = start.chorus;
     const total = opts.chart.bars * barLen(opts.chart);
@@ -1165,7 +1168,7 @@ export class JazzEngine {
       eighth -= total;
       chorus++;
     }
-    return { chorus, eighth: Math.max(0, eighth) };
+    return { chorus, eighth: Math.max(0, eighth), desvioMs };
   }
 
   /**

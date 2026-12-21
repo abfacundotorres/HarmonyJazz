@@ -21,6 +21,8 @@ import { QuizAcordes } from '../components/QuizAcordes';
 import { ImprimirBoton } from '../components/ImprimirBoton';
 import { EscalaContexto } from '../components/EscalaContexto';
 import { CaminoAcumulativo } from '../components/CaminoAcumulativo';
+import { DesviosToma } from '../components/DesviosToma';
+import type { Ataque } from '../../content/desvios';
 import { FormaDoceCard } from '../components/FormaDoceCard';
 import { SustitucionesCard } from '../components/SustitucionesCard';
 import { Plegable } from '../components/Plegable';
@@ -225,6 +227,7 @@ export function PlayAlong() {
   const [take, setTake] = useState<Take | null>(null);
   const [takeAudio, setTakeAudio] = useState<Blob | null>(null);
   const events = useRef<RawEvent[]>([]);
+  const [ataques, setAtaques] = useState<Ataque[]>([]);
   const snapshot = useRef<Omit<Take, 'choruses'> | null>(null);
 
   const onEvent = useCallback((midi: number | null, time: number) => {
@@ -236,6 +239,7 @@ export function PlayAlong() {
 
   const beginRecording = () => {
     events.current = [];
+    setAtaques([]);
     setCount(0);
     setTake(null);
     setTakeAudio(null);
@@ -247,6 +251,10 @@ export function PlayAlong() {
     setRecording(false);
     const snap = snapshot.current;
     if (!snap) return;
+    const porCompas = barLen(snap.chart);
+    setAtaques(
+      events.current.flatMap((e) => (e.midi !== null && e.desvioMs !== undefined && Math.abs(e.desvioMs) < 250 ? [{ chorus: e.chorus, compas: Math.floor(e.eighth / porCompas), ms: e.desvioMs }] : [])),
+    );
     const choruses = transcribe(events.current, snap.chart);
     if (choruses.length) setTake({ ...snap, choruses });
   };
@@ -514,6 +522,7 @@ export function PlayAlong() {
           )}
         </TakeAudio>
       )}
+      {!recording && ataques.length > 0 && <DesviosToma ataques={ataques} onLoop={(c) => { setLoop([c, c]); setPending(null); }} />}
       {take && (
         <Transcription
           chart={take.chart}
