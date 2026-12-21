@@ -6,6 +6,7 @@ import { transposeChart } from '../../theory/chart';
 import type { Chart } from '../../theory/chart';
 import { parseNote, pc, simplify, transposeNote } from '../../theory/notes';
 import { useReading } from '../hooks';
+import { CerrarVentana } from './CerrarVentana';
 
 /** «Preguntas sobre tu tema»: ¿a qué centro apunta este tramo?, ¿qué dominante resuelve a tal acorde?… con lo que reconoce el Mapa armónico. */
 export function PreguntasAnalisis({ chart, layout, keyValue, minor, onLoop }: { chart: Chart; layout?: DocLayout | null; keyValue: string | null; minor: boolean; onLoop?: (desde: number, hasta: number) => void }) {
@@ -73,6 +74,7 @@ export function PreguntasAnalisis({ chart, layout, keyValue, minor, onLoop }: { 
           )}
         </>
       )}
+    <CerrarVentana titulo="Preguntas sobre tu tema" />
     </details>
   );
 }

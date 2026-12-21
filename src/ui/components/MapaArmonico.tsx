@@ -5,6 +5,7 @@ import { transposeChart } from '../../theory/chart';
 import type { Chart } from '../../theory/chart';
 import { parseNote, pc, simplify, transposeNote } from '../../theory/notes';
 import { useReading } from '../hooks';
+import { CerrarVentana } from './CerrarVentana';
 
 /**
  * Mapa armónico de lo que se está tocando: los patrones (ii–V–I, dominantes, turnarounds…) y los centros tonales, con los
@@ -98,6 +99,7 @@ export function MapaArmonico({
           )}
         </>
       )}
+    <CerrarVentana titulo="Mapa armónico" />
     </details>
   );
 }

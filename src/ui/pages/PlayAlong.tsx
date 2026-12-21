@@ -48,6 +48,7 @@ import { agregarTema } from '../components/MisTemas';
 import type { PlayerControl } from '../components/Player';
 import { usePersistent } from '../../state/storage';
 import { usePosition } from '../usePosition';
+import { CerrarVentana } from '../components/CerrarVentana';
 
 const OWNER = 'playalong';
 /** Retardo de la detección: estabilización (60 ms) + media ventana de análisis (~25 ms). */
@@ -617,6 +618,7 @@ export function PlayAlong() {
             <FormaDoceCard id={selected.id} chart={base.chart} claveBase={baseKey} inicio={key} tempo={tempo} style={base.style} />
           </Plegable>
         )}
+      <CerrarVentana titulo="Estudiar este tema" />
       </details>
 
       <TomaCompleta

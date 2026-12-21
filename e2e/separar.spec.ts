@@ -88,3 +88,14 @@ test('separar con HTDemucs ft: cuatro archivos, uno por pista', async ({ page })
   await expect(panel.getByText(/Modelos «ft» borrados/)).toBeVisible();
   await expect(panel.getByText('sin elegir')).toHaveCount(4);
 });
+
+test('cada ventana plegable tiene un botón «Cerrar» que la cierra', async ({ page }) => {
+  await page.goto('/#/playalong');
+  await page.waitForSelector('.player');
+  const resumen = page.getByText('Grabar una toma completa');
+  await resumen.click();
+  const toma = page.locator('details.toma');
+  await expect(toma).toHaveAttribute('open', '');
+  await toma.getByRole('button', { name: /Cerrar la ventana Grabar una toma completa/ }).click();
+  await expect(toma).not.toHaveAttribute('open', '');
+});

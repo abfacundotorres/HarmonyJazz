@@ -4,6 +4,7 @@ import type { Chart } from '../../theory/chart';
 import type { DocLayout } from '../../content/chartDoc';
 import { ChordFacts } from './ChordInfo';
 import { ChordText } from './ChordInfo';
+import { CerrarVentana } from './CerrarVentana';
 
 /**
  * Ayuda memoria quieta: todos los acordes distintos del tema con sus guide tones, notas, tensiones y escala, para leerlos
@@ -27,6 +28,7 @@ export function FichaAcordes({ chart, layout }: { chart: Chart; layout?: DocLayo
           </li>
         ))}
       </ul>
+    <CerrarVentana titulo="Ficha de acordes" />
     </details>
   );
 }

@@ -1543,3 +1543,6 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .desvios-coros li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; }
 .desvios-barra { position: relative; display: inline-block; width: 120px; height: 8px; background: var(--line); border-radius: 4px; }
 .desvios-barra i { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: 4px; }
+
+.cerrar-ventana { display: flex; justify-content: flex-end; margin-top: 10px; }
+.cerrar-ventana button { min-height: 44px; }

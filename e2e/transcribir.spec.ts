@@ -341,7 +341,7 @@ test('un pasaje se guarda con un toque y al otro día el audio se reabre solo co
   expect(await time(page)).toBeCloseTo(5, 0);
 
   // si se cierra el audio a propósito, no se reabre solo
-  await page.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Transcribir' })).toBeVisible();
   await page.waitForTimeout(800);
@@ -398,7 +398,7 @@ test.describe('Transcribir en pantalla grande', () => {
     await page.getByRole('button', { name: 'Espectrograma' }).click();
     await expect.poll(async () => (await page.locator('canvas.wave').boundingBox())!.height, { timeout: 10_000 }).toBeGreaterThan(450);
     expect((await page.locator('canvas.wave').boundingBox())!.width).toBeGreaterThan(1400);
-    await page.getByRole('button', { name: 'Cerrar' }).click();
+    await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
     await expect(page.locator('canvas.wave')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.classList.contains('tr-pro'))).toBe(false);
     await expect(page.locator('h2', { hasText: 'Transcribir' })).toBeVisible(); // vuelve la lista de audios

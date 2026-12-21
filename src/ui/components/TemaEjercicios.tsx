@@ -8,6 +8,7 @@ import { useSettings } from '../hooks';
 import { ExerciseCard } from './ExerciseCard';
 import { ARTICULACIONES, MANERAS_DE_PRACTICAR, PRACTICA_FORMAS, SECUENCIA_DE_ESTUDIO } from '../../content/formasPractica';
 import { LineBreakdown } from './LineBreakdown';
+import { CerrarVentana } from './CerrarVentana';
 
 /**
  * Ejercicios generados sobre los acordes de un tema de Mi repertorio: guide tones, arpegios, aproximaciones y el patrón
@@ -120,6 +121,7 @@ export function Ejercicio({ prog, exId, keyInicial }: { prog: Progression; exId:
           <ul>{ARTICULACIONES.map((m) => <li key={m.titulo}><strong>{m.titulo}.</strong> {m.texto}</li>)}</ul>
           <h4 className="h3like">Secuencia sugerida</h4>
           <ol>{SECUENCIA_DE_ESTUDIO.map((p) => <li key={p}>{p}</li>)}</ol>
+        <CerrarVentana titulo="Ejercicios del tema" />
         </details>
       )}
       <LineBreakdown recipe={(formaInfo && gen.formas ? `${gen.recipe} En la forma «${formaInfo.nombre}» las 8 corcheas de cada acorde recorren la célula así: ${formaInfo.texto}.` : gen.recipe) + (gen.formas && ritmoInfo && ritmo !== 'corcheas' ? ` Ritmo «${ritmoInfo.nombre}»: ${ritmoInfo.texto}.` : '')} chart={chart} notes={notes} />

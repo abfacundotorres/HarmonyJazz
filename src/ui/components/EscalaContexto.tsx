@@ -7,6 +7,7 @@ import { degreeNote, noteName, pc, parseNote, simplify, transposeNote } from '..
 import { SCALES } from '../../theory/scales';
 import { ChordText } from './ChordInfo';
 import { useReading } from '../hooks';
+import { CerrarVentana } from './CerrarVentana';
 
 /**
  * «Escalas según el contexto»: para cada acorde del tema, la escala que más conviene según adónde va y en qué tonalidad está, con el motivo.
@@ -56,6 +57,7 @@ export function EscalaContexto({ chart, layout, keyValue, minor }: { chart: Char
           </li>
         ))}
       </ul>
+    <CerrarVentana titulo="Escalas según el contexto" />
     </details>
   );
 }
