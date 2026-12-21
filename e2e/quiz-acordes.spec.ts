@@ -133,6 +133,7 @@ test('se pueden probar sustituciones armónicas sobre la grilla del tema', async
 });
 
 test('aprender por tramos: loops que crecen, a mano y solos', async ({ page }) => {
+test('entrada sorpresa: arma un loop desde otro compás y no repite', async ({ page }) => {
   await conTema(page);
   await page.goto('/#/playalong?p=u:quizfake');
   await page.waitForSelector('.board');
@@ -146,4 +147,8 @@ test('aprender por tramos: loops que crecen, a mano y solos', async ({ page }) =
   await expect(page.getByText('Loop: compases 1–4')).toBeVisible();
   await page.getByRole('button', { name: 'Terminar' }).click();
   await expect(page.getByText(/Loop: compases/)).toHaveCount(0);
+  await page.getByRole('button', { name: /Entrada sorpresa/ }).click();
+  await expect(page.getByText(/Entrá en el compás \d/)).toBeVisible();
+  await expect(page.getByText(/Loop: compases/)).toBeVisible();
+  await expect(page.getByText(/1 entrada/)).toBeVisible();
 });
