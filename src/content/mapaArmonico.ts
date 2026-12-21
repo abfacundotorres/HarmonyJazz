@@ -64,7 +64,7 @@ const FAM: Record<string, Fam> = { major: 'maj', minor: 'min', halfdim: 'hdim', 
 const NOMBRES_PC = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 
 const sym = (c: Chord) => noteName(c.root, true) + c.suffix + (c.bass ? '/' + noteName(c.bass, true) : '');
-const nombrePc = (p: number, menor = false) => NOMBRES_PC[mod(p, 12)] + (menor ? 'm' : '');
+export const nombrePc = (p: number, menor = false) => NOMBRES_PC[mod(p, 12)] + (menor ? 'm' : '');
 
 /** Los acordes de la carta, sin repetir un mismo acorde seguido (Dm7 | Dm7 cuenta uno). */
 function eventos(chart: Chart): Ev[] {
