@@ -158,3 +158,18 @@ test('entrada sorpresa: arma un loop desde otro compás y no repite', async ({ p
   await expect(page.getByText(/Loop: compases/)).toBeVisible();
   await expect(page.getByText(/1 entrada/)).toBeVisible();
 });
+
+test('preguntas sobre tu tema: responde y muestra la explicación', async ({ page }) => {
+  await conTema(page);
+  await page.goto('/#/playalong?p=u:quizfake');
+  await page.waitForSelector('.board');
+  await abrirEstudio(page);
+  await page.getByText('Preguntas sobre tu tema').click();
+  await page.getByRole('button', { name: 'Preguntar' }).last().click();
+  const ops = page.getByRole('group', { name: 'Respuestas de análisis' }).getByRole('button');
+  await expect(ops.first()).toBeVisible();
+  await ops.first().click();
+  await expect(page.getByText(/Aciertos: \d de 1/)).toBeVisible();
+  await page.getByRole('button', { name: 'Tocar ese tramo' }).click();
+  await expect(page.getByText(/Loop: compases/)).toBeVisible();
+});

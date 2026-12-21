@@ -1149,8 +1149,8 @@ details.info summary { cursor: pointer; color: var(--muted); }
 .estudio a.button { min-height: 44px; display: inline-flex; align-items: center; }
 
 /* ¿qué acorde sigue? */
-.quiz { margin-top: 10px; }
-.quiz > summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-weight: 600; }
+.quiz, .analisis-q { margin-top: 10px; }
+.quiz > summary, .analisis-q > summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-weight: 600; }
 .quiz-ctx { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: 1.15rem; }
 .quiz-chip { padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; }
 .quiz-pregunta { border-style: dashed; color: var(--accent); }

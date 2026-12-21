@@ -24,6 +24,7 @@ import { CaminoAcumulativo } from '../components/CaminoAcumulativo';
 import { DesviosToma } from '../components/DesviosToma';
 import type { Ataque } from '../../content/desvios';
 import { EntradaFria } from '../components/EntradaFria';
+import { PreguntasAnalisis } from '../components/PreguntasAnalisis';
 import { FormaDoceCard } from '../components/FormaDoceCard';
 import { SustitucionesCard } from '../components/SustitucionesCard';
 import { Plegable } from '../components/Plegable';
@@ -585,6 +586,7 @@ export function PlayAlong() {
           onSalir={() => { setLoop(null); setPending(null); }}
         />
         <EntradaFria compases={chart.bars} partes={secciones.map((x) => x.desde)} onEntrada={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
+        <PreguntasAnalisis chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} onLoop={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
         <LineaGuiaTones chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} notaActual={ci >= 0 ? ci + offset : -1} oir={oirGuia} onOir={() => setOirGuia((v) => !v)} />
         <FichaAcordes chart={chart} layout={layout} />
         <EscalaContexto chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} />
