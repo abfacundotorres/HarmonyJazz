@@ -26,3 +26,19 @@ test('la ayuda memoria lista cada acorde una vez, con sus compases y sus notas, 
   await page.locator('details.ficha > summary').click();
   await expect(items.first().locator('.ficha-cab .sym')).toContainText('D');
 });
+
+test('«Escalas según el contexto» explica por qué cada escala y se calcula sólo al abrir', async ({ page }) => {
+  await conTema(page);
+  await page.goto('/#/playalong?p=u:fichatema');
+  await page.waitForSelector('.board');
+  await abrirEstudio(page);
+  const ctx = page.locator('details.escala-ctx');
+  await expect(ctx.locator('.ficha-acorde')).toHaveCount(0);
+  await ctx.locator('summary').click();
+  const items = ctx.locator('.ficha-acorde');
+  await expect(items).toHaveCount(3);
+  // el G7 resuelve a Cmaj7 (mayor): mixolidia, y lo dice
+  await expect(ctx).toContainText('Resuelve a');
+  await expect(ctx).toContainText('Mixolidia');
+  await expect(ctx).toContainText('Dórica');
+});
