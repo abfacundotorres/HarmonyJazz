@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { COROS_TOMA, consignaToma, duracionToma, guionToma, PARTE_TEXTO } from '../../content/toma';
+import { CerrarVentana } from './CerrarVentana';
 
 /**
  * Toma completa del tema: un botón enciende el micrófono, graba y toca el acompañamiento con cuenta previa durante unos coros
@@ -61,6 +62,7 @@ export function TomaCompleta({
         </div>
       )}
       {mensaje && <p role="alert" className="error">{mensaje}</p>}
+    <CerrarVentana titulo="Grabar una toma completa" />
     </details>
   );
 }

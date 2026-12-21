@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { buscar, convertirTema, leerColeccion, MAX_COLECCION_BYTES, type ResumenTema } from '../../content/coleccion';
 import type { UserTune } from '../../content/library';
 import { almacenColeccion } from '../../state/blobStore';
+import { CerrarVentana } from './CerrarVentana';
 
 const PAGINA = 30;
 
@@ -183,6 +184,7 @@ export function ColeccionPanel({
           )}
         </div>
       )}
+    <CerrarVentana titulo="Colección" />
     </details>
   );
 }

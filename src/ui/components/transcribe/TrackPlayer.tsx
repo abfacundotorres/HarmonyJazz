@@ -8,6 +8,7 @@ import { createEngine, PlayerEngine } from '../../../transcribe/engine';
 import { DECAE_DB, DEFAULT_SOLISTA, opcionesSolista, SOLISTAS, SOLISTA_IDS, type SolistaCfg, type SolistaId } from '../../../transcribe/solista';
 import { usePersistent } from '../../../state/storage';
 import { Separar } from './Separar';
+import { CerrarVentana } from '../CerrarVentana';
 import { RevisarNotas } from './RevisarNotas';
 import { IdeasSolo } from './IdeasSolo';
 import { NotasSobreAcordes } from './NotasSobreAcordes';
@@ -55,7 +56,10 @@ function Panel({ title, children, open = false }: { title: string; children: Rea
   return (
     <details className="panel" open={open} name={grande ? 'tr-panel' : undefined}>
       <summary>{title}</summary>
-      <div className="panelbody">{children}</div>
+      <div className="panelbody">
+        {children}
+        <CerrarVentana titulo={title} />
+      </div>
     </details>
   );
 }

@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react';
+import { CerrarVentana } from './CerrarVentana';
 
 const ANCHA = '(min-width: 720px)';
 
@@ -25,6 +26,7 @@ export function Plegable({ id, titulo, nivel = 3, abierta = false, children }: {
           <H className={nivel === 3 ? '' : 'h3like'}>{titulo}</H>
         </summary>
         {children}
+        <CerrarVentana titulo={titulo} />
       </details>
     </section>
   );

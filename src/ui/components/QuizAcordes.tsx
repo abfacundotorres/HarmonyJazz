@@ -3,6 +3,7 @@ import { CONTEXTOS, preguntaAcorde, type Pregunta } from '../../content/quizAcor
 import type { MemoriaModo } from '../../content/memoria';
 import type { Chart } from '../../theory/chart';
 import { ChordText } from './ChordInfo';
+import { CerrarVentana } from './CerrarVentana';
 
 /**
  * «¿Qué acorde sigue?»: comprueba que sabés la armonía del tema sin mirar la grilla. Muestra los acordes que vienen (o ninguno, para
@@ -142,6 +143,7 @@ export function QuizAcordes({
           )}
         </>
       )}
+    <CerrarVentana titulo="¿Qué acorde sigue?" />
     </details>
   );
 }

@@ -6,6 +6,7 @@ import { noteName, simplify, transposeNote } from '../../theory/notes';
 import { useReading } from '../hooks';
 import { ChordText } from './ChordInfo';
 import { PentagramaGuia, useLineaGuia } from './PentagramaGuia';
+import { CerrarVentana } from './CerrarVentana';
 
 /**
  * Línea de guide tones del tema, en pentagrama y con los acordes arriba: una sola línea que pasa por la 3.ª o la 7.ª de cada acorde
@@ -77,6 +78,7 @@ export function LineaGuiaTones({
           </details>
         </>
       )}
+    <CerrarVentana titulo="Línea de guide tones" />
     </details>
   );
 }
