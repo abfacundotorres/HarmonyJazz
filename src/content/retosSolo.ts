@@ -40,6 +40,18 @@ const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 /** Un silencio de una negra o más separa una frase de la siguiente. */
 const SILENCIO_FRASE = 2;
 
+/** Agrupa las notas (ordenadas, con altura) en frases: un silencio de una negra o más corta la frase. */
+export function frasesDe(tocadas: MelNote[]): MelNote[][] {
+  const frases: MelNote[][] = [];
+  for (const n of tocadas) {
+    const ult = frases[frases.length - 1];
+    const fin = ult ? ult[ult.length - 1].start + ult[ult.length - 1].dur : -Infinity;
+    if (ult && n.start - fin < SILENCIO_FRASE) ult.push(n);
+    else frases.push([n]);
+  }
+  return frases;
+}
+
 export function medir(notas: MelNote[], chart: Chart): Medidas {
   const tocadas = notas.filter((n) => n.pitch).sort((a, b) => a.start - b.start);
   const a = analyzeSolo(notas, chart);
@@ -51,13 +63,7 @@ export function medir(notas: MelNote[], chart: Chart): Medidas {
     return c ? analyzePc(c, mod(m(n), 12)).role : 'chromatic';
   };
 
-  const frases: MelNote[][] = [];
-  for (const n of tocadas) {
-    const ult = frases[frases.length - 1];
-    const fin = ult ? ult[ult.length - 1].start + ult[ult.length - 1].dur : -Infinity;
-    if (ult && n.start - fin < SILENCIO_FRASE) ult.push(n);
-    else frases.push([n]);
-  }
+  const frases = frasesDe(tocadas);
   const iniciosOff = frases.filter((f) => f[0].start % pulso !== 0).length;
   const finalesAcorde = frases.filter((f) => rol(f[f.length - 1]) === 'chord').length;
   const largo = Math.max(0, ...frases.map((f) => f[f.length - 1].start + f[f.length - 1].dur - f[0].start));

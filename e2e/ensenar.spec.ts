@@ -31,3 +31,24 @@ test('retos de solo: muestra la consigna y pide una toma antes de evaluar', asyn
   await page.getByRole('button', { name: 'Probar otro reto' }).click();
   await expect(page.getByText(/Reto 2: Aterrizar en la 3.ª o la 7.ª/)).toBeVisible();
 });
+
+const abrirPlegable = async (page: Page, titulo: string) => {
+  const det = page.locator('section.plegable > details', { has: page.getByRole('heading', { name: titulo }) });
+  if (!(await det.evaluate((d) => (d as HTMLDetailsElement).open))) await det.locator('> summary').click();
+};
+
+test('motivo y desarrollo: propone un motivo, se puede oír y cambiar', async ({ page }) => {
+  await abrir(page);
+  await abrirEstudio(page);
+  await abrirPlegable(page, 'Motivo y desarrollo');
+  const motivo = page.getByText(/Tu motivo \(como lo leés\)/);
+  await expect(motivo).toBeVisible();
+  const antes = await motivo.innerText();
+  const oir = page.getByRole('button', { name: /Oírlo con el acompañamiento/ });
+  await oir.click();
+  await expect(page.getByRole('button', { name: /Dejar de oírlo/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Otro motivo' }).click();
+  await expect(page.getByRole('button', { name: /Oírlo con el acompañamiento/ })).toBeVisible();
+  await expect(motivo).not.toHaveText(antes);
+  await expect(page.getByRole('button', { name: 'Evaluar mi última toma' }).first()).toBeDisabled();
+});

@@ -4,6 +4,7 @@ import { MAX_TUNES, UserTune, validateTune } from '../../content/library';
 import { docLayout } from '../../content/chartDoc';
 import { lineaGuideTones, melodiaGuideTones } from '../../content/guideTones';
 import { melodyNotes, sliceMelody } from '../../content/melody';
+import type { MelNote } from '../../exercises/generators';
 import { PROGRESSIONS, Progression } from '../../content/progressions';
 import { localizeNotes } from '../../exercises/localize';
 import { ChorusTranscription, RawEvent, transcribe } from '../../pitch/transcribe';
@@ -23,6 +24,7 @@ import { EscalaContexto } from '../components/EscalaContexto';
 import { CaminoAcumulativo } from '../components/CaminoAcumulativo';
 import { agregarToma } from '../../content/historialSolo';
 import { medir, mejorChorus } from '../../content/retosSolo';
+import { MotivoDesarrollo } from '../components/MotivoDesarrollo';
 import { RetosSolo } from '../components/RetosSolo';
 import { DesviosToma } from '../components/DesviosToma';
 import type { Ataque } from '../../content/desvios';
@@ -144,6 +146,13 @@ export function PlayAlong() {
     const notas = melodiaGuideTones(chart, lineaGuideTones(chart, layout && layout.order.length === chart.bars ? layout.order : undefined));
     return loopValid ? sliceMelody(notas, loopValid[0], loopValid[1], barLen(chart)) : notas;
   }, [oirGuia, chart, loopValid, layout]);
+
+  // melodía que genera la app (el motivo, los cuatros): suena en lugar de la del tema y de la línea de guide tones
+  const [melodiaApp, setMelodiaApp] = useState<MelNote[] | null>(null);
+  const melodiaAppSonando = useMemo(
+    () => (melodiaApp ? (loopValid ? sliceMelody(melodiaApp, loopValid[0], loopValid[1], barLen(chart)) : melodiaApp) : undefined),
+    [melodiaApp, loopValid, chart],
+  );
 
   const pos = usePosition();
   const control = useRef<PlayerControl | null>(null);
@@ -433,9 +442,9 @@ export function PlayAlong() {
           tempo={tempo}
           onTempo={setTempo}
           style={base.style}
-          melody={oirGuia ? guiaMel : melody}
-          allowMelody={!oirGuia && !!melody}
-          oirLinea={oirGuia ? true : undefined}
+          melody={melodiaAppSonando ?? (oirGuia ? guiaMel : melody)}
+          allowMelody={!melodiaApp && !oirGuia && !!melody}
+          oirLinea={melodiaApp || oirGuia ? true : undefined}
           owner={OWNER}
           label={loc(selected, selected.name)}
           href={`#/playalong?${new URLSearchParams({ p: selected.id, ...(baseKey ? { k: key } : {}) })}`}
@@ -610,8 +619,9 @@ export function PlayAlong() {
         />
         <EntradaFria compases={chart.bars} partes={secciones.map((x) => x.desde)} onEntrada={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
         <PreguntasAnalisis chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} onLoop={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
+        <MotivoDesarrollo chart={chart} toma={take} sonando={!!melodiaApp} onOir={(n) => { setOirGuia(false); setMelodiaApp(n); }} />
         <RetosSolo toma={take} />
-        <LineaGuiaTones chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} notaActual={ci >= 0 ? ci + offset : -1} oir={oirGuia} onOir={() => setOirGuia((v) => !v)} />
+        <LineaGuiaTones chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} notaActual={ci >= 0 ? ci + offset : -1} oir={oirGuia} onOir={() => { setMelodiaApp(null); setOirGuia((v) => !v); }} />
         <FichaAcordes chart={chart} layout={layout} />
         <EscalaContexto chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} />
         <TemasParecidos chart={chart} titulo={selected.name} existentes={nombresEnMisTemas} onAgregar={agregarDeColeccion} onTocar={tocarExistente} />
