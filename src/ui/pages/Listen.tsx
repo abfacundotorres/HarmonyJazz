@@ -6,6 +6,8 @@ import { anguloAguja, estado, lectura, notaMostrada, Suavizador } from '../../pi
 import { Velocimetro } from '../components/Velocimetro';
 import { freqToMidi, midiName } from '../../theory/notes';
 import { useReading, useSettings } from '../hooks';
+import { minRmsDe } from '../../pitch/sordina';
+import { SordinaSelect } from '../components/SordinaSelect';
 import { useWakeLock } from '../wakeLock';
 import { usePersistent } from '../../state/storage';
 
@@ -13,6 +15,8 @@ import { usePersistent } from '../../state/storage';
 export function Listen() {
   const { view } = useReading();
   const [settings, setSettings] = useSettings();
+  const ajusteRef = useRef(settings.sordina);
+  ajusteRef.current = settings.sordina;
   const a4 = settings.a4;
   const a4Ref = useRef(a4);
   a4Ref.current = a4;
@@ -79,7 +83,7 @@ export function Listen() {
   const start = async () => {
     setError(null);
     try {
-      mic.current = await listen(onFrame);
+      mic.current = await listen(onFrame, undefined, { minRms: () => minRmsDe(ajusteRef.current) });
       setOn(true);
     } catch {
       setError('No pude acceder al micrófono. Revisá los permisos del navegador.');
@@ -106,6 +110,7 @@ export function Listen() {
           <h2>Afinador y notas largas</h2>
           {on ? <button onClick={stop}>Apagar</button> : <button className="primary" onClick={start}>Activar micrófono</button>}
         </header>
+        <div className="row"><SordinaSelect /></div>
         {error && <p className="error">{error}</p>}
         <div className={`dial ${est}`}>
           <div className="note">{n !== null ? midiName(n + writtenOffset, false) : '—'}</div>

@@ -81,3 +81,15 @@ test('tu solo en números: sin tomas explica cómo empezar y con tomas dice qué
   await expect(page.getByText(/Aterrizar en guide tones/).first()).toBeVisible();
   await expect(page.getByRole('link', { name: /Aterrizar en la 3.ª o la 7.ª/ })).toBeVisible();
 });
+
+test('sordina: se elige en el afinador y en Más, y queda guardada', async ({ page }) => {
+  await page.goto('/#/escucha');
+  const sel = page.getByLabel('Sordina de la trompeta');
+  await expect(sel).toHaveValue('ninguna');
+  await sel.selectOption('practica');
+  await expect(page.getByText(/Volumen muy bajo/)).toBeVisible();
+  await page.goto('/#/mas');
+  await expect(page.getByLabel('Sordina de la trompeta')).toHaveValue('practica');
+  await page.reload();
+  await expect(page.getByLabel('Sordina de la trompeta')).toHaveValue('practica');
+});

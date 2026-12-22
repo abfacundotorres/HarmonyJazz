@@ -79,6 +79,9 @@ function bajarMuestreo(buf: Float32Array, f: number): Float32Array {
 /** Nota más baja que se detecta como nota normal, y límite de lo que se busca como grave (Hz). */
 const NORMAL_MIN = 140;
 const GRAVE_MAX = 400;
+/** Volumen mínimo para aceptar un grave, y claridad de una nota normal a partir de la cual no se la cambia por un grave. */
+const RMS_GRAVE = 0.01;
+const CLARIDAD_NORMAL_LIMPIA = 0.95;
 /** Con el micrófono: mínimo ~28 Hz (un contrapedal de Si♭ está en 29 Hz); hace falta tener mucho audio para ver dos períodos. */
 export const MUESTRAS_AMPLIO = 8192;
 
@@ -93,8 +96,12 @@ export function detectPitchAmplio(buf: Float32Array, sampleRate: number, { thres
   const normal = detectPitch(buf.subarray(Math.max(0, buf.length - 2048)), sampleRate, { minFreq: NORMAL_MIN, maxFreq: 1400, threshold, minRms });
   if (buf.length < MUESTRAS_AMPLIO) return normal;
   const f = Math.max(1, Math.floor(sampleRate / 12000));
-  const grave = detectPitch(bajarMuestreo(buf.subarray(buf.length - MUESTRAS_AMPLIO), f), sampleRate / f, { minFreq: 28, maxFreq: GRAVE_MAX, threshold, minRms });
+  // el volumen mínimo de una nota normal puede bajarse (sordina de práctica); el de un grave no: con poco volumen el zumbido de la red (50/60 Hz) parecería un pedal
+  const grave = detectPitch(bajarMuestreo(buf.subarray(buf.length - MUESTRAS_AMPLIO), f), sampleRate / f, { minFreq: 28, maxFreq: GRAVE_MAX, threshold, minRms: Math.max(minRms, RMS_GRAVE) });
   if (!grave || grave.freq >= NORMAL_MIN || grave.clarity < 0.9) return normal;
+  // una nota normal muy periódica es una nota normal: en un pedal real la nota «normal» no cierra su período (o cierra mal). Con el audio largo y una sordina que
+  // modula (el wah del harmon) el detector grave puede ver una octava abajo; no se le hace caso si la nota normal es limpia.
+  if (normal && normal.clarity >= CLARIDAD_NORMAL_LIMPIA) return normal;
   if (!normal) return grave;
   const k = normal.freq / grave.freq;
   // la normal es un armónico de la grave (2×, 3×…) con menos de 4 % de desvío: era un pedal

@@ -60,6 +60,8 @@ export function usePersistent<T extends object>(key: string, fallback: T): [T, (
 export type View = 'Bb' | 'C';
 export type Register = 'pedal' | 'grave' | 'medio' | 'agudo';
 
+import type { Sordina } from '../pitch/timbres';
+
 export interface Settings {
   view: View;
   register: Register;
@@ -87,11 +89,13 @@ export interface Settings {
   a4: number;
   /** Mantener la pantalla encendida mientras la app esté abierta (además de cuando suena algo). */
   keepAwake: boolean;
+  /** Sordina con la que se toca: ajusta lo que el micrófono considera «hay sonido». */
+  sordina: Sordina;
   /** Al dar play en el Play-along, abrir el modo atril solo. */
   autoAtril: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { view: 'Bb', register: 'medio', swing: 0.64, focusLesson: '', volume: VOLUME.default, mixer: defaultMixer(), output: 'auto', bass: 'rubner', piano: 'salamander', drums: 'natural', earVoz: 'piano', chordStyle: 'ireal', theme: 'auto', a4: 440, keepAwake: false, autoAtril: true };
+export const DEFAULT_SETTINGS: Settings = { view: 'Bb', register: 'medio', swing: 0.64, focusLesson: '', volume: VOLUME.default, mixer: defaultMixer(), output: 'auto', bass: 'rubner', piano: 'salamander', drums: 'natural', earVoz: 'piano', chordStyle: 'ireal', theme: 'auto', a4: 440, keepAwake: false, sordina: 'ninguna', autoAtril: true };
 
 /** Rango escrito para trompeta (MIDI) según el registro elegido. */
 export const WRITTEN_RANGE: Record<Register, [number, number]> = {

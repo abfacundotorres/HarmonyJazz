@@ -7,6 +7,7 @@ import { ATRIL_SIZE, clampAtrilSize } from '../../state/atril';
 import { usePersistent } from '../../state/storage';
 import { VOLUME } from '../../state/volume';
 import { useReading, useSettings } from '../hooks';
+import { SordinaSelect } from '../components/SordinaSelect';
 import { BASS_KITS, DRUM_KITS, PIANO_KITS, type BassKit } from '../../audio/kits';
 
 /** Ajustes: apariencia, sonido, lectura y copia de seguridad (antes repartidos entre Hoy y el reproductor). */
@@ -70,6 +71,8 @@ export function More() {
               El acompañamiento suena igual en los dos casos: cambia sólo cómo se escribe.
             </p>
           </div>
+          <SordinaSelect />
+          <p className="muted small">Con la sordina elegida, el micrófono (afinador, Escucha) acepta volúmenes más bajos. En Transcribir, elegí «Trompeta con sordina» en «Aislar solista».</p>
           <label>
             Registro{' '}
             <select value={settings.register} onChange={(e) => setSettings({ register: e.target.value as typeof settings.register })} aria-label="Registro">
