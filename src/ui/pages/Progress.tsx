@@ -6,6 +6,7 @@ import { EarReview, useEarReview } from '../components/EarReview';
 import { RepertorioReview, useRepasoRepertorio } from '../components/RepertorioReview';
 import { Plegable } from '../components/Plegable';
 import { ReviewList } from '../components/ReviewList';
+import { DiagnosticoSolo } from '../components/DiagnosticoSolo';
 import { TranscribirProgreso } from '../components/TranscribirProgreso';
 import { useMastery, useReading, useSeen, useTemasDeRepertorio } from '../hooks';
 import { lessonRows, phraseNames, scaleRows, showable } from '../progressItems';
@@ -137,6 +138,7 @@ export function Progress() {
       </section>
 
       <TranscribirProgreso />
+      <DiagnosticoSolo />
 
       <section className="card">
         <h3>Balance por tonalidad</h3>

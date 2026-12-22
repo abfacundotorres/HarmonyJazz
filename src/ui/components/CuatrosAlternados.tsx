@@ -15,6 +15,7 @@ export function CuatrosAlternados({
   toma,
   sonando,
   onOir,
+  enLoop,
 }: {
   /** La forma completa en la tonalidad en que suena. */
   chart: Chart;
@@ -23,6 +24,8 @@ export function CuatrosAlternados({
   toma: { chart: Chart; choruses: ChorusTranscription[] } | null;
   sonando: boolean;
   onOir: (notas: MelNote[] | null) => void;
+  /** Hay un tramo en loop: los turnos se cuentan desde el comienzo de la forma, así que sólo valen con la forma entera. */
+  enLoop?: boolean;
 }) {
   const [semilla, setSemilla] = useState(0);
   const frases = useMemo(() => generarCuatros(chart, semilla), [chart, semilla]);
@@ -47,12 +50,13 @@ export function CuatrosAlternados({
         La app toca {TURNO} compases y los siguientes {TURNO} son tuyos: contestá lo que acabás de oír, sin pisarla. Usá auriculares. Para evaluar, grabá con «Grabar solo» (en Escucha).
       </p>
       <div className="row">
-        <button className={sonando ? 'on' : ''} aria-pressed={sonando} onClick={() => onOir(sonando ? null : frases)}>
+        <button className={sonando ? 'on' : ''} aria-pressed={sonando} onClick={() => onOir(sonando ? null : frases)} disabled={enLoop && !sonando}>
           {sonando ? '■ Sin la app' : '▶ Que la app toque sus cuatros'}
         </button>
         <button onClick={() => { setSemilla((s) => s + 1); setRes(null); if (sonando) onOir(null); }}>Otras frases</button>
         <button className="primary" onClick={evaluar} disabled={!toma}>Evaluar mi última toma</button>
       </div>
+      {enLoop && <p className="muted small" role="status">Hay un tramo en loop: quitá el loop para tocar cuatros sobre la forma completa.</p>}
       {sonando && (
         <p role="status" aria-live="polite" className="cuatros-turno">
           {turno === 'app' ? <b>🎺 Turno de la app: escuchá</b> : turno === 'vos' ? <b>👉 Tu turno: contestá</b> : <span className="muted">Dale play al acompañamiento.</span>}

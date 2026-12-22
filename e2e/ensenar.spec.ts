@@ -68,3 +68,16 @@ test('cuatros con la app: se activan y avisan que hace falta una toma para evalu
   await page.getByRole('button', { name: /Oírlo con el acompañamiento/ }).click();
   await expect(page.getByRole('button', { name: /Que la app toque sus cuatros/ })).toBeVisible();
 });
+
+test('tu solo en números: sin tomas explica cómo empezar y con tomas dice qué practicar primero', async ({ page }) => {
+  await page.goto('/#/progreso');
+  await abrirPlegable(page, 'Tu solo en números');
+  await expect(page.getByText(/Todavía no hay tomas para analizar/)).toBeVisible();
+  const reg = (d: number) => ({ d, n: 40, g: 20, f: 70, e: 80, c: 70, s: 40, a: 4, r: 20, p: 8 });
+  await page.evaluate((r) => localStorage.setItem('harmonyjazz:solos', JSON.stringify({ 'u:x': r })), [reg(20000), reg(20001), reg(20002)]);
+  await page.reload();
+  await abrirPlegable(page, 'Tu solo en números');
+  await expect(page.getByText('Qué practicar primero')).toBeVisible();
+  await expect(page.getByText(/Aterrizar en guide tones/).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /Aterrizar en la 3.ª o la 7.ª/ })).toBeVisible();
+});
