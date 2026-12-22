@@ -620,7 +620,21 @@ export function PlayAlong() {
         />
         <EntradaFria compases={chart.bars} partes={secciones.map((x) => x.desde)} onEntrada={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
         <PreguntasAnalisis chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} onLoop={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
-        <MotivoDesarrollo chart={chart} toma={take} sonando={melodiaApp?.quien === 'motivo'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'motivo', notas: n } : null); }} />
+        <MotivoDesarrollo
+          chart={chart}
+          keyValue={baseKey ? key : null}
+          minor={base.mode === 'minor'}
+          onLogrado={
+            esTemaRep
+              ? () => {
+                  const i = PASOS.findIndex((p) => p.id === 'improvisar');
+                  if (i < 0 || rep[selected.id]?.hechos.includes(i)) return null;
+                  setRep((r) => logrado(r, selected.id, i, dayNum(), { bpm: tempo, key: baseKey ? key : undefined }));
+                  return `Verificado: marqué «${PASOS[i].titulo}» en Mi repertorio (${tempo} bpm).`;
+                }
+              : undefined
+          }
+          toma={take} sonando={melodiaApp?.quien === 'motivo'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'motivo', notas: n } : null); }} />
         <CuatrosAlternados chart={chart} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} toma={take} sonando={melodiaApp?.quien === 'cuatros'} enLoop={!!loopValid} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'cuatros', notas: n } : null); }} />
         <RetosSolo toma={take} />
         <LineaGuiaTones chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} notaActual={ci >= 0 ? ci + offset : -1} oir={oirGuia} onOir={() => { setMelodiaApp(null); setOirGuia((v) => !v); }} />

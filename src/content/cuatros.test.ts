@@ -90,3 +90,25 @@ describe('evaluarCuatros', () => {
     expect(r.respondidos).toBe(0);
   });
 });
+
+describe('turnos de ocho compases', () => {
+  it('alternan de a ocho', () => {
+    expect(turnos(chart, 8)).toEqual([[0, 7, true], [8, 15, false]]);
+    expect(turnoDeLaApp(7, 8)).toBe(true);
+    expect(turnoDeLaApp(8, 8)).toBe(false);
+  });
+  it('la app sólo toca en sus ocho compases y cierra la frase en el último', () => {
+    const m = generarCuatros(chart, 2, 8);
+    for (const x of m) expect(Math.floor(x.start / 8)).toBeLessThan(8);
+    expect(m.some((x) => Math.floor(x.start / 8) === 7)).toBe(true);
+    expect(m.some((x) => Math.floor(x.start / 8) >= 8)).toBe(false);
+  });
+  it('evalúa contra turnos de ocho', () => {
+    const tuyas: MelNote[] = [];
+    for (let b = 8; b < 16; b++) ['F4', 'G4', 'A4', 'D5'].forEach((p, i) => tuyas.push(n(b * 8 + 1 + i, 1, p)));
+    const r = evaluarCuatros(chart, tuyas, 8);
+    expect(r.turnosTuyos).toBe(1);
+    expect(r.respondidos).toBe(1);
+    expect(r.pisadas).toBe(0);
+  });
+});

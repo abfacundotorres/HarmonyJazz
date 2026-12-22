@@ -93,3 +93,18 @@ test('sordina: se elige en el afinador y en Más, y queda guardada', async ({ pa
   await page.reload();
   await expect(page.getByLabel('Sordina de la trompeta')).toHaveValue('practica');
 });
+
+test('prueba de auriculares: sin acompañamiento sonando, la prueba lo dice', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('button', { name: 'Activar micrófono' }).click();
+  await page.getByRole('button', { name: /Probar si el micrófono capta el acompañamiento/ }).click();
+  await expect(page.getByText(/no toques durante 6 segundos/)).toBeVisible();
+  await expect(page.getByText(/No sonó el acompañamiento durante la prueba/)).toBeVisible({ timeout: 12_000 });
+});
+
+test('motivo: se ve en partitura', async ({ page }) => {
+  await abrir(page);
+  await abrirEstudio(page);
+  await abrirPlegable(page, 'Motivo y desarrollo');
+  await expect(page.locator('section.plegable', { has: page.getByRole('heading', { name: 'Motivo y desarrollo' }) }).locator('svg').first()).toBeVisible();
+});

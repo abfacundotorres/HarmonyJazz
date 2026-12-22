@@ -5,6 +5,7 @@ import { BB_TRUMPET, midiName, mod } from '../../theory/notes';
 import { listen, MicListener } from '../../pitch/mic';
 import { useReading, useSettings } from '../hooks';
 import { minRmsDe } from '../../pitch/sordina';
+import { PRUEBA_MS, veredictoPrueba, type ResultadoPrueba } from '../../pitch/bleed';
 import { SordinaSelect } from './SordinaSelect';
 import { ChordText } from './ChordInfo';
 
@@ -77,6 +78,9 @@ export function ListenPanel({
   modoRef.current = modo;
   const [aviso, setAviso] = useState<string | null>(null);
   const avisado = useRef(false);
+  // prueba de auriculares: notas detectadas mientras suena el acompañamiento y no se toca
+  const [prueba, setPrueba] = useState<ResultadoPrueba | 'midiendo' | null>(null);
+  const pruebaRef = useRef<{ notas: number; sono: boolean } | null>(null);
   const mic = useRef<MicListener | null>(null);
   const chordRef = useRef<Chord | null>(chord);
   const recRef = useRef(recorder);
@@ -89,6 +93,17 @@ export function ListenPanel({
   const idRef = useRef(0);
 
   chordRef.current = chord;
+  if (chord && pruebaRef.current) pruebaRef.current.sono = true;
+
+  const probarAuriculares = () => {
+    pruebaRef.current = { notas: 0, sono: !!chordRef.current };
+    setPrueba('midiendo');
+    setTimeout(() => {
+      const p = pruebaRef.current;
+      pruebaRef.current = null;
+      setPrueba(p ? veredictoPrueba(p.notas, p.sono) : null);
+    }, PRUEBA_MS);
+  };
 
   // otra forma (otro tema, otra tonalidad, otro tramo en loop): el reto empieza de nuevo
   useEffect(() => {
@@ -125,6 +140,7 @@ export function ListenPanel({
         () => {},
         (m, time) => {
           if (recRef.current?.recording) recRef.current.onEvent(m, time);
+          if (m !== null && pruebaRef.current) pruebaRef.current.notas++;
           if (m === null) return;
           const c = chordRef.current;
           if (!c) return;
@@ -166,11 +182,12 @@ export function ListenPanel({
   // el reto verificado por el micrófono da el paso por logrado (una vez por intento, y sólo con la forma entera)
   useEffect(() => {
     if (!formaCompleta || !onLogrado || avisado.current || !on) return;
+    if (typeof prueba === 'object' && prueba?.estado === 'capta') return; // el micrófono capta el acompañamiento: no se da nada por logrado solo
     if (veredicto(reto).logrado) {
       avisado.current = true;
       setAviso(onLogrado(modo));
     }
-  }, [reto, formaCompleta, onLogrado, on, modo]);
+  }, [reto, formaCompleta, onLogrado, on, modo, prueba]);
   const etiquetas = acordes.map((a) => ({ compas: a.compas, acorde: chordSymbol(transposeChord(a.chord, iv), true) }));
   const fallos = dondeFallo(reto, etiquetas);
   const falladosCompases = compasesFallados(reto, acordes);
@@ -215,6 +232,11 @@ export function ListenPanel({
               {formaCompleta && onLogrado ? ' Con la forma completa y el 80 % de aciertos, la app marca el paso en Mi repertorio.' : ''}
             </p>
             {aviso && <p role="status" className="quiz-ok"><b>{aviso}</b></p>}
+            <div className="row">
+              <button onClick={probarAuriculares} disabled={prueba === 'midiendo'}>{prueba === 'midiendo' ? 'Probando…' : 'Probar si el micrófono capta el acompañamiento'}</button>
+            </div>
+            {prueba === 'midiendo' && <p className="muted small" role="status">Dale play al acompañamiento y no toques durante {PRUEBA_MS / 1000} segundos.</p>}
+            {typeof prueba === 'object' && prueba && <p role="status" className={prueba.estado === 'capta' ? 'error' : 'muted small'}>{prueba.mensaje}</p>}
             <ol className="reto-mapa" aria-label="Resultado por acorde">
               {acordes.map((a, i) => (
                 <li key={i} className={`reto ${reto.estados[i]}${i === chordIndex ? ' ahora' : ''}`}>
