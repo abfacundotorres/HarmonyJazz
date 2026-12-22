@@ -52,3 +52,19 @@ test('motivo y desarrollo: propone un motivo, se puede oír y cambiar', async ({
   await expect(motivo).not.toHaveText(antes);
   await expect(page.getByRole('button', { name: 'Evaluar mi última toma' }).first()).toBeDisabled();
 });
+
+test('cuatros con la app: se activan y avisan que hace falta una toma para evaluar', async ({ page }) => {
+  await conTema(page);
+  await page.goto('/#/playalong?p=u:ensenar');
+  await page.waitForSelector('.board');
+  await abrirEstudio(page);
+  await abrirPlegable(page, 'Cuatros con la app');
+  const btn = page.getByRole('button', { name: /Que la app toque sus cuatros/ });
+  await btn.click();
+  await expect(page.getByRole('button', { name: /Sin la app/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText(/Dale play al acompañamiento/)).toBeVisible();
+  // el motivo y los cuatros no suenan a la vez: encender uno apaga el otro
+  await abrirPlegable(page, 'Motivo y desarrollo');
+  await page.getByRole('button', { name: /Oírlo con el acompañamiento/ }).click();
+  await expect(page.getByRole('button', { name: /Que la app toque sus cuatros/ })).toBeVisible();
+});

@@ -25,6 +25,7 @@ import { CaminoAcumulativo } from '../components/CaminoAcumulativo';
 import { agregarToma } from '../../content/historialSolo';
 import { medir, mejorChorus } from '../../content/retosSolo';
 import { MotivoDesarrollo } from '../components/MotivoDesarrollo';
+import { CuatrosAlternados } from '../components/CuatrosAlternados';
 import { RetosSolo } from '../components/RetosSolo';
 import { DesviosToma } from '../components/DesviosToma';
 import type { Ataque } from '../../content/desvios';
@@ -148,9 +149,9 @@ export function PlayAlong() {
   }, [oirGuia, chart, loopValid, layout]);
 
   // melodía que genera la app (el motivo, los cuatros): suena en lugar de la del tema y de la línea de guide tones
-  const [melodiaApp, setMelodiaApp] = useState<MelNote[] | null>(null);
+  const [melodiaApp, setMelodiaApp] = useState<{ quien: 'motivo' | 'cuatros'; notas: MelNote[] } | null>(null);
   const melodiaAppSonando = useMemo(
-    () => (melodiaApp ? (loopValid ? sliceMelody(melodiaApp, loopValid[0], loopValid[1], barLen(chart)) : melodiaApp) : undefined),
+    () => (melodiaApp ? (loopValid ? sliceMelody(melodiaApp.notas, loopValid[0], loopValid[1], barLen(chart)) : melodiaApp.notas) : undefined),
     [melodiaApp, loopValid, chart],
   );
 
@@ -619,7 +620,8 @@ export function PlayAlong() {
         />
         <EntradaFria compases={chart.bars} partes={secciones.map((x) => x.desde)} onEntrada={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
         <PreguntasAnalisis chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} onLoop={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
-        <MotivoDesarrollo chart={chart} toma={take} sonando={!!melodiaApp} onOir={(n) => { setOirGuia(false); setMelodiaApp(n); }} />
+        <MotivoDesarrollo chart={chart} toma={take} sonando={melodiaApp?.quien === 'motivo'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'motivo', notas: n } : null); }} />
+        <CuatrosAlternados chart={chart} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} toma={take} sonando={melodiaApp?.quien === 'cuatros'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'cuatros', notas: n } : null); }} />
         <RetosSolo toma={take} />
         <LineaGuiaTones chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} notaActual={ci >= 0 ? ci + offset : -1} oir={oirGuia} onOir={() => { setMelodiaApp(null); setOirGuia((v) => !v); }} />
         <FichaAcordes chart={chart} layout={layout} />
