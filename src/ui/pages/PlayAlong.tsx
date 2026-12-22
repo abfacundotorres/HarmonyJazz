@@ -40,7 +40,7 @@ import { Transcription } from '../components/Transcription';
 import { navigate, useReading, usePersistentLibrary, useRepertorio, useRoute, useSettings, useTemaEstudio, useTemasDeRepertorio } from '../hooks';
 import { todosLosTemas } from '../todosLosTemas';
 import { consignaToma } from '../../content/toma';
-import { detalleDe, logrado, PASO_GRABADO } from '../../content/repertorio';
+import { detalleDe, logrado, PASO_GRABADO, PASOS } from '../../content/repertorio';
 import { COROS_TOMA_INICIAL } from '../../content/toma';
 import { dayNum } from '../../state/progress';
 import { TomaCompleta } from '../components/TomaCompleta';
@@ -508,6 +508,17 @@ export function PlayAlong() {
           chorus={mine?.chorus ?? 0}
           tempo={tempo}
           micRef={micRef}
+          formaCompleta={!loopValid}
+          onLogrado={
+            esTemaRep
+              ? (modo) => {
+                  const i = PASOS.findIndex((p) => p.id === (modo === 'raices' ? 'raices' : 'guide'));
+                  if (i < 0 || rep[selected.id]?.hechos.includes(i)) return null;
+                  setRep((r) => logrado(r, selected.id, i, dayNum(), { bpm: tempo, key: baseKey ? key : undefined }));
+                  return `Verificado: marqué «${PASOS[i].titulo}» en Mi repertorio (${tempo} bpm).`;
+                }
+              : undefined
+          }
           onMarcarFlojos={(cs) => setFlojosTodos((f) => ({ ...f, [selected.id]: sumarFlojos(f[selected.id], cs) }))}
           recorder={{ recording, toggle: toggleRecording, onEvent, count, onAudio: setTakeAudio }}
         />

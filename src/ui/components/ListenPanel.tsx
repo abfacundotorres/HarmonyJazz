@@ -1,5 +1,5 @@
 import { type MutableRefObject, useEffect, useRef, useState } from 'react';
-import { cerrar, compasesFallados, cuenta, dondeFallo, nota, retoNuevo, ventanaNueva, type Ventana } from '../../content/retoGuideTones';
+import { cerrar, compasesFallados, cuenta, dondeFallo, nota, retoNuevo, ventanaNueva, veredicto, type ModoReto, type Ventana } from '../../content/retoGuideTones';
 import { analyzePc, Chord, chordSymbol, NoteRole, prettyDegree, transposeChord } from '../../theory/chords';
 import { BB_TRUMPET, midiName, mod } from '../../theory/notes';
 import { listen, MicListener } from '../../pitch/mic';
@@ -41,6 +41,8 @@ export function ListenPanel({
   recorder,
   micRef,
   onMarcarFlojos,
+  formaCompleta,
+  onLogrado,
 }: {
   /** La forma que suena, en orden: da el resultado del reto acorde por acorde. */
   acordes: AcordeReto[];
@@ -53,6 +55,10 @@ export function ListenPanel({
   micRef?: MutableRefObject<{ ensure: () => Promise<boolean> } | null>;
   /** Si está, tras el reto se ofrece marcar como flojos los compases donde falló (el tema tiene que estar guardado). Recibe compases 0-based de la grilla escrita. */
   onMarcarFlojos?: (compases: number[]) => void;
+  /** ¿Suena la forma entera (no un tramo en loop)? Sólo así el reto puede dar por logrado un paso de Mi repertorio. */
+  formaCompleta?: boolean;
+  /** Si el tema está en Mi repertorio: avisa que el reto salió bien. Devuelve el mensaje a mostrar (o null si no hizo nada). */
+  onLogrado?: (modo: ModoReto) => string | null;
   recorder?: { recording: boolean; toggle: () => void; onEvent: (midi: number | null, time: number) => void; count: number; /** Recibe el audio de la toma cuando termina. */ onAudio?: (b: Blob) => void };
 }) {
   const { iv } = useReading();
@@ -61,6 +67,11 @@ export function ListenPanel({
   const [feed, setFeed] = useState<Played[]>([]);
   const [counts, setCounts] = useState<Record<NoteRole, number>>({ chord: 0, tension: 0, scale: 0, chromatic: 0 });
   const [reto, setReto] = useState(() => retoNuevo(acordes.length));
+  const [modo, setModo] = useState<ModoReto>('guide');
+  const modoRef = useRef<ModoReto>('guide');
+  modoRef.current = modo;
+  const [aviso, setAviso] = useState<string | null>(null);
+  const avisado = useRef(false);
   const mic = useRef<MicListener | null>(null);
   const chordRef = useRef<Chord | null>(chord);
   const recRef = useRef(recorder);
@@ -77,6 +88,8 @@ export function ListenPanel({
   // otra forma (otro tema, otra tonalidad, otro tramo en loop): el reto empieza de nuevo
   useEffect(() => {
     windowRef.current = null;
+    avisado.current = false;
+    setAviso(null);
     setReto(retoNuevo(acordes.length));
   }, [acordes]);
 
@@ -115,7 +128,7 @@ export function ListenPanel({
           setFeed((f) => [{ id: idRef.current++, name: midiName(written, false), role: a.role, degree: a.degree, guide: a.guide }, ...f].slice(0, 14));
           setCounts((c0) => ({ ...c0, [a.role]: c0[a.role] + 1 }));
           const nombre = midiName(written, false);
-          setReto((r) => nota(r, windowRef.current, time, nombre, a.guide));
+          setReto((r) => nota(r, windowRef.current, time, nombre, modoRef.current === 'raices' ? a.degree === '1' : a.guide));
         },
       );
       setOn(true);
@@ -137,11 +150,21 @@ export function ListenPanel({
     setFeed([]);
     setCounts({ chord: 0, tension: 0, scale: 0, chromatic: 0 });
     windowRef.current = null;
+    avisado.current = false;
+    setAviso(null);
     setReto(retoNuevo(acordesRef.current.length));
   };
 
   const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
   const c = cuenta(reto);
+  // el reto verificado por el micrófono da el paso por logrado (una vez por intento, y sólo con la forma entera)
+  useEffect(() => {
+    if (!formaCompleta || !onLogrado || avisado.current || !on) return;
+    if (veredicto(reto).logrado) {
+      avisado.current = true;
+      setAviso(onLogrado(modo));
+    }
+  }, [reto, formaCompleta, onLogrado, on, modo]);
   const etiquetas = acordes.map((a) => ({ compas: a.compas, acorde: chordSymbol(transposeChord(a.chord, iv), true) }));
   const fallos = dondeFallo(reto, etiquetas);
   const falladosCompases = compasesFallados(reto, acordes);
@@ -172,11 +195,19 @@ export function ListenPanel({
         <>
           <div className="challenge">
             <div>
-              <span className="lbl">Reto guide tones</span>
+              <span className="lbl">{modo === 'raices' ? 'Reto fundamentales' : 'Reto guide tones'}</span>
               <b>{c.aciertos}</b> / {c.aciertos + c.fallos} acordes <span className="muted">({c.porcentaje}%)</span>
               {c.silencios > 0 && <span className="muted small"> · {c.silencios} sin tocar</span>}
             </div>
-            <p className="muted small">Tocá la 3.ª o la 7.ª de cada acorde (la que quieras) antes de que cambie.</p>
+            <div className="row" role="group" aria-label="Qué tocar en el reto">
+              <button className={modo === 'guide' ? 'on' : ''} aria-pressed={modo === 'guide'} onClick={() => { setModo('guide'); reset(); }}>Guide tones</button>
+              <button className={modo === 'raices' ? 'on' : ''} aria-pressed={modo === 'raices'} onClick={() => { setModo('raices'); reset(); }}>Fundamentales</button>
+            </div>
+            <p className="muted small">
+              {modo === 'raices' ? 'Tocá la fundamental de cada acorde antes de que cambie.' : 'Tocá la 3.ª o la 7.ª de cada acorde (la que quieras) antes de que cambie.'}
+              {formaCompleta && onLogrado ? ' Con la forma completa y el 80 % de aciertos, la app marca el paso en Mi repertorio.' : ''}
+            </p>
+            {aviso && <p role="status" className="quiz-ok"><b>{aviso}</b></p>}
             <ol className="reto-mapa" aria-label="Resultado por acorde">
               {acordes.map((a, i) => (
                 <li key={i} className={`reto ${reto.estados[i]}${i === chordIndex ? ' ahora' : ''}`}>
