@@ -19,3 +19,15 @@ test('el reto del micrófono se puede pedir con fundamentales o con guide tones'
   await expect(page.getByText('Reto fundamentales')).toBeVisible();
   await expect(page.getByText(/fundamental de cada acorde/)).toBeVisible();
 });
+
+test('retos de solo: muestra la consigna y pide una toma antes de evaluar', async ({ page }) => {
+  await abrir(page);
+  await abrirEstudio(page);
+  const det = page.locator('section.plegable > details', { has: page.getByRole('heading', { name: 'Retos de solo' }) });
+  if (!(await det.evaluate((d) => (d as HTMLDetailsElement).open))) await det.locator('> summary').click();
+  await expect(page.getByText(/Reto 1: Frases con aire/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Evaluar mi última toma' })).toBeDisabled();
+  await expect(page.getByText(/Todavía no hay una toma/)).toBeVisible();
+  await page.getByRole('button', { name: 'Probar otro reto' }).click();
+  await expect(page.getByText(/Reto 2: Aterrizar en la 3.ª o la 7.ª/)).toBeVisible();
+});

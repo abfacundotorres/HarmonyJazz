@@ -46,6 +46,9 @@ export interface TemaEstudio {
   patron?: string;
 }
 export const useTemaEstudio = () => usePersistent<TemaEstudio>('temaestudio', {});
+/** Retos de solo logrados (id → día) y el historial de medidas de tus tomas por tema. */
+export const useRetosSolo = () => usePersistent<Record<string, number>>('retossolo', {});
+export const useSolos = () => usePersistent<Record<string, import('../content/historialSolo').Registro[]>>('solos', {});
 export const useSeen = () => usePersistent<Seen>('seen', {});
 /** Los temas del repertorio (id y nombre): los propios y la forma del mes. Sirve para dar nombre a lo que se repasa. */
 export function useTemasDeRepertorio() {

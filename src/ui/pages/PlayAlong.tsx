@@ -21,6 +21,9 @@ import { QuizAcordes } from '../components/QuizAcordes';
 import { ImprimirBoton } from '../components/ImprimirBoton';
 import { EscalaContexto } from '../components/EscalaContexto';
 import { CaminoAcumulativo } from '../components/CaminoAcumulativo';
+import { agregarToma } from '../../content/historialSolo';
+import { medir, mejorChorus } from '../../content/retosSolo';
+import { RetosSolo } from '../components/RetosSolo';
 import { DesviosToma } from '../components/DesviosToma';
 import type { Ataque } from '../../content/desvios';
 import { EntradaFria } from '../components/EntradaFria';
@@ -37,7 +40,7 @@ import { ListenPanel } from '../components/ListenPanel';
 import { MelodyPanel } from '../components/MelodyPanel';
 import { Player } from '../components/Player';
 import { Transcription } from '../components/Transcription';
-import { navigate, useReading, usePersistentLibrary, useRepertorio, useRoute, useSettings, useTemaEstudio, useTemasDeRepertorio } from '../hooks';
+import { navigate, useSolos, useReading, usePersistentLibrary, useRepertorio, useRoute, useSettings, useTemaEstudio, useTemasDeRepertorio } from '../hooks';
 import { todosLosTemas } from '../todosLosTemas';
 import { consignaToma } from '../../content/toma';
 import { detalleDe, logrado, PASO_GRABADO, PASOS } from '../../content/repertorio';
@@ -76,6 +79,8 @@ export function PlayAlong() {
   // sin un tema pedido en la dirección, se abre el que se está estudiando ahora (si hay)
   const [temaEstudio, setTemaEstudio] = useTemaEstudio();
   const selected = all.find((p) => p.id === (query.get('p') ?? temaEstudio.id)) ?? PROGRESSIONS[0];
+  const selectedIdRef = useRef(selected.id);
+  selectedIdRef.current = selected.id;
   const esEstudio = temaEstudio.id === selected.id;
 
   const [estudioAbierto, setEstudioAbierto] = useState(query.get('estudio') === '1');
@@ -230,6 +235,7 @@ export function PlayAlong() {
   const [take, setTake] = useState<Take | null>(null);
   const [takeAudio, setTakeAudio] = useState<Blob | null>(null);
   const events = useRef<RawEvent[]>([]);
+  const [, setSolos] = useSolos();
   const [ataques, setAtaques] = useState<Ataque[]>([]);
   const snapshot = useRef<Omit<Take, 'choruses'> | null>(null);
 
@@ -259,7 +265,12 @@ export function PlayAlong() {
       events.current.flatMap((e) => (e.midi !== null && e.desvioMs !== undefined && Math.abs(e.desvioMs) < 250 ? [{ chorus: e.chorus, compas: Math.floor(e.eighth / porCompas), ms: e.desvioMs }] : [])),
     );
     const choruses = transcribe(events.current, snap.chart);
-    if (choruses.length) setTake({ ...snap, choruses });
+    if (choruses.length) {
+      setTake({ ...snap, choruses });
+      // las medidas del mejor chorus quedan en el historial del tema (de ahí sale el diagnóstico)
+      const mejor = mejorChorus(choruses);
+      if (mejor) setSolos((h) => agregarToma(h, selectedIdRef.current, medir(mejor, snap.chart), dayNum()));
+    }
   };
 
   // ---- toma completa: melodía, solo, melodía, con el micrófono y el acompañamiento a la vez ----
@@ -599,6 +610,7 @@ export function PlayAlong() {
         />
         <EntradaFria compases={chart.bars} partes={secciones.map((x) => x.desde)} onEntrada={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
         <PreguntasAnalisis chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} onLoop={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
+        <RetosSolo toma={take} />
         <LineaGuiaTones chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} notaActual={ci >= 0 ? ci + offset : -1} oir={oirGuia} onOir={() => setOirGuia((v) => !v)} />
         <FichaAcordes chart={chart} layout={layout} />
         <EscalaContexto chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} />

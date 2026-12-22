@@ -263,6 +263,39 @@ export const sanitizeRepertorio: Sanitizer = (raw) => {
   return out;
 };
 
+/** Retos de solo logrados: id del reto → día en que se logró. */
+export const sanitizeRetosSolo: Sanitizer = (raw) => {
+  if (!isObj(raw)) return null;
+  const out: Record<string, number> = {};
+  for (const [id, v] of Object.entries(raw).slice(0, 40)) {
+    const d = num(v, 0, 100000);
+    if (/^[a-z0-9]{1,20}$/.test(id) && d !== undefined) out[id] = Math.floor(d);
+  }
+  return out;
+};
+
+const CAMPOS_REGISTRO = ['n', 'g', 'f', 'e', 'c', 's', 'a', 'r', 'p'] as const;
+
+/** Historial de tomas: por tema, hasta 12 registros de números cortos. */
+export const sanitizeSolos: Sanitizer = (raw) => {
+  if (!isObj(raw)) return null;
+  const out: Record<string, Record<string, number>[]> = {};
+  for (const [id, v] of Object.entries(raw).slice(0, 300)) {
+    if (id.length > 80 || !Array.isArray(v)) continue;
+    const lista: Record<string, number>[] = [];
+    for (const r of v.slice(-12)) {
+      if (!isObj(r)) continue;
+      const d = num(r.d, 0, 100000);
+      if (d === undefined) continue;
+      const reg: Record<string, number> = { d: Math.floor(d) };
+      for (const k of CAMPOS_REGISTRO) reg[k] = Math.round(num(r[k], 0, 10000) ?? 0);
+      lista.push(reg);
+    }
+    if (lista.length) out[id] = lista;
+  }
+  return out;
+};
+
 export const SANITIZERS: Record<string, Sanitizer> = {
   settings: sanitizeSettings,
   log: sanitizeLog,
@@ -285,6 +318,8 @@ export const SANITIZERS: Record<string, Sanitizer> = {
   curricula: sanitizeCurricula,
   repertorio: sanitizeRepertorio,
   temaestudio: sanitizeTemaEstudio,
+  retossolo: sanitizeRetosSolo,
+  solos: sanitizeSolos,
 };
 
 /**
