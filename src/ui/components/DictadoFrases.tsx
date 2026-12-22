@@ -7,6 +7,8 @@ import { concertRange } from '../../state/storage';
 import { midiName, prettyAcc } from '../../theory/notes';
 import { userNotes } from '../../transcribe/compare';
 import { useSettings } from '../hooks';
+import { listen, type MicListener } from '../../pitch/mic';
+import { minRmsDe } from '../../pitch/sordina';
 import { NotePad } from './NotePad';
 
 const POOL = [...FRASES_CITADAS_LICKS, ...FRASES_ARBAN];
@@ -23,7 +25,41 @@ export function DictadoFrases() {
   const [verla, setVerla] = useState(false);
   const [suena, setSuena] = useState(false);
   const rng = useRef(Math.random);
-  useEffect(() => () => engine.stopLine(), []);
+  // «Tocala vos»: el micrófono junta las notas que tocás con la trompeta y se corrigen como lo escrito
+  const [tocando, setTocando] = useState(false);
+  const [tocadas, setTocadas] = useState<number[]>([]);
+  const mic = useRef<MicListener | null>(null);
+  const sordinaRef = useRef(settings.sordina);
+  sordinaRef.current = settings.sordina;
+  const apagar = () => {
+    mic.current?.stop();
+    mic.current = null;
+    setTocando(false);
+  };
+  useEffect(
+    () => () => {
+      engine.stopLine();
+      mic.current?.stop();
+    },
+    [],
+  );
+  const tocala = async () => {
+    if (!q) return;
+    setAviso(null);
+    setRes(null);
+    setTocadas([]);
+    try {
+      mic.current = await listen(() => {}, (m) => m !== null && setTocadas((l) => [...l, m]), { minRms: () => minRmsDe(sordinaRef.current) });
+      setTocando(true);
+    } catch {
+      setAviso('No pude acceder al micrófono. Revisá los permisos del navegador.');
+    }
+  };
+  const listo = () => {
+    if (!q) return;
+    apagar();
+    setRes(corregirDictado(q.midis, tocadas));
+  };
 
   const oir = (f: FraseDictado) => {
     setSuena(true);
@@ -36,6 +72,8 @@ export function DictadoFrases() {
     setRes(null);
     setAviso(null);
     setVerla(false);
+    setTocadas([]);
+    apagar();
     oir(f);
   };
   const corregir = () => {
@@ -52,7 +90,7 @@ export function DictadoFrases() {
       <h3 id="dict-frases">Dictado de frases reales</h3>
       <p className="muted small">
         Suena una frase de un solo real (de las del Vocabulario) sobre su armonía, en una tonalidad al azar. Escribí las notas que oís con el cuadro de abajo
-        ({lee === 'Bb' ? 'como las leés en la trompeta en Si♭' : 'en concierto'}); el ritmo no se corrige, sólo las alturas.
+        ({lee === 'Bb' ? 'como las leés en la trompeta en Si♭' : 'en concierto'}); el ritmo no se corrige, sólo las alturas. También podés tocarla de oído con la trompeta («Tocala con la trompeta»): la app te escucha y la corrige igual.
       </p>
       <div className="row">
         <button className="primary" onClick={nueva}>{q ? 'Otra frase' : 'Dictar una frase'}</button>
@@ -60,6 +98,14 @@ export function DictadoFrases() {
       </div>
       {q && (
         <>
+          <div className="row">
+            {tocando ? (
+              <button className="primary" onClick={listo}>■ Listo ({tocadas.length} {tocadas.length === 1 ? 'nota' : 'notas'})</button>
+            ) : (
+              <button onClick={() => void tocala()} disabled={suena}>🎺 Tocala con la trompeta</button>
+            )}
+          </div>
+          {tocando && <p className="muted small" role="status">Te escucho: tocá la frase y apretá «Listo». Usá auriculares para que el micrófono no capte la frase.</p>}
           <NotePad line={line} onLine={setLine} placeholder={lee === 'Bb' ? 'E4 G4 B4 …' : 'D4 F4 A4 …'} rows={2} />
           <div className="row">
             <button onClick={corregir} disabled={!line.trim()}>Corregir</button>
