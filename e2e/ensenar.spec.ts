@@ -108,3 +108,14 @@ test('motivo: se ve en partitura', async ({ page }) => {
   await abrirPlegable(page, 'Motivo y desarrollo');
   await expect(page.locator('section.plegable', { has: page.getByRole('heading', { name: 'Motivo y desarrollo' }) }).locator('svg').first()).toBeVisible();
 });
+
+test('dictado: también se puede tocar la frase con la trompeta y se corrige', async ({ page }) => {
+  await page.goto('/#/oido');
+  await page.getByRole('button', { name: 'Dictar una frase' }).click();
+  const tocala = page.getByRole('button', { name: /Tocala con la trompeta/ });
+  await expect(tocala).toBeEnabled({ timeout: 30_000 });
+  await tocala.click();
+  await expect(page.getByText(/Te escucho: tocá la frase/)).toBeVisible();
+  await page.getByRole('button', { name: /Listo/ }).click();
+  await expect(page.getByText(/0 de \d+ notas bien/)).toBeVisible();
+});
