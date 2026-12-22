@@ -14,12 +14,12 @@ import { medir, type Medidas } from './retosSolo';
 export const TURNO = 4;
 
 /** ¿El compás es de la app (true) o tuyo (false)? Los turnos alternan de a cuatro compases, empezando por la app. */
-export const turnoDeLaApp = (compas: number) => Math.floor(compas / TURNO) % 2 === 0;
+export const turnoDeLaApp = (compas: number, largo = TURNO) => Math.floor(compas / largo) % 2 === 0;
 
 /** Los turnos de la forma como [desde, hasta, deLaApp] (compases 0-based, inclusive). */
-export function turnos(chart: Chart): [number, number, boolean][] {
+export function turnos(chart: Chart, largo = TURNO): [number, number, boolean][] {
   const out: [number, number, boolean][] = [];
-  for (let b = 0; b < chart.bars; b += TURNO) out.push([b, Math.min(chart.bars - 1, b + TURNO - 1), turnoDeLaApp(b)]);
+  for (let b = 0; b < chart.bars; b += largo) out.push([b, Math.min(chart.bars - 1, b + largo - 1), turnoDeLaApp(b, largo)]);
   return out;
 }
 
@@ -41,6 +41,9 @@ const RITMOS: [number, number][][] = [
   [[0, 2], [2, 1], [3, 1], [4, 1]],
   [[1, 1], [2, 1], [3, 2], [5, 1]],
   [[0, 1], [1, 1], [2, 1], [3, 1], [4, 2]],
+  [[1, 2], [3, 1], [4, 1], [5, 2]],
+  [[0, 1], [1, 1], [2, 1], [4, 1], [5, 1], [6, 1]],
+  [[2, 1], [3, 1], [4, 1], [5, 1], [6, 2]],
 ];
 const BAJO = 55;
 const ALTO = 79;
@@ -53,14 +56,14 @@ const enRegistro = (pcs: number[]) => {
 };
 
 /** La melodía de la app: una frase por compás en los turnos de la app, sobre la forma completa. */
-export function generarCuatros(chart: Chart, semilla: number): MelNote[] {
+export function generarCuatros(chart: Chart, semilla: number, largo = TURNO): MelNote[] {
   const r = rng(semilla + 1);
   const bl = barLen(chart);
   const out: MelNote[] = [];
   let ref = 66;
   for (let b = 0; b < chart.bars; b++) {
-    if (!turnoDeLaApp(b)) continue;
-    const ult = b % TURNO === TURNO - 1 || b === chart.bars - 1 || !turnoDeLaApp(b + 1);
+    if (!turnoDeLaApp(b, largo)) continue;
+    const ult = b % largo === largo - 1 || b === chart.bars - 1 || !turnoDeLaApp(b + 1, largo);
     const cc = chordAt(chart, b * bl);
     if (!cc) continue;
     const d = qdef(cc.chord);
@@ -115,13 +118,13 @@ export interface ResultadoCuatros {
 }
 
 /** Evalúa un chorus de la toma: ¿contestaste en tus turnos, sin pisar a la app, y tu respuesta cayó en los acordes? */
-export function evaluarCuatros(chart: Chart, notas: MelNote[]): ResultadoCuatros {
+export function evaluarCuatros(chart: Chart, notas: MelNote[], largo = TURNO): ResultadoCuatros {
   const bl = barLen(chart);
   const tocadas = notas.filter((n) => n.pitch);
   const enTurno = (n: MelNote) => Math.floor(n.start / bl);
-  const tuyas = tocadas.filter((n) => !turnoDeLaApp(enTurno(n)));
+  const tuyas = tocadas.filter((n) => !turnoDeLaApp(enTurno(n), largo));
   const pisadas = tocadas.length - tuyas.length;
-  const mios = turnos(chart).filter((t) => !t[2]);
+  const mios = turnos(chart, largo).filter((t) => !t[2]);
   const respondidos = mios.filter(([d, h]) => tuyas.filter((n) => enTurno(n) >= d && enTurno(n) <= h).length >= 3).length;
   const medidas = medir(tuyas, chart);
   const fit = medidas.guide >= 50 || medidas.finalAcorde >= 60;

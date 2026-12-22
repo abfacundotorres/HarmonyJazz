@@ -28,7 +28,8 @@ export function CuatrosAlternados({
   enLoop?: boolean;
 }) {
   const [semilla, setSemilla] = useState(0);
-  const frases = useMemo(() => generarCuatros(chart, semilla), [chart, semilla]);
+  const [largo, setLargo] = useState(TURNO);
+  const frases = useMemo(() => generarCuatros(chart, semilla, largo), [chart, semilla, largo]);
   const [res, setRes] = useState<ResultadoCuatros | null>(null);
   if (chart.bars < TURNO * 2 || !frases.length) return null;
 
@@ -37,18 +38,26 @@ export function CuatrosAlternados({
     let mejor: ResultadoCuatros | null = null;
     for (const c of toma.choruses) {
       if (c.notes.filter((n) => n.pitch).length < 6) continue;
-      const r = evaluarCuatros(toma.chart, c.notes);
+      const r = evaluarCuatros(toma.chart, c.notes, largo);
       if (!mejor || (r.logrado && !mejor.logrado) || (r.logrado === mejor.logrado && r.respondidos > mejor.respondidos)) mejor = r;
     }
     setRes(mejor ?? { ...evaluarCuatros(toma.chart, []), detalle: 'No detecté notas suficientes en la toma: revisá que el micrófono te escuche (con auriculares).' });
   };
-  const turno = compasActual < 0 ? null : turnoDeLaApp(compasActual) ? 'app' : 'vos';
+  const turno = compasActual < 0 ? null : turnoDeLaApp(compasActual, largo) ? 'app' : 'vos';
 
   return (
     <Plegable titulo="Cuatros con la app">
       <p className="muted small">
-        La app toca {TURNO} compases y los siguientes {TURNO} son tuyos: contestá lo que acabás de oír, sin pisarla. Usá auriculares. Para evaluar, grabá con «Grabar solo» (en Escucha).
+        La app toca {largo} compases y los siguientes {largo} son tuyos: contestá lo que acabás de oír, sin pisarla. Usá auriculares. Para evaluar, grabá con «Grabar solo» (en Escucha).
       </p>
+      {chart.bars >= 16 && (
+        <div className="row" role="group" aria-label="Largo de cada turno">
+          <span className="muted small">Turnos de</span>
+          {[4, 8].map((n) => (
+            <button key={n} className={largo === n ? 'on' : ''} aria-pressed={largo === n} onClick={() => { setLargo(n); setRes(null); if (sonando) onOir(null); }}>{n} compases</button>
+          ))}
+        </div>
+      )}
       <div className="row">
         <button className={sonando ? 'on' : ''} aria-pressed={sonando} onClick={() => onOir(sonando ? null : frases)} disabled={enLoop && !sonando}>
           {sonando ? '■ Sin la app' : '▶ Que la app toque sus cuatros'}
