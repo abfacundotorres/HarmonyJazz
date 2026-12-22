@@ -26,6 +26,10 @@ export async function listen(
   onFrame: (f: PitchFrame) => void,
   /** midi = null cuando la nota termina. */
   onNote?: (midi: number | null, time: number) => void,
+  opciones: {
+    /** Volumen mínimo para considerar que hay sonido (se consulta en cada cuadro: puede cambiar con la sordina sin apagar el micrófono). */
+    minRms?: () => number;
+  } = {},
 ): Promise<MicListener> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -43,7 +47,7 @@ export async function listen(
   const tick = () => {
     if (stopped) return;
     analyser.getFloatTimeDomainData(buf);
-    const r = detectPitchAmplio(buf, ctx.sampleRate);
+    const r = detectPitchAmplio(buf, ctx.sampleRate, { minRms: opciones.minRms?.() });
     const now = performance.now();
     const m = r && r.clarity > 0.85 ? freqToMidi(r.freq) : null;
     onFrame({ midi: m, freq: r?.freq ?? null, clarity: r?.clarity ?? 0, rms: r?.rms ?? 0, time: now });

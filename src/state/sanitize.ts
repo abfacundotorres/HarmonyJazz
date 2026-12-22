@@ -4,6 +4,7 @@
  * (con sólo lo válido) o null si no sirve y hay que descartarlo.
  */
 import { SOLISTA_IDS } from '../transcribe/solista';
+import { SORDINA_IDS } from '../pitch/sordina';
 import { FOCI } from '../content/focus';
 import { cleanCustom } from '../audio/metroVoices';
 import { cleanMixer } from '../audio/mixer';
@@ -40,6 +41,7 @@ export const sanitizeSettings: Sanitizer = (raw) => {
   set('chordStyle', oneOf(raw.chordStyle, ['ireal', 'full'] as const));
   set('theme', oneOf(raw.theme, THEME_IDS));
   set('a4', num(raw.a4, 415, 466));
+  set('sordina', oneOf(raw.sordina, SORDINA_IDS));
   set('keepAwake', typeof raw.keepAwake === 'boolean' ? raw.keepAwake : undefined);
   set('autoAtril', typeof raw.autoAtril === 'boolean' ? raw.autoAtril : undefined);
   return out;

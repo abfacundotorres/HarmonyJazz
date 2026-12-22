@@ -19,6 +19,8 @@ export interface PitchOptions {
    * instrumento de soplo (trompeta, saxo) sostiene el nivel. Sin valor, no se descarta nada por esto.
    */
   decayDb?: number;
+  /** Cuántos armónicos se suman para cada candidato (8 por defecto; 16 para sordinas con poca fundamental). */
+  armonicos?: number;
 }
 
 export interface FrameResult {
@@ -44,7 +46,10 @@ const WIN = 1024;
 const HOP = 256;
 const STEP = 0.25; // semitonos entre candidatos
 const H = 8;
-const G = Array.from({ length: H + 1 }, (_, h) => (h === 0 ? 0 : 1 / Math.sqrt(h)));
+/** Con una sordina como el harmon la fundamental casi no suena y la energía está en los armónicos 8 a 14: se pueden sumar hasta 16 (sólo a partir de 150 Hz). */
+export const ARMONICOS_SORDINA = 16;
+const F_ARMONICOS_MAS = 150;
+const G = Array.from({ length: ARMONICOS_SORDINA + 1 }, (_, h) => (h === 0 ? 0 : 1 / Math.sqrt(h)));
 
 interface Work {
   re: Float64Array;
@@ -62,7 +67,7 @@ function candidates(fmin: number, fmax: number) {
 }
 
 /** Salience (suma ponderada de armónicos) de cada candidato para un espectro. */
-function salience(mag: Float32Array, sr: number, cands: number[], hp: number, lp: number, out: Float32Array) {
+function salience(mag: Float32Array, sr: number, cands: number[], hp: number, lp: number, out: Float32Array, armonicos = H) {
   const binHz = sr / NFFT;
   const nyq = sr / 2;
   const kLo = Math.max(1, Math.floor(hp / binHz));
@@ -70,7 +75,8 @@ function salience(mag: Float32Array, sr: number, cands: number[], hp: number, lp
   for (let i = 0; i < cands.length; i++) {
     const f0 = midiToHz(cands[i]);
     let s = 0;
-    for (let h = 1; h <= H; h++) {
+    const hMax = f0 >= F_ARMONICOS_MAS ? Math.min(ARMONICOS_SORDINA, armonicos) : H;
+    for (let h = 1; h <= hMax; h++) {
       const f = f0 * h;
       const k = Math.round(f / binHz);
       if (k > kHi) break;
@@ -93,7 +99,7 @@ export function analyzeFrame(x: Float32Array, sr: number, centerSample: number, 
   if (total < 1e-4) return null;
   const cands = candidates(fmin, fmax);
   const s = new Float32Array(cands.length);
-  salience(w.mag, sr, cands, o.hp ?? 0, o.lp ?? sr, s);
+  salience(w.mag, sr, cands, o.hp ?? 0, o.lp ?? sr, s, o.armonicos);
   let best = 0;
   let sum = 0;
   for (let i = 0; i < s.length; i++) {
@@ -140,7 +146,7 @@ export function detectNotes(x: Float32Array, sr: number, t0: number, t1: number,
     let e = 0;
     for (let i = Math.max(0, Math.round(c - WIN / 2)); i < Math.min(x.length, Math.round(c + WIN / 2)); i++) e += x[i] * x[i];
     rmsDb.push(Math.sqrt(e / WIN));
-    salience(w.mag, sr, cands, hp, lp, sal);
+    salience(w.mag, sr, cands, hp, lp, sal, o.armonicos);
     sals.push(Float32Array.from(sal));
     let m = 0;
     for (let i = 0; i < S; i++) m = Math.max(m, sal[i]);

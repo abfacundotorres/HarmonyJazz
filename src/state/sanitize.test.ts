@@ -215,3 +215,10 @@ describe('retos de solo e historial', () => {
     expect(r.c).toBeUndefined();
   });
 });
+
+describe('sordina', () => {
+  it('sólo acepta sordinas conocidas', () => {
+    expect(sanitizeKey('settings', { sordina: 'harmon' })).toEqual({ sordina: 'harmon' });
+    expect(sanitizeKey('settings', { sordina: 'otra' })).toEqual({});
+  });
+});

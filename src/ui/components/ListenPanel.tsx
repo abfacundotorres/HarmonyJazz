@@ -3,7 +3,9 @@ import { cerrar, compasesFallados, cuenta, dondeFallo, nota, retoNuevo, ventanaN
 import { analyzePc, Chord, chordSymbol, NoteRole, prettyDegree, transposeChord } from '../../theory/chords';
 import { BB_TRUMPET, midiName, mod } from '../../theory/notes';
 import { listen, MicListener } from '../../pitch/mic';
-import { useReading } from '../hooks';
+import { useReading, useSettings } from '../hooks';
+import { minRmsDe } from '../../pitch/sordina';
+import { SordinaSelect } from './SordinaSelect';
 import { ChordText } from './ChordInfo';
 
 interface Played {
@@ -62,6 +64,9 @@ export function ListenPanel({
   recorder?: { recording: boolean; toggle: () => void; onEvent: (midi: number | null, time: number) => void; count: number; /** Recibe el audio de la toma cuando termina. */ onAudio?: (b: Blob) => void };
 }) {
   const { iv } = useReading();
+  const [settings] = useSettings();
+  const sordinaRef = useRef(settings.sordina);
+  sordinaRef.current = settings.sordina;
   const [on, setOn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feed, setFeed] = useState<Played[]>([]);
@@ -130,6 +135,7 @@ export function ListenPanel({
           const nombre = midiName(written, false);
           setReto((r) => nota(r, windowRef.current, time, nombre, modoRef.current === 'raices' ? a.degree === '1' : a.guide));
         },
+        { minRms: () => minRmsDe(sordinaRef.current) },
       );
       setOn(true);
     } catch (e) {
@@ -178,6 +184,7 @@ export function ListenPanel({
         <div className="row">
           {on ? <button onClick={stop}>Apagar micrófono</button> : <button className="primary" onClick={start}>Activar micrófono</button>}
           <button onClick={reset}>Reiniciar</button>
+          <SordinaSelect compacto />
           {on && recorder && (
             <button className={recorder.recording ? 'rec on' : 'rec'} onClick={recorder.toggle}>
               {recorder.recording ? `■ Terminar (${recorder.count} notas)` : '● Grabar solo'}
