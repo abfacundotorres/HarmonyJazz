@@ -93,3 +93,29 @@ export function compasesFallados(r: Reto, acordes: readonly { compas: number }[]
   });
   return [...s].sort((a, b) => a - b);
 }
+
+/** Qué se pide tocar en cada acorde: su 3.ª o 7.ª, o su fundamental. */
+export type ModoReto = 'guide' | 'raices';
+
+/** Cuánto hay que acertar (% de los acordes en que se tocó algo) y cuántos acordes se pueden dejar sin tocar (%) para dar el paso por logrado. */
+export const MIN_ACIERTO = 80;
+export const MAX_SILENCIO = 20;
+/** Los acordes que tienen que estar juzgados (no «pendiente») para que el resultado valga: casi toda la forma. */
+export const MIN_JUZGADOS = 90;
+
+export interface Veredicto {
+  logrado: boolean;
+  motivo: string;
+}
+
+/** ¿Alcanza este reto, sobre la forma completa, para dar por logrado el paso de Mi repertorio? */
+export function veredicto(r: Reto): Veredicto {
+  const n = r.estados.length;
+  if (n === 0) return { logrado: false, motivo: 'No hay acordes.' };
+  const juzgados = r.estados.filter((e) => e !== 'pendiente').length;
+  if ((juzgados / n) * 100 < MIN_JUZGADOS) return { logrado: false, motivo: 'Falta tocar la forma completa.' };
+  const c = cuenta(r);
+  if ((c.silencios / n) * 100 > MAX_SILENCIO) return { logrado: false, motivo: `Dejaste ${c.silencios} acordes sin tocar: tienen que ser menos del ${MAX_SILENCIO} %.` };
+  if (c.porcentaje < MIN_ACIERTO) return { logrado: false, motivo: `Acertaste el ${c.porcentaje} %: hace falta ${MIN_ACIERTO} % o más.` };
+  return { logrado: true, motivo: `Acertaste el ${c.porcentaje} % de la forma.` };
+}

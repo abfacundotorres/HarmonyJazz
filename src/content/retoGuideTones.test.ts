@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cerrar, compasesFallados, cuenta, dondeFallo, MARGEN_MS, nota, retoNuevo, ventanaNueva } from './retoGuideTones';
+import { cerrar, compasesFallados, cuenta, dondeFallo, MARGEN_MS, nota, retoNuevo, ventanaNueva, veredicto, type Reto } from './retoGuideTones';
 
 describe('reto de guide tones', () => {
   it('la ventana dura lo que dura el acorde más un margen', () => {
@@ -66,5 +66,19 @@ describe('compases donde falló el reto', () => {
     const r = { estados: ['acierto', 'fallo', 'fallo', 'silencio', 'fallo', 'pendiente'] as const, notas: [] as (string | undefined)[] };
     const acordes = [{ compas: 1 }, { compas: 2 }, { compas: 2 }, { compas: 3 }, { compas: 5 }, { compas: 6 }];
     expect(compasesFallados({ estados: [...r.estados], notas: r.notas }, acordes)).toEqual([1, 4]);
+  });
+});
+
+describe('veredicto del reto', () => {
+  const mk = (estados: Reto['estados']): Reto => ({ estados, notas: estados.map(() => undefined) });
+  it('exige casi toda la forma juzgada', () => {
+    expect(veredicto(mk(['acierto', 'acierto', 'pendiente', 'pendiente'])).logrado).toBe(false);
+  });
+  it('con 80 % de aciertos y pocos silencios, se da por logrado', () => {
+    expect(veredicto(mk(['acierto', 'acierto', 'acierto', 'acierto', 'fallo'])).logrado).toBe(true);
+  });
+  it('con muchos fallos o silencios, no', () => {
+    expect(veredicto(mk(['acierto', 'fallo', 'fallo', 'acierto'])).logrado).toBe(false);
+    expect(veredicto(mk(['acierto', 'silencio', 'silencio', 'acierto'])).logrado).toBe(false);
   });
 });

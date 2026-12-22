@@ -199,3 +199,19 @@ describe('registro de técnica', () => {
     expect(sanitizeKey('registro', 'basura')).toBeNull();
   });
 });
+
+describe('retos de solo e historial', () => {
+  it('retossolo deja sólo ids válidos con días numéricos', () => {
+    expect(sanitizeKey('retossolo', { guide: 20000, 'MAL ID': 3, otro: 'x' })).toEqual({ guide: 20000 });
+    expect(sanitizeKey('retossolo', 'x')).toBeNull();
+  });
+  it('solos limita a 12 registros y completa con ceros', () => {
+    const regs = Array.from({ length: 20 }, (_, i) => ({ d: 20000 + i, g: 50 }));
+    const r = sanitizeKey('solos', { a: regs, b: 'x', c: [{ g: 1 }] }) as Record<string, Record<string, number>[]>;
+    expect(r.a).toHaveLength(12);
+    expect(r.a[0].g).toBe(50);
+    expect(r.a[0].f).toBe(0);
+    expect(r.b).toBeUndefined();
+    expect(r.c).toBeUndefined();
+  });
+});
