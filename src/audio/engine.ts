@@ -7,7 +7,7 @@ import type { MelNote } from '../exercises/generators';
 import { registerStop } from './stopAll';
 import { registerAcciones, setSonando } from './sonando';
 import { defaultMixer, STRIPS, type Mixer, type StripId } from './mixer';
-import { armarFinal, segundosAcorde, segundosFrenando, type Silencio, tramoIntro } from './arreglo';
+import { armarFinal, corcheasAPulsos, segundosAcorde, segundosFrenando, type Silencio, tramoIntro } from './arreglo';
 import { buildVoicing } from '../theory/voicings';
 import { Ramp, rampTempo } from './ramp';
 import { barPlan, type MetroOpts } from './metronomePlan';
@@ -1538,7 +1538,7 @@ export class JazzEngine {
     const total = opts.chart.bars * bl;
     const swing = this.swingOf(opts);
     /** corchea (posición absoluta en el chorus) → segundos: con swing en 4/4 y 3/4; en 6/8 las tres corcheas del pulso van iguales */
-    const enPulsos = (e: number) => (pulse === 3 ? e / 3 : Math.floor(e / 2) + (mod(e, 2) === 1 ? swing : 0));
+    const enPulsos = (e: number) => (pulse === 3 ? e / 3 : corcheasAPulsos(e, swing));
     const pulsosFinal = (x.hasta ?? opts.chart.bars) * bpb;
     const at = (e: number) => time + (x.frena ? segundosFrenando(enPulsos(e), pulsosFinal, beat) : enPulsos(e) * beat);
     const r = st.rng;

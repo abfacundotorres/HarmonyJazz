@@ -5,6 +5,7 @@ import { useRoute, useSettings } from './hooks';
 import { useWakeLock } from './wakeLock';
 import { pageLabel } from './nav';
 import { NavMenu } from './components/NavMenu';
+import { SesionEnCurso } from './components/SesionEnCurso';
 import { BarraFlotante } from './components/BarraFlotante';
 import { Today } from './pages/Today';
 
@@ -51,7 +52,9 @@ const Tecnica = lazy(PAGES.tecnica);
 
 
 export function App() {
-  const { path } = useRoute();
+  const { path, query } = useRoute();
+  // cada paso de la sesión guiada arranca su pantalla de cero
+  const paso = query.get('paso');
   const page = path[0] ?? 'hoy';
   const [settings] = useSettings();
   // «Mantener la pantalla encendida» (Más → Ajustes): mientras la app esté abierta, suene algo o no
@@ -84,7 +87,7 @@ export function App() {
   useEffect(() => {
     stopAll();
     window.scrollTo(0, 0);
-  }, [page, sub]);
+  }, [page, sub, paso]);
 
   // con la app ya dibujada, se traen de fondo las demás pantallas: el cambio de pestaña es inmediato
   useEffect(() => {
@@ -119,7 +122,8 @@ export function App() {
       </header>
       <main>
         <h1 className="sr">{page === 'creditos' ? 'Créditos y licencias' : pageLabel(page)}</h1>
-        <Suspense fallback={<p className="muted" role="status">Cargando…</p>}>
+        <SesionEnCurso />
+        <Suspense key={paso ?? 'libre'} fallback={<p className="muted" role="status">Cargando…</p>}>
           {page === 'hoy' && <Today />}
           {page === 'plan' && <PlanDelDia />}
           {page === 'progreso' && <Progress />}

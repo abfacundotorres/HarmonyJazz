@@ -7,6 +7,13 @@ import { isBallad, mulberry32, type Style } from './patterns';
  * Lo que rodea a la forma cuando se toca con otros: la intro, el final y los silencios de la banda. Funciones puras; el motor las hace sonar.
  */
 
+/** Corchea (con decimales: las semicorcheas) → pulsos, con swing: la segunda corchea del pulso cae en `swing` y lo de adentro se reparte parejo. */
+export function corcheasAPulsos(e: number, swing: number): number {
+  const p = Math.floor(e / 2);
+  const f = e - p * 2;
+  return p + (f <= 1 ? f * swing : swing + (f - 1) * (1 - swing));
+}
+
 // ---------- intro ----------
 
 /** La intro son los últimos compases de la forma: es la más común en una jam, y deja a todos parados en el comienzo. */
