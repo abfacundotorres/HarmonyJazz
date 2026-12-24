@@ -184,9 +184,9 @@ El botón ▶ del teclado del editor toca la grilla que se está armando (en con
 
 ## Seguridad y privacidad
 
-- **Sin red:** la app no hace peticiones a terceros. Una CSP (meta tag, sólo en el build) lo impone: `connect-src 'self'`, sin scripts inline, `object-src 'none'`. `abcjs` trae URLs de soundfonts que no se usan; la CSP las deja inertes.
+- **Sin red:** la app no hace peticiones a terceros, salvo `api.github.com` si el usuario conecta «Sincronizar». Una CSP (meta tag, sólo en el build) lo impone: `connect-src 'self' https://api.github.com`, sin scripts inline, `object-src 'none'`. `abcjs` trae URLs de soundfonts que no se usan; la CSP las deja inertes.
 - **Audio local:** el micrófono se analiza en el dispositivo; no se graba ni se envía. Se libera al apagarlo.
-- **Datos en el dispositivo:** configuración, registro de práctica, tempos dominados y temas propios, en `localStorage`. Sin cuentas, cookies ni rastreo.
+- **Datos en el dispositivo:** configuración, registro de práctica, tempos dominados y temas propios, en `localStorage`. Sin cuentas propias, cookies ni rastreo. Con «Sincronizar», además en un repositorio privado del usuario; la clave queda en `localStorage` (`hj:sync-clave`), fuera de las copias.
 - **Entrada de usuario:** la progresión propia pasa por un parser estricto; el código propio no usa `innerHTML` ni `eval`.
 - **CI/CD:** permisos mínimos (`contents: read`); `pages: write` e `id-token: write` sólo en el job de deploy.
 - **Pendiente:** las acciones de GitHub están fijadas por etiqueta (`@v4`), no por SHA de commit; `frame-ancestors` no se puede fijar desde un meta tag en GitHub Pages.

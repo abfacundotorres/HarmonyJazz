@@ -289,3 +289,11 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - Antes tomaba un arpegio en Do y lo llevaba a doce tonalidades y al registro elegido: salían saltos que ninguna digitación básica da (reportado por el usuario). Ahora `PATRONES_FLEX` guarda números de armónico y `flexEn` da las notas de cada una de las siete posiciones, en su altura real.
 - No pasar estos ejercicios por `lickInKey`. `pistonesPara` comprueba en los tests que todo salga con la digitación indicada.
 - Las marcas usan ids nuevos (`tecnica:arm-…`); las viejas quedan guardadas pero no se muestran: eran de ejercicios mal escritos.
+
+## Sincronizar compu y celular
+
+- `state/fusion.ts` (juntar, puro), `state/nube.ts` (GitHub), `state/sync.ts` (todo el recorrido), `ui/components/Sincronizar.tsx` (tarjeta en Más y botón en Hoy cuando el equipo está conectado).
+- Los datos van a `datos.json` en un repositorio privado. La clave (fine-grained, sólo ese repo, Contents read/write) la pega el usuario en cada equipo. Antes de cada sincronización se comprueba que el repo siga siendo privado.
+- Se junta en tres vías con la última versión común (`hj:sync-base`). Sin base no se borra nada. Restaurar una copia olvida la base. Contadores se suman, marcas toman la mayor, y un tema o frase editados en los dos equipos quedan duplicados con «(otro equipo)».
+- **Al sumar una clave o un campo a los datos guardados:** revisar `fusion.ts` (¿viaja?, ¿vale entero?, ¿se suma?) y subir `FORMATO` en `nube.ts`, para que un equipo con la app vieja no borre el campo nuevo.
+- No viajan: audios, sus pasajes, tomas, atril, editor, y volumen, mezcla, salida y pantalla encendida de los ajustes.

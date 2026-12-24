@@ -7,6 +7,7 @@ import { usePersistent } from '../../state/storage';
 import type { PhraseLibrary } from '../../content/phrases';
 import { phraseNames, showable } from '../progressItems';
 import { MetaSesion } from '../components/MetaSesion';
+import { SincronizarHoy } from '../components/Sincronizar';
 import { TemaEnEstudio } from '../components/TemaEnEstudio';
 import { backupDue, useToday } from './PlanDelDia';
 
@@ -42,6 +43,7 @@ export function Today() {
 
   return (
     <div className="page today hoy-simple">
+      <SincronizarHoy />
       {due !== false && (
         <p className="notice" role="status">
           <span>{due === null ? 'Todavía no hiciste ninguna copia de seguridad de tus datos.' : `Hace ${due} días que no hacés una copia de seguridad.`}</span>{' '}

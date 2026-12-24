@@ -30,6 +30,9 @@ export function save<T>(key: string, value: T) {
 
 const subs = new Map<string, Set<() => void>>();
 
+/** Los datos cambiaron por fuera de `usePersistent` (sincronización): las pantallas abiertas los vuelven a leer. */
+export const avisarCambios = (claves: string[]) => claves.forEach((k) => subs.get(k)?.forEach((f) => f()));
+
 /** Estado persistido en localStorage y compartido entre componentes. */
 export function usePersistent<T extends object>(key: string, fallback: T): [T, (u: Partial<T> | ((t: T) => T)) => void] {
   const [v, setV] = useState<T>(() => load(key, fallback));
