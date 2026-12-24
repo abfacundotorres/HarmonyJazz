@@ -191,7 +191,7 @@ export const diaConTema = (m: Meta, titulo: string, hoy: number): number | null 
 // ---------- la sesión ----------
 
 export interface Item {
-  tipo: 'concierto' | 'escuchar' | 'primera' | 'mental' | 'oido' | 'calentar' | 'frio' | 'cargar' | 'flojos' | 'paso' | 'solo' | 'set' | 'grabar';
+  tipo: 'forma' | 'concierto' | 'escuchar' | 'primera' | 'mental' | 'oido' | 'calentar' | 'frio' | 'cargar' | 'flojos' | 'paso' | 'solo' | 'set' | 'grabar';
   titulo: string;
   que: string;
   /** Adónde lleva (la escucha no lleva a ningún lado: es fuera de la app). */
@@ -214,7 +214,7 @@ const COMO: Record<string, { que: string; extra: string }> = {
   raices: { que: 'La fundamental de cada acorde, en blancas o redondas. En cada vuelta se ve menos la grilla: si te perdés, seguí y reenganchá en la parte siguiente.', extra: '&estudio=1&memo=gradual' },
   guide: { que: 'La 3.ª o la 7.ª de cada acorde, moviéndote lo menos posible. En cada vuelta se ve menos la grilla.', extra: '&estudio=1&memo=gradual' },
   melodia: { que: 'Una frase por vez: escuchala, cantala y tocala sin leer. Recién cuando sale, sumá la siguiente.', extra: '&memo=off' },
-  improvisar: { que: 'Un chorus con una sola idea: tocala, repetila y cambiala. «Motivo y desarrollo» te da una y la comprueba.', extra: '&estudio=1&memo=pistas' },
+  improvisar: { que: 'Un chorus con una sola idea: tocala, repetila y cambiala. «Motivo y desarrollo» te da una y la comprueba; «Frases para este tema» te muestra cuáles entran.', extra: '&estudio=1&memo=pistas' },
   memoria: { que: 'Melodía y solo sin grilla, lento. Subí el tempo cuando salga dos veces seguidas.', extra: '&memo=oculto' },
   grabado: { que: 'Melodía, solo y melodía, de un tirón. Escuchala una vez y anotá una sola cosa para mejorar.', extra: '&toma=1&memo=off' },
 };
@@ -304,6 +304,12 @@ export function armarSesion(m: Meta, { rep, tunes, flojos, hoy, largo, retos, to
       const r = faltan.find((x) => x.id === retoFlojo) ?? faltan[0] ?? retos[hoy % retos.length];
       if (r) out.push({ tipo: 'solo', tema: conForma.id, titulo: `Solo sobre ${conForma.titulo}`, que: `Grabá un chorus con el reto «${r.titulo}» y evaluá la toma.${r.id === retoFlojo ? ' Es lo más flojo de tus últimas tomas.' : ''}`, href: tocar(conForma.id, `&reto=${r.id}&memo=off`) });
     }
+  }
+
+  // sostener la forma cuando la banda se calla: es lo que evita perderse en una jam. En las sesiones cortas alterna con el solo y cede ante un miniconcierto
+  if (largo >= 40 || (largo >= 20 && hoy % 2 === 1 && conciertoPendiente(m, e.sabidos) === null)) {
+    const t = [a, ...e.temas.filter((x) => x.sabido).reverse()].find((x) => x?.id && rep[x.id]?.hechos.includes(P.raices));
+    if (t?.id) out.push({ tipo: 'forma', tema: t.id, titulo: `Seguí la forma: ${t.titulo}`, que: 'La banda se calla sin avisar y vos seguís. Primero sólo fundamentales; cuando no te pierdas, improvisá. Tres vueltas.', href: tocar(t.id, '&silencios=1&memo=oculto') });
   }
 
   // cerrar lo aprendido con una grabación y, con tiempo o con todo aprendido, tocar temas seguidos como en una jam

@@ -1,9 +1,11 @@
-import { MutableRefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { MutableRefObject, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BASS_KITS, DRUM_KITS, engine, Mix, PIANO_KITS, PlayOptions, Style, STYLE_LABEL } from '../../audio/engine';
 import type { MelNote } from '../../exercises/generators';
 import { beatsPerBar, type Chart } from '../../theory/chart';
+import type { Silencio } from '../../audio/arreglo';
+import { getSonando, subscribeSonando } from '../../audio/sonando';
 import { VOLUME } from '../../state/volume';
-import { useSettings } from '../hooks';
+import { useArreglo, useSettings } from '../hooks';
 import { Ecualizador } from './Ecualizador';
 import { NumberField } from './NumberField';
 import { useSonido } from '../sonido';
@@ -30,6 +32,10 @@ export interface PlayerProps {
   label?: string;
   /** Dirección para volver a este tema desde la barra flotante. */
   href?: string;
+  /** Tonalidad (concierto), para el acorde del final. */
+  tono?: { key: string; menor: boolean };
+  /** Compases en que la banda se calla. */
+  silencio?: Silencio;
   /** Para que otra pantalla (el modo atril) pueda iniciar y detener este reproductor. */
   controlRef?: MutableRefObject<PlayerControl | null>;
 }
@@ -42,7 +48,7 @@ export interface PlayerControl {
   start: (choruses: number) => Promise<boolean>;
 }
 
-export function Player({ chart, tempo, onTempo, melody, melodias, style: initialStyle = 'swing', allowMelody, oirLinea, defaultMetronome, owner, onPlayingChange, controlRef, label, href }: PlayerProps) {
+export function Player({ chart, tempo, onTempo, melody, melodias, style: initialStyle = 'swing', allowMelody, oirLinea, defaultMetronome, owner, onPlayingChange, controlRef, label, href, tono, silencio }: PlayerProps) {
   const autoId = useId();
   const id = owner ?? autoId;
   const [settings, setSettings] = useSettings();
@@ -51,6 +57,9 @@ export function Player({ chart, tempo, onTempo, melody, melodias, style: initial
   const [playing, setPlaying] = useState(retoma);
   const [paused, setPaused] = useState(retoma && engine.paused);
   const [countIn, setCountIn] = useState(true);
+  // la intro y el final son del Play-along (lo que suena con nombre), no de los ejercicios
+  const [arreglo, setArreglo] = useArreglo();
+  const sonando = useSyncExternalStore(subscribeSonando, getSonando);
   const [mix, setMix] = useState<Mix>({ piano: true, bass: true, drums: true, melody: false, metronome: !!defaultMetronome });
   /** La mezcla que suena: «Oír la línea» puede venir impuesto desde afuera. */
   const mixSuena = useMemo<Mix>(() => (oirLinea === undefined ? mix : { ...mix, melody: oirLinea }), [mix, oirLinea]);
@@ -75,7 +84,7 @@ export function Player({ chart, tempo, onTempo, melody, melodias, style: initial
   // límite de coros de una toma completa: se mantiene si el motor se reinicia por un cambio en vivo
   const limit = useRef<number | null>(null);
   const opts = (): PlayOptions => ({
-    chart, tempo, swing: settings.swing, style, countIn, melody, melodias, mix: mixSuena, owner: id, ramp, label, href,
+    chart, tempo, swing: settings.swing, style, countIn, melody, melodias, mix: mixSuena, owner: id, ramp, label, href, tono, silencio, intro: !!label && !!arreglo.intro, final: !!label && !!arreglo.final,
     ...(limit.current ? { choruses: limit.current, onEnd: () => { limit.current = null; setPlaying(false); } } : {}),
   });
   const optsRef = useRef(opts);
@@ -122,7 +131,7 @@ export function Player({ chart, tempo, onTempo, melody, melodias, style: initial
       return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tempo, settings.swing, mixSuena, style, chart, melody, melodias, rampOn, rampStep, rampEvery, rampMax]);
+  }, [tempo, settings.swing, mixSuena, style, chart, melody, melodias, silencio, rampOn, rampStep, rampEvery, rampMax]);
 
   // detener al desmontar
   useEffect(() => () => {
@@ -200,6 +209,9 @@ export function Player({ chart, tempo, onTempo, melody, melodias, style: initial
         <button className="pausa" onClick={() => (paused ? void engine.resume() : engine.pause())} aria-label={paused ? 'Seguir' : 'Pausa'} aria-pressed={paused}>
           {paused ? '▶' : '⏸'}
         </button>
+      )}
+      {playing && label && (
+        <button className={`pausa ${sonando?.final ? 'on' : ''}`} aria-pressed={!!sonando?.final} title="Termina con un final al cerrar esta vuelta" onClick={() => engine.pedirFinal()}>Final</button>
       )}
       <label className="tempo">
         <span>
@@ -289,6 +301,16 @@ export function Player({ chart, tempo, onTempo, melody, melodias, style: initial
         <label>
           <input type="checkbox" checked={countIn} onChange={(e) => setCountIn(e.target.checked)} /> Cuenta de {bpb}
         </label>
+        {label && (
+          <>
+            <label>
+              <input type="checkbox" checked={!!arreglo.intro} onChange={(e) => setArreglo((a) => ({ ...a, intro: e.target.checked }))} /> Intro (los últimos 4 compases)
+            </label>
+            <label>
+              <input type="checkbox" checked={!!arreglo.final} onChange={(e) => setArreglo((a) => ({ ...a, final: e.target.checked }))} /> Final al terminar una toma
+            </label>
+          </>
+        )}
         <label>
           <input type="checkbox" checked={rampOn} onChange={(e) => setRampOn(e.target.checked)} /> Acelerar solo
         </label>

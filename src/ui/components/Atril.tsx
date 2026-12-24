@@ -127,7 +127,7 @@ export function Atril({
             keyLabel && <span className="muted">· {keyLabel}</span>
           )}
           {pos && pos.chorus >= 0 && <span className="muted">· coro {pos.chorus + 1}</span>}
-          {pos?.countIn && <span className="muted">· cuenta…</span>}
+          {pos?.countIn && <span className="muted">· {pos.parte === 'intro' ? 'intro' : 'cuenta'}…</span>}
           <div className="atril-beats" aria-hidden>
             {Array.from({ length: beatsPerBar(chart) }, (_, b) => (
               <i key={b} className={b === beat ? 'on' : ''} />
@@ -173,7 +173,7 @@ export function Atril({
 
       <ChordBoard chart={chart} current={current} loop={loop} layout={layout} memory={memory} />
 
-      <div className="atril-bar">
+      <div className={`atril-bar ${playing && sonando ? 'con-fin' : ''}`}>
         {playing && sonando && (
           <button className="play pausa" onClick={() => (sonando.paused ? accionesSonando()?.resume() : accionesSonando()?.pause())} aria-label={sonando.paused ? 'Seguir' : 'Pausa'} aria-pressed={sonando.paused}>
             {sonando.paused ? '▶' : '⏸'}
@@ -182,14 +182,17 @@ export function Atril({
         <button className={`play ${playing ? 'on' : ''}`} onClick={onToggle} aria-label={playing ? 'Detener' : 'Reproducir'}>
           {playing ? '■' : '▶'}
         </button>
+        {playing && sonando && (
+          <button className={sonando.final ? 'on' : ''} aria-pressed={!!sonando.final} title="Termina con un final al cerrar esta vuelta" onClick={() => accionesSonando()?.final()}>Fin</button>
+        )}
         <div className="atril-ctl" role="group" aria-label="Tempo">
           <button onClick={() => onTempo(Math.max(40, tempo - 4))} aria-label="Bajar el tempo">−4</button>
           <b>{tempo}<span className="unit"> bpm</span></b>
           <button onClick={() => onTempo(Math.min(320, tempo + 4))} aria-label="Subir el tempo">+4</button>
         </div>
         <div className="atril-ctl" role="group" aria-label="Modo de memoria">
-          <button onClick={onMemoryMode} aria-label={`Modo de memoria: ${MEMORIA_MODOS.find((m) => m.id === memoryMode)?.label}. Tocá para cambiar`}>
-            🧠 {MEMORIA_MODOS.find((m) => m.id === memoryMode)?.label}
+          <button className={memoryMode === 'off' ? '' : 'on'} onClick={onMemoryMode} aria-label={`Modo de memoria: ${MEMORIA_MODOS.find((m) => m.id === memoryMode)?.label}. Tocá para cambiar`}>
+            🧠 <span className="memo-txt">{MEMORIA_MODOS.find((m) => m.id === memoryMode)?.label}</span>
           </button>
           {memoryMode !== 'off' && (
             <button className={peek ? 'on' : ''} aria-pressed={peek} onClick={onPeek} aria-label="Mirar los acordes">👁</button>

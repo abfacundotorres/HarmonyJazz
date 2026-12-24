@@ -31,6 +31,9 @@ import { CuatrosAlternados, type CuatrosSonando, TEXTO_TURNO } from '../componen
 import { RetosSolo } from '../components/RetosSolo';
 import { DesviosToma } from '../components/DesviosToma';
 import type { Ataque } from '../../content/desvios';
+import { type LargoSilencio, silencio, silenciosDe } from '../../audio/arreglo';
+import { FrasesTema } from '../components/FrasesTema';
+import { SeguiLaForma } from '../components/SeguiLaForma';
 import { EntradaFria } from '../components/EntradaFria';
 import { PreguntasAnalisis } from '../components/PreguntasAnalisis';
 import { FormaDoceCard } from '../components/FormaDoceCard';
@@ -155,11 +158,11 @@ export function PlayAlong() {
   }, [oirGuia, chart, loopValid, layout]);
 
   // melodía que genera la app (el motivo, los cuatros): suena en lugar de la del tema y de la línea de guide tones
-  const [melodiaApp, setMelodiaApp] = useState<{ quien: 'motivo'; notas: MelNote[] } | { quien: 'cuatros'; cuatros: CuatrosSonando } | null>(null);
+  const [melodiaApp, setMelodiaApp] = useState<{ quien: 'motivo' | 'frases'; notas: MelNote[] } | { quien: 'cuatros'; cuatros: CuatrosSonando } | null>(null);
   // otro tema u otra tonalidad: esas notas ya no son de estos acordes
   useEffect(() => setMelodiaApp(null), [chart]);
   const melodiaAppSonando = useMemo(
-    () => (melodiaApp?.quien === 'motivo' ? (loopValid ? sliceMelody(melodiaApp.notas, loopValid[0], loopValid[1], barLen(chart)) : melodiaApp.notas) : undefined),
+    () => (melodiaApp && melodiaApp.quien !== 'cuatros' ? (loopValid ? sliceMelody(melodiaApp.notas, loopValid[0], loopValid[1], barLen(chart)) : melodiaApp.notas) : undefined),
     [melodiaApp, loopValid, chart],
   );
 
@@ -200,8 +203,13 @@ export function PlayAlong() {
     melodiaApp?.quien === 'cuatros' && !loopValid && mine && !mine.countIn && mine.bar >= 0
       ? turnoDeLaApp(mine.bar, melodiaApp.cuatros.largo, empiezaLaApp(chart.bars, melodiaApp.cuatros.largo, melodiaApp.cuatros.empiezaApp, mine.chorus)) ? 'app' : 'vos'
       : null;
-  const nivel = mirar ? 'todo' : memoriaNivel(memoModo, mine && mine.chorus >= 0 ? mine.chorus : -1);
-  const ci = mine && !mine.countIn ? mine.chordIndex : -1;
+  // «Seguí la forma»: la banda se calla por sorpresa; ahí tampoco se ve por dónde va
+  const [largoSilencio, setLargoSilencio] = useState<LargoSilencio | null>(query.get('silencios') === '1' ? 'mezcla' : null);
+  const [semillaSilencio] = useState(() => Math.floor(Math.random() * 1e6));
+  const silencios = useMemo(() => (largoSilencio ? silencio(semillaSilencio, playChart.bars, largoSilencio) : undefined), [largoSilencio, semillaSilencio, playChart.bars]);
+  const callada = !!silencios && !!mine && !mine.countIn && mine.bar >= 0 && silencios(mine.chorus, mine.bar);
+  const nivel = callada ? 'nada' : mirar ? 'todo' : memoriaNivel(memoModo, mine && mine.chorus >= 0 ? mine.chorus : -1);
+  const ci = mine && !mine.countIn && !callada ? mine.chordIndex : -1;
   const chord = ci >= 0 ? playChart.chords[ci]?.chord ?? null : null;
   const next = ci >= 0 ? playChart.chords[(ci + 1) % playChart.chords.length]?.chord ?? null : null;
 
@@ -471,6 +479,8 @@ export function PlayAlong() {
           owner={OWNER}
           label={loc(selected, selected.name)}
           href={`#/playalong?${new URLSearchParams({ p: selected.id, ...(baseKey ? { k: key } : {}) })}`}
+          tono={baseKey ? { key, menor: base.mode === 'minor' } : undefined}
+          silencio={silencios}
           defaultMetronome={query.get('m') === '1'}
           controlRef={control}
           onPlayingChange={onPlaying}
@@ -514,7 +524,7 @@ export function PlayAlong() {
           chart={chart}
           layout={layout}
           current={ci >= 0 ? ci + offset : -1}
-          pos={mine}
+          pos={callada && mine ? { ...mine, bar: -1, beat: -1 } : mine}
           loop={loopValid}
           tempo={tempo}
           onTempo={setTempo}
@@ -527,7 +537,7 @@ export function PlayAlong() {
           peek={mirar}
           onPeek={() => setMirar((v) => !v)}
           transpose={showKeys ? { kind: 'key', value: key, minor: base.mode === 'minor', onChange: changeKey } : { kind: 'shift', shift, onShift: (d) => setShift((s) => s + d), onReset: () => setShift(0) }}
-          consigna={tomaActiva ? consignaToma(corosToma, mine ? (mine.countIn ? -1 : mine.chorus) : -1) : turnoCuatros ? TEXTO_TURNO[turnoCuatros] : null}
+          consigna={callada ? 'La banda se calló: seguí vos' : mine?.parte === 'final' ? 'Final: quedate con la banda' : tomaActiva ? consignaToma(corosToma, mine ? (mine.countIn ? -1 : mine.chorus) : -1) : turnoCuatros ? TEXTO_TURNO[turnoCuatros] : null}
           keyValue={baseKey ? key : null}
           minor={base.mode === 'minor'}
           oirGuia={oirGuia}
@@ -641,6 +651,7 @@ export function PlayAlong() {
           onTramo={(t) => { setTramoFloja(null); loopDe(t[0], t[1]); }}
           onSalir={() => { setLoop(null); setPending(null); }}
         />
+        <SeguiLaForma largo={largoSilencio} onLargo={setLargoSilencio} corta={silenciosDe(1, 1, playChart.bars, largoSilencio ?? '2').length === 0} />
         <EntradaFria compases={chart.bars} partes={secciones.map((x) => x.desde)} onEntrada={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
         <PreguntasAnalisis chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} onLoop={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
         <MotivoDesarrollo
@@ -659,6 +670,7 @@ export function PlayAlong() {
               : undefined
           }
           toma={tomaTema} sonando={melodiaApp?.quien === 'motivo'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'motivo', notas: n } : null); }} />
+        <FrasesTema key={`frases-${selected.id}`} id={selected.id} chart={chart} orden={orden} sonando={melodiaApp?.quien === 'frases'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'frases', notas: n } : null); }} onLoop={(a, b) => { setLoop([a, b]); setPending(null); }} />
         <CuatrosAlternados chart={chart} turno={turnoCuatros} toma={tomaTema} sonando={melodiaApp?.quien === 'cuatros'} enLoop={!!loopValid} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'cuatros', cuatros: n } : null); }} />
         <RetosSolo
           key={selected.id}

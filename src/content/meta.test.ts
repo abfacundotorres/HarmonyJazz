@@ -79,8 +79,14 @@ describe('la sesión', () => {
   });
   it('en una sesión larga con dos temas sabidos se graba y se tocan seguidos', () => {
     const rep = { 'u:tema0': av([0, 1, 2, 3, 4, 5]), 'u:tema1': av([0, 1, 2, 3, 4, 5, 6]) };
-    expect(tipos({ rep, largo: 60 })).toEqual(['calentar', 'frio', 'frio', 'paso', 'solo', 'grabar', 'concierto']);
-    expect(tipos({ rep, largo: 60 }, { ...escuchada(), concierto: 2 })).toEqual(['calentar', 'frio', 'frio', 'paso', 'solo', 'grabar', 'set']);
+    expect(tipos({ rep, largo: 60 })).toEqual(['calentar', 'frio', 'frio', 'paso', 'solo', 'forma', 'grabar', 'concierto']);
+    expect(tipos({ rep, largo: 60 }, { ...escuchada(), concierto: 2 })).toEqual(['calentar', 'frio', 'frio', 'paso', 'solo', 'forma', 'grabar', 'set']);
+  });
+  it('seguir la forma alterna por día en las sesiones de 20 y necesita saber las fundamentales', () => {
+    const rep = { 'u:tema0': av([0, 1, 3]) };
+    const hay = (hoy: number, r = rep) => armarSesion(escuchada(), ctx({ rep: r, largo: 20, hoy })).some((i) => i.tipo === 'forma');
+    expect(hay(HOY) !== hay(HOY + 1)).toBe(true);
+    expect([HOY, HOY + 1].some((h) => hay(h, { 'u:tema0': av([0, 3]) }))).toBe(false);
   });
   it('con todos aprendidos sigue habiendo qué tocar, aun con diez minutos', () => {
     const rep = Object.fromEntries(tunes.map((t) => [t.id, av([0, 1, 2, 3, 4, 5, 6], HOY)]));

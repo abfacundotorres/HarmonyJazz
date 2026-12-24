@@ -9,6 +9,7 @@ import { TEMAS_ESTUDIO } from '../../content/estudio';
 import { logrado, PASOS, tocado } from '../../content/repertorio';
 import { RETOS } from '../../content/retosSolo';
 import { usePersistent } from '../../state/storage';
+import { AvisosCalendario } from './AvisosCalendario';
 import { useMeta, usePersistentLibrary, useRepertorio, useSolos, useTemaEstudio, useTomas } from '../hooks';
 import { userTunes } from '../repertorioTemas';
 
@@ -123,6 +124,7 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
         ))}
       </ol>
       <ListaMeta meta={meta} setMeta={setMeta} dejar={dejar} temas={e.temas} actual={e.actual?.titulo ?? null} />
+      <AvisosCalendario minutos={largo} hasta={meta.inicio + meta.semanas * 7} />
     </section>
   );
 }

@@ -264,3 +264,13 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - Graba un audio por tema (`pitch/grabar.ts`), que incluye su presentación. No se hace un solo archivo: convertir a WAV una hora de audio agota la memoria del celular.
 - Los temas que se cayeron vuelven al día siguiente a los repasos en frío (`cerrarConcierto`).
 - En Temas, el contenido de cada tarjeta se dibuja recién al abrirla. Con 500 temas la pantalla armaba 74 000 elementos; eso hacía fallar «respeta el máximo de Mis temas».
+
+## Para la jam: forma, intro y final, frases, avisos y simulacro
+
+- `audio/arreglo.ts` (puro): `tramoIntro` (últimos 4 compases), `armarFinal` (la última frase dos veces más y el acorde de reposo; en baladas una sola vez, frenando hasta el 60 % del tempo) y `silencio`/`silenciosDe` (un tramo callado cada 16 compases; la primera vuelta va entera). El motor los recibe en `PlayOptions` (`intro`, `final`, `tono`, `silencio`).
+- La intro y el final no son parte de la forma: `Position.parte` lo avisa, con compás −1, y `engine.locate` devuelve null en el final para que lo tocado ahí no se atribuya a un compás.
+- «Fin» (atril) y «Final» (reproductor) piden terminar al cerrar la vuelta (`engine.pedirFinal`; otro toque lo cancela). Los tramos callados tapan la grilla. `?silencios=1` abre el Play-along con «Seguí la forma» encendido; Mi meta lo usa.
+- `content/frasesTema.ts`: compara fundamental y familia de acorde, corchea por corchea. Una frase no entra si el ritmo armónico es otro (un ii–V en un compás no recibe una frase de dos). Las elegidas (hasta 3 por tema) van en la clave `frasestema`.
+- `content/avisos.ts`: enlace de Google Calendar o archivo .ics. Nada sale de la app hasta que la persona abre el enlace.
+- Simulacro de jam: `sortearTema` en `content/concierto.ts`; usa las fases del modo concierto y no pisa la lista ni cuenta como miniconcierto.
+- Medido con audio real en Chromium: la banda se calla de verdad y el final termina solo. Sin verificar a oído: si la intro y el final suenan musicales en cada estilo.
