@@ -13,6 +13,8 @@ export interface AbcOptions {
   mode?: 'major' | 'minor';
   title?: string;
   barsPerLine?: number;
+  /** Una ligadura de expresión sobre cada tramo sin silencios. */
+  ligado?: boolean;
 }
 
 const ALLOWED = [8, 6, 4, 3, 2, 1.5, 1, 0.5];
@@ -131,7 +133,9 @@ export function toAbcMap(chart: Chart, notes: MelNote[], opt: AbcOptions): { abc
     }
     const ch = chordStarts.get(p.start);
     if (ch) body += `"${ch}"`;
-    body += p.pitch ? abcPitch(p.pitch, accState, keyAcc) + durStr(p.dur) + (p.tie ? '-' : '') : 'z' + durStr(p.dur);
+    const abre = opt.ligado && p.pitch && !pieces[idx - 1]?.pitch && pieces[idx + 1]?.pitch ? '(' : '';
+    const cierra = opt.ligado && p.pitch && !pieces[idx + 1]?.pitch && pieces[idx - 1]?.pitch ? ')' : '';
+    body += p.pitch ? abre + abcPitch(p.pitch, accState, keyAcc) + durStr(p.dur) + (p.tie ? '-' : '') + cierra : 'z' + durStr(p.dur);
   });
   body += ' |]';
 

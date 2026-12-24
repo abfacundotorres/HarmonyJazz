@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
-import { flexLick, anotarGrave, anotarRegistro, EJERCICIOS_PEDAL, MAX_FILAS_REGISTRO, pedalLick, PATRONES_FLEX, resumenGrave, resumenRegistro, rutina, type FilaRegistro } from '../../content/tecnica';
-import { lickInKey, parseLine } from '../../content/licks';
+import { flexEn, POSICIONES, anotarGrave, anotarRegistro, EJERCICIOS_PEDAL, MAX_FILAS_REGISTRO, pedalLick, PATRONES_FLEX, resumenGrave, resumenRegistro, rutina, type FilaRegistro } from '../../content/tecnica';
+import { parseLine } from '../../content/licks';
 import { parseChart } from '../../theory/chart';
-import { concertRange, usePersistent } from '../../state/storage';
+import { usePersistent } from '../../state/storage';
 import { dayNum } from '../../state/progress';
 import { midiName, prettyAcc } from '../../theory/notes';
 import { ExerciseCard } from '../components/ExerciseCard';
 import { RutinaGuiada } from '../components/RutinaGuiada';
-import { useReading, useSettings } from '../hooks';
+import { useMastery, useReading } from '../hooks';
 
 const MINUTOS = [5, 10, 15, 20, 30];
 // concierto: de Do5 a Do7 (en la trompeta en Si♭ se lee un tono más arriba)
@@ -17,19 +17,20 @@ const NOTAS_GRAVES = Array.from({ length: 37 }, (_, i) => 28 + i);
 
 /** Técnica: rutina de calentamiento a medida, flexibilidad por armónicos y registro. */
 export function Tecnica() {
-  const [settings] = useSettings();
   const { view } = useReading();
   const [minutos, setMinutos] = useState(10);
   const [hechos, setHechos] = useState<Record<string, boolean>>({});
   const pasos = useMemo(() => rutina(minutos), [minutos]);
   const [patron, setPatron] = useState(PATRONES_FLEX[0].id);
-  const [key, setKey] = useState('C');
+  const [posicion, setPosicion] = useState(0);
+  const [mastery] = useMastery();
   const [reg, setReg] = usePersistent<{ rows: FilaRegistro[] }>('registro', { rows: [] });
   const [nota, setNota] = useState(84);
   const [grave, setGrave] = useState(46);
   const p = PATRONES_FLEX.find((x) => x.id === patron) ?? PATRONES_FLEX[0];
-  const lick = useMemo(() => flexLick(p), [p]);
-  const { chart, notes } = useMemo(() => lickInKey(lick, key, concertRange(settings.register)), [lick, key, settings.register]);
+  const pos = POSICIONES[posicion];
+  const { chart, notes } = useMemo(() => flexEn(p, pos), [p, pos]);
+  const marcas = mastery[`tecnica:${p.id}`] ?? {};
   const [pedal, setPedal] = useState(EJERCICIOS_PEDAL[0].id);
   const ep = EJERCICIOS_PEDAL.find((x) => x.id === pedal) ?? EJERCICIOS_PEDAL[0];
   // los pedales van en concierto, tal cual: ni se transportan ni se acomodan al registro
@@ -65,7 +66,7 @@ export function Tecnica() {
 
       <section className="card">
         <h2>Flexibilidad: ligaduras por armónicos</h2>
-        <p className="muted small">Cada ejercicio se toca ligado, con el mismo dedo (las notas son de la serie armónica de la fundamental elegida). Empezá lento y subí el tempo sólo cuando salga limpio.</p>
+        <p className="muted small">Los pistones quedan quietos todo el ejercicio: sólo cambia el armónico, ligado. Hacelo al aire y después bajá de a semitono por las siete posiciones. Los ejercicios van de más fácil a más difícil.</p>
         <label>
           Ejercicio
           <select value={patron} onChange={(e) => setPatron(e.target.value)}>
@@ -79,10 +80,26 @@ export function Tecnica() {
           description={p.ayuda}
           chart={chart}
           notes={notes}
-          keyValue={key}
+          keyValue={pos.key}
           mode="major"
-          onKey={setKey}
-          tempo={lick.tempo ?? 70}
+          tempo={60}
+          ligado
+          selector={
+            <>
+              <div className="keys pistones" role="radiogroup" aria-label="Pistones">
+                {POSICIONES.map((x, i) => (
+                  <button key={x.pistones} role="radio" aria-checked={i === posicion} className={`key ${i === posicion ? 'on' : ''} ${marcas[x.key] ? 'done' : ''}`} onClick={() => setPosicion(i)}>
+                    {x.pistones === '0' ? '0 (al aire)' : x.pistones}
+                    {marcas[x.key] ? <small>{marcas[x.key]}</small> : null}
+                  </button>
+                ))}
+              </div>
+              <p className="muted small">
+                {POSICIONES.filter((x) => marcas[x.key]).length}/7 posiciones logradas
+                {pos.baja >= 5 && '. Con esta digitación todo sale alto: sacá un poco la bomba del 3.º'}
+              </p>
+            </>
+          }
         />
       </section>
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { Style } from '../../audio/engine';
 import { toAbcMap } from '../../exercises/abc';
 import type { MelNote } from '../../exercises/generators';
@@ -22,6 +22,10 @@ export interface ExerciseCardProps {
   tempo: number;
   style?: Style;
   onRegenerate?: () => void;
+  /** Un selector propio en lugar del de las doce tonalidades (la flexibilidad va por pistones). */
+  selector?: ReactNode;
+  /** Se toca todo ligado. */
+  ligado?: boolean;
 }
 
 export function ExerciseCard(p: ExerciseCardProps) {
@@ -35,8 +39,8 @@ export function ExerciseCard(p: ExerciseCardProps) {
   const record = mastery[p.id] ?? {};
 
   const { abc, firstPiece } = useMemo(
-    () => toAbcMap(p.chart, p.notes, { transpose: iv, key: p.keyValue, mode: p.mode, barsPerLine: 4 }),
-    [p.chart, p.notes, iv, p.keyValue, p.mode],
+    () => toAbcMap(p.chart, p.notes, { transpose: iv, key: p.keyValue, mode: p.mode, barsPerLine: 4, ligado: p.ligado }),
+    [p.chart, p.notes, iv, p.keyValue, p.mode, p.ligado],
   );
   // la nota que suena (cuando se oye la línea): se recuerda entre aviso y aviso de tiempo, y se borra al parar
   const mine = pos && pos.owner === p.id ? pos : null;
@@ -57,7 +61,8 @@ export function ExerciseCard(p: ExerciseCardProps) {
         <span className="badge">{view === 'Bb' ? 'Trompeta en Si♭' : 'Concierto'}</span>
       </header>
       {p.description && <p className="muted">{p.description}</p>}
-      {p.keyValue && p.onKey && (
+      {p.selector}
+      {!p.selector && p.keyValue && p.onKey && (
         <>
           <KeySelect value={p.keyValue} onChange={p.onKey} mastered={record} minor={p.mode === 'minor'} />
           <p className="muted small">{doneCount}/12 tonalidades dominadas</p>

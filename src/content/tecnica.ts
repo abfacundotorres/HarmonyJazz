@@ -1,41 +1,72 @@
+import type { MelNote } from '../exercises/generators';
+import { type Chart, parseChart } from '../theory/chart';
+import { degreeNote, midi, parseNote, placeNear } from '../theory/notes';
 import type { Lick } from './licks';
 
 /**
- * Técnica de trompeta: ejercicios de flexibilidad (ligaduras por armónicos), registro y rutina de calentamiento.
- * Los patrones están escritos en concierto sobre una raíz de referencia (C) y la app los lleva a las doce raíces.
+ * Técnica de trompeta: flexibilidad (ligaduras por armónicos), registro y rutina de calentamiento.
+ *
+ * La flexibilidad se escribe en números de armónico y no en notas: con una digitación fija sólo existen las notas de su serie, y están en
+ * una altura sola. Por eso no se transporta a doce tonalidades ni se acomoda al registro: se repite en las siete posiciones de los pistones.
  */
+export interface Posicion {
+  /** Pistones apretados. */
+  pistones: string;
+  /** Fundamental en concierto. */
+  key: string;
+  /** Semitonos que baja respecto de la posición abierta. */
+  baja: number;
+}
+export const POSICIONES: Posicion[] = [
+  { pistones: '0', key: 'Bb', baja: 0 }, { pistones: '2', key: 'A', baja: 1 }, { pistones: '1', key: 'Ab', baja: 2 }, { pistones: '1-2', key: 'G', baja: 3 },
+  { pistones: '2-3', key: 'Gb', baja: 4 }, { pistones: '1-3', key: 'F', baja: 5 }, { pistones: '1-2-3', key: 'E', baja: 6 },
+];
+
+/** Armónico → grado y semitonos sobre la fundamental (el pedal). El 7.º no está: sale muy bajo y no se usa. */
+const ARMONICOS: Record<number, { grado: string; semis: number }> = {
+  2: { grado: '1', semis: 12 }, 3: { grado: '5', semis: 19 }, 4: { grado: '1', semis: 24 }, 5: { grado: '3', semis: 28 }, 6: { grado: '5', semis: 31 }, 8: { grado: '1', semis: 36 },
+};
+/** El pedal de la posición abierta (Si♭2 de concierto; Do3 escrito). */
+const PEDAL_ABIERTO = 46;
+
 export interface PatronFlex {
   id: string;
   nombre: string;
   ayuda: string;
-  chart: string;
-  line: string;
+  /** Armónicos con su duración en corcheas («3:2» = negra); dos compases. */
+  serie: string;
 }
 
+const VECINOS = 'El dedo no se mueve: el cambio lo hacen el aire y la lengua («aaa» abajo, «iii» arriba), sin apretar la boquilla.';
+/** De lo más fácil a lo más difícil. */
 export const PATRONES_FLEX: PatronFlex[] = [
-  {
-    id: 'dos', nombre: 'Dos notas: fundamental y quinta', chart: 'C7',
-    line: 'C4 G4 C4 G4 C4 G4 C4 G4',
-    ayuda: 'Ligá todo con el aire y la lengua suave: el cambio lo hace la embocadura, no el pistón. Cuidá que la nota de llegada no se aplaste.',
-  },
-  {
-    id: 'tres', nombre: 'Tres notas: arpegio de la serie', chart: 'C7',
-    line: 'C4 G4 C5 E5 C5 G4 C4 r',
-    ayuda: 'Fundamental, quinta, octava y tercera de la serie, ida y vuelta sin cortar el aire. La tercera de la serie sale algo baja: se corrige con los labios.',
-  },
-  {
-    id: 'cinco', nombre: 'Cinco notas, ida y vuelta (dos compases)', chart: 'C7 | C7',
-    line: 'C4 G4 C5 E5 G5 E5 C5 G4 C4 G4 C5 E5 G5 E5 C5 G4',
-    ayuda: 'La serie completa hasta la quinta del registro agudo. Si la última nota no sale, bajá el tempo y no apretes: subí cuando salga limpia.',
-  },
-  {
-    id: 'octavas', nombre: 'Saltos de octava ligados', chart: 'C7',
-    line: 'C4 C5 C4 C5 G4 G5 G4 G5',
-    ayuda: 'Octavas ligadas sobre la fundamental y la quinta. Pensá la nota de llegada antes de saltar.',
-  },
+  { id: 'arm-23', nombre: 'Dos vecinas graves (armónicos 2 y 3)', serie: '2:2 3:2 2:2 3:2 2 3 2 3 2:4', ayuda: `Al aire es Do–Sol. ${VECINOS}` },
+  { id: 'arm-34', nombre: 'Dos vecinas del medio (3 y 4)', serie: '3:2 4:2 3:2 4:2 3 4 3 4 3:4', ayuda: `Al aire es Sol–Do. ${VECINOS}` },
+  { id: 'arm-45', nombre: 'Dos vecinas más agudas (4 y 5)', serie: '4:2 5:2 4:2 5:2 4 5 4 5 4:4', ayuda: `Al aire es Do–Mi: la tercera es el paso más difícil de ligar. ${VECINOS}` },
+  { id: 'arm-234', nombre: 'Tres notas, ida y vuelta (2-3-4)', serie: '2:2 3:2 4:2 3:2 2:8', ayuda: 'Al aire es Do–Sol–Do–Sol–Do, todo en un solo aire: un golpe de lengua al principio y nada más.' },
+  { id: 'arm-2345', nombre: 'Cuatro notas, ida y vuelta (2-3-4-5)', serie: '2:2 3:2 4:2 5:2 4:2 3:2 2:4', ayuda: 'Suma el Mi (al aire). El 5.º armónico sale un poco bajo: escuchalo y acomodalo con el labio.' },
+  { id: 'arm-23456', nombre: 'Cinco notas, ida y vuelta (2 a 6)', serie: '2 3 4 5 6 5 4 3 2:8', ayuda: 'Al aire llega al Sol de arriba del pentagrama. Si no sale, bajá el tempo y no aprietes.' },
+  { id: 'arm-octavas', nombre: 'Octavas ligadas (2–4 y 3–6)', serie: '2:2 4:2 2:2 4:2 3:2 6:2 3:4', ayuda: 'Acá se saltean armónicos a propósito: que no se oiga el del medio. Pensá la nota de llegada antes de saltar. Para cuando lo anterior salga limpio.' },
+  { id: 'arm-agudo', nombre: 'Hasta el Do agudo (4-5-6-8)', serie: '4:2 5:2 6:2 8:2 6:2 5:2 4:4', ayuda: 'Al aire llega al Do sobre el pentagrama; se saltea el 7.º, que sale desafinado. Sólo descansado y sin forzar.' },
 ];
 
-export const flexLick = (p: PatronFlex): Lick => ({ id: `flex-${p.id}`, name: p.nombre, key: 'C', mode: 'major', tempo: 70, chart: p.chart, line: p.line, idea: p.ayuda });
+/** El ejercicio en una posición: las notas que de verdad salen con esos pistones. */
+export function flexEn(p: PatronFlex, pos: Posicion): { chart: Chart; notes: MelNote[] } {
+  const raiz = parseNote(pos.key);
+  let start = 0;
+  const notes = p.serie.split(' ').map((t) => {
+    const [n, d] = t.split(':').map(Number);
+    const { grado, semis } = ARMONICOS[n];
+    const dur = d || 1;
+    const nota = { start, dur, pitch: placeNear(degreeNote(raiz, grado), PEDAL_ABIERTO - pos.baja + semis - 1, 'up') };
+    start += dur;
+    return nota;
+  });
+  return { chart: parseChart(`${pos.key} | ${pos.key}`), notes };
+}
+/** Los pistones con los que salen esas notas (concierto) como una misma serie de armónicos. */
+export const pistonesPara = (notas: readonly MelNote[]): string[] =>
+  POSICIONES.filter((pos) => notas.every((n) => !n.pitch || Object.values(ARMONICOS).some((a) => a.semis === midi(n.pitch!) - PEDAL_ABIERTO + pos.baja) || midi(n.pitch) === PEDAL_ABIERTO - pos.baja)).map((p) => p.pistones);
 
 /**
  * Pedales y contrapedales. Las notas están en concierto y no se transportan ni se acomodan al registro elegido: la gracia es justo
@@ -58,8 +89,8 @@ export const EJERCICIOS_PEDAL: EjercicioPedal[] = [
   },
   {
     id: 'octavas', nombre: 'Del pedal a la octava, ida y vuelta', chart: 'Bb7 | Bb7', tempo: 60,
-    line: 'Bb2:2 Bb3:2 F4:2 Bb3:2 | Bb2:2 F3:2 Bb3:2 r:2',
-    ayuda: 'Pedal, octava, quinta y vuelta ligado, sin cortar el aire. Sirve para que la embocadura no se cierre al volver de lo agudo a lo grave.',
+    line: 'Bb2:2 Bb3:2 F4:2 Bb3:2 | Bb2:2 Bb3:2 Bb2:2 r:2',
+    ayuda: 'Todo al aire, sin pistones: pedal, octava, quinta y vuelta, ligado y sin cortar el aire. Sirve para que la embocadura no se cierre al volver de lo agudo a lo grave.',
   },
   {
     id: 'contra', nombre: 'Contrapedales (Si♭1 hacia abajo)', chart: 'Bb7 | Bb7', tempo: 50,
