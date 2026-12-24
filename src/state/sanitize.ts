@@ -246,7 +246,7 @@ export const sanitizeTemaEstudio: Sanitizer = (raw) => {
 /** Mi repertorio: por tema, pasos logrados, último día que se tocó y día en que se empezó. */
 export const sanitizeRepertorio: Sanitizer = (raw) => {
   if (!isObj(raw)) return null;
-  const out: Record<string, { hechos: number[]; ultimo: number; inicio: number; detalle?: Record<number, { bpm?: number; keys: string[] }> }> = {};
+  const out: Record<string, { hechos: number[]; ultimo: number; inicio: number; detalle?: Record<number, { bpm?: number; keys: string[] }>; retos?: Record<string, { dia: number; bpm?: number; key?: string }> }> = {};
   for (const [id, v] of Object.entries(raw).slice(0, 300)) {
     if (id.length > 80 || !isObj(v)) continue;
     const hechos = Array.isArray(v.hechos) ? [...new Set(v.hechos.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 6))].sort((a, b) => a - b) : [];
@@ -260,7 +260,18 @@ export const sanitizeRepertorio: Sanitizer = (raw) => {
         if (bpm !== undefined || keys.length) detalle[paso] = { ...(bpm !== undefined ? { bpm: Math.round(bpm) } : {}), keys };
       }
     }
-    out[id] = { hechos, ultimo: Math.round(num(v.ultimo, 0, 100000) ?? 0), inicio: Math.round(num(v.inicio, 0, 100000) ?? 0), ...(Object.keys(detalle).length ? { detalle } : {}) };
+    const retos: Record<string, { dia: number; bpm?: number; key?: string }> = {};
+    if (isObj(v.retos)) {
+      for (const [k, r] of Object.entries(v.retos).slice(0, 40)) {
+        if (!/^[a-z0-9]{1,20}$/.test(k) || !isObj(r)) continue;
+        const dia = num(r.dia, 0, 100000);
+        if (dia === undefined) continue;
+        const bpm = num(r.bpm, BPM.min, BPM.max);
+        const key = oneOf(r.key, CONCERT_KEYS);
+        retos[k] = { dia: Math.floor(dia), ...(bpm !== undefined ? { bpm: Math.round(bpm) } : {}), ...(key ? { key } : {}) };
+      }
+    }
+    out[id] = { hechos, ultimo: Math.round(num(v.ultimo, 0, 100000) ?? 0), inicio: Math.round(num(v.inicio, 0, 100000) ?? 0), ...(Object.keys(detalle).length ? { detalle } : {}), ...(Object.keys(retos).length ? { retos } : {}) };
   }
   return out;
 };

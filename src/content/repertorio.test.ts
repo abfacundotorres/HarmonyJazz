@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alternarTonalidad, BPM, completo, detalleDe, alternarTonalidadTema, estadoTema, fijarBpm, llegoAlTempo, logrado, logrados, marcar, ordenarTemas, PASO_MELODIA, PASOS, repasoRepertorio, resumenAvance, siguientePaso, siguienteTonalidad, tonalidadesDe, tocado, UMBRAL } from './repertorio';
+import { alternarTonalidad, BPM, completo, detalleDe, alternarTonalidadTema, estadoTema, fijarBpm, llegoAlTempo, logrado, lograrReto, logrados, marcar, ordenarTemas, PASO_MELODIA, PASOS, repasoRepertorio, resumenAvance, siguientePaso, siguienteTonalidad, tonalidadesDe, tocado, UMBRAL } from './repertorio';
 
 describe('mi repertorio', () => {
   it('son siete pasos únicos, de la forma al grabado', () => {
@@ -166,5 +166,25 @@ describe('mapa de tonalidades del tema', () => {
   });
   it('ignora tonalidades que no existen', () => {
     expect(alternarTonalidadTema({}, 't', 'H', 1)).toEqual({});
+  });
+});
+
+describe('retos de solo por tema', () => {
+  it('anota el reto con tempo y tonalidad, cuenta como tocado y no tilda ningún paso', () => {
+    const r = lograrReto({}, 'u:a', 'guide', 100, { bpm: 120, key: 'F' });
+    expect(r['u:a']).toEqual({ hechos: [], ultimo: 100, inicio: 100, retos: { guide: { dia: 100, bpm: 120, key: 'F' } } });
+    expect(estadoTema(r['u:a'])).toBe('aprendiendo');
+  });
+  it('al repetirlo más lento queda el mejor tempo con su tonalidad; más rápido lo reemplaza', () => {
+    const r = lograrReto({}, 'u:a', 'guide', 100, { bpm: 120, key: 'F' });
+    expect(lograrReto(r, 'u:a', 'guide', 101, { bpm: 90, key: 'C' })['u:a'].retos).toEqual({ guide: { dia: 101, bpm: 120, key: 'F' } });
+    expect(lograrReto(r, 'u:a', 'guide', 101, { bpm: 140, key: 'C' })['u:a'].retos).toEqual({ guide: { dia: 101, bpm: 140, key: 'C' } });
+  });
+  it('los retos sobreviven a todo lo demás que se anota en el tema', () => {
+    let r = lograrReto({}, 'u:a', 'guide', 100, { bpm: 120 });
+    const antes = r['u:a'].retos;
+    r = tocado(marcar(marcar(fijarBpm(alternarTonalidad(logrado(r, 'u:a', 1, 101, { bpm: 100 }), 'u:a', 3, 'C', 101), 'u:a', 1, null, 101), 'u:a', 0, 102), 'u:a', 0, 102), 'u:a', 103);
+    r = alternarTonalidadTema(r, 'u:a', 'C', 104);
+    expect(r['u:a'].retos).toEqual(antes);
   });
 });

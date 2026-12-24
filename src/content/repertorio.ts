@@ -41,6 +41,14 @@ export interface Avance {
   inicio: number;
   /** Por posición del paso. Sólo los pasos con algo anotado. */
   detalle?: Record<number, Detalle>;
+  /** Retos de solo logrados en este tema, por id del reto. */
+  retos?: Record<string, RetoTema>;
+}
+/** Un reto de solo logrado en un tema: el último día, y el mejor tempo con la tonalidad (concierto) en que salió a ese tempo. */
+export interface RetoTema {
+  dia: number;
+  bpm?: number;
+  key?: string;
 }
 export type Repertorio = Record<string, Avance>;
 
@@ -77,7 +85,7 @@ function conDetalle(rep: Repertorio, id: string, paso: number, day: number, f: (
   const a = base(rep[id], day);
   const detalle = sinVacios({ ...a.detalle, [paso]: f(detalleDe(a, paso)) });
   // anotar algo en un paso cuenta como haber tocado el tema ese día
-  const nuevo: Avance = { hechos: a.hechos, ultimo: day, inicio: a.inicio };
+  const nuevo: Avance = { hechos: a.hechos, ultimo: day, inicio: a.inicio, ...(a.retos ? { retos: a.retos } : {}) };
   if (detalle) nuevo.detalle = detalle;
   return { ...rep, [id]: nuevo };
 }
@@ -108,6 +116,21 @@ export function logrado(rep: Repertorio, id: string, paso: number, day: number, 
   if (datos.bpm !== undefined && Number.isFinite(datos.bpm)) r = fijarBpm(r, id, paso, Math.max(datos.bpm, detalleDe(r[id], paso).bpm ?? 0), day);
   if (datos.key && !detalleDe(r[id], paso).keys.includes(datos.key)) r = alternarTonalidad(r, id, paso, datos.key, day);
   return r;
+}
+
+/**
+ * Anota un reto de solo logrado en un tema (cuenta como haberlo tocado ese día). No tilda ningún paso de la escalera. Si ya estaba, queda
+ * el mejor tempo con su tonalidad.
+ */
+export function lograrReto(rep: Repertorio, id: string, reto: string, day: number, datos: { bpm?: number; key?: string } = {}): Repertorio {
+  const a = base(rep[id], day);
+  const previo = a.retos?.[reto];
+  const bpm = datos.bpm !== undefined && Number.isFinite(datos.bpm) ? Math.min(BPM.max, Math.max(BPM.min, Math.round(datos.bpm))) : undefined;
+  const mejora = !previo || previo.bpm === undefined || (bpm !== undefined && bpm >= previo.bpm);
+  const nuevo: RetoTema = mejora
+    ? { dia: day, ...(bpm !== undefined ? { bpm } : {}), ...(datos.key && CONCERT_KEYS.includes(datos.key) ? { key: datos.key } : {}) }
+    : { ...previo, dia: day };
+  return { ...rep, [id]: { ...a, ultimo: day, retos: { ...a.retos, [reto]: nuevo } } };
 }
 
 /** Lo mejor que se anotó de un tema: el mayor tempo y todas las tonalidades en que se tocó algún paso. */

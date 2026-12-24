@@ -43,7 +43,7 @@ export function DiagnosticoSolo() {
                     <b>{f.aspecto.nombre}</b> ({f.promedio} {f.aspecto.unidad}). {consejoDe(f)}
                     {f.aspecto.reto && (
                       <>
-                        {' '}Reto de solo: <a href="#/playalong">«{tituloReto(f.aspecto.reto)}»</a>.
+                        {' '}Reto de solo: <a href={`#/playalong?reto=${f.aspecto.reto}`}>«{tituloReto(f.aspecto.reto)}»</a>.
                       </>
                     )}
                   </li>
