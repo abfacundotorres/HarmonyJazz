@@ -296,4 +296,13 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - Los datos van a `datos.json` en un repositorio privado. La clave (fine-grained, sólo ese repo, Contents read/write) la pega el usuario en cada equipo. Antes de cada sincronización se comprueba que el repo siga siendo privado.
 - Se junta en tres vías con la última versión común (`hj:sync-base`). Sin base no se borra nada. Restaurar una copia olvida la base. Contadores se suman, marcas toman la mayor, y un tema o frase editados en los dos equipos quedan duplicados con «(otro equipo)».
 - **Al sumar una clave o un campo a los datos guardados:** revisar `fusion.ts` (¿viaja?, ¿vale entero?, ¿se suma?) y subir `FORMATO` en `nube.ts`, para que un equipo con la app vieja no borre el campo nuevo.
-- No viajan: audios, sus pasajes, tomas, atril, editor, y volumen, mezcla, salida y pantalla encendida de los ajustes.
+- No viajan con el botón Sincronizar: audios y sus pasajes (van aparte, ver abajo), tomas, atril, editor, y volumen, mezcla, salida y pantalla encendida de los ajustes.
+
+## Audios al otro equipo
+
+- `state/audiosNube.ts` (git: cada audio en su rama `audio-<id>`, un commit sin historia cuyo mensaje es el índice), `separar/compacto.ts` (pistas en Opus con WebCodecs, formato propio «HJP1»), `separar/remuestreo.ts` (44,1 ↔ 48 kHz), `ui/components/transcribe/AudiosCompartidos.tsx` (en Transcribir).
+- Medido en Chromium: 4 min con cuatro pistas y solista, 17,6 MB (170 MB sin comprimir). Las pistas vuelven sin corrimiento: se descuenta a mano la demora de Opus.
+- «Otros» viaja sin el solista y se suma al abrir; restarlo después de comprimir dejaría un fantasma del solo.
+- Las huellas (`huella` en las pistas; tamaño y tipo en el audio) evitan volver a subir o bajar lo mismo. Si el otro equipo cambió la ficha y acá no se bajó, se juntan pasajes, marcadores y apuntes.
+- Tope: 200 MB por audio. Al sacar un audio se borra la rama; GitHub libera el lugar cuando quiere.
+- Sin verificar: contra GitHub real y en un celular real.

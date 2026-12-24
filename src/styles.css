@@ -1621,4 +1621,8 @@ ul.concierto-lista { list-style: none; padding: 0; }
 #sincronizar ol { padding-left: 20px; }
 #sincronizar li { margin: 6px 0; }
 #sincronizar input { width: 100%; box-sizing: border-box; }
-#sincronizar li a { text-decoration: underline; }
+#sincronizar p a, #sincronizar li a { text-decoration: underline; }
+.compartidos { list-style: none; padding: 0; margin: 6px 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.compartidos li { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.compartidos li > span { min-width: 0; overflow-wrap: anywhere; }
+.compartidos li > button { flex: none; min-height: 44px; }

@@ -44,7 +44,14 @@ export async function hayLugar(bytes: number): Promise<boolean> {
   }
 }
 
-export const guardarPistas = (id: string, s: Separado) => con('readwrite', (t) => t.put({ ...s, guardado: Date.now() }, id));
+/** `huella` identifica esta versión de las pistas en todos los equipos: así no se vuelven a mandar ni a bajar si son las mismas. */
+export const guardarPistas = (id: string, s: Separado, huella = nuevaHuella()) => con('readwrite', (t) => t.put({ ...s, guardado: Date.now(), huella }, id));
+const nuevaHuella = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+/** Las guardadas antes de que existiera la huella usan la hora en que se guardaron. */
+export const huellaDe = (s: Separado): string => {
+  const x = s as { huella?: unknown; guardado?: unknown };
+  return typeof x.huella === 'string' ? x.huella : `g${String(x.guardado ?? 0)}`;
+};
 export const borrarPistas = (id: string) => con('readwrite', (t) => t.delete(id)).catch(() => undefined);
 
 export async function leerPistas(id: string): Promise<Separado | null> {

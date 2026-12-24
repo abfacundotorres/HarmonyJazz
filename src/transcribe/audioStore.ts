@@ -5,7 +5,7 @@ import { DEFAULT_TRAINER, Trainer, validTrainer } from './trainer';
 
 /**
  * Audios del transcriptor. Los archivos pueden pesar decenas de MB, así que van en IndexedDB (no en
- * localStorage) y sólo en este dispositivo; nada se sube a ningún servidor.
+ * localStorage) y sólo en este dispositivo, salvo los que el usuario manda a su repositorio privado (`state/audiosNube.ts`).
  */
 export interface SavedLoop {
   id: string;
@@ -193,6 +193,14 @@ export async function addTrack(file: File): Promise<TrackMeta> {
     t.objectStore('meta').put(meta);
   });
   return meta;
+}
+
+/** Guarda un audio que llega de otro equipo, con su ficha y el mismo identificador (si ya estaba, lo reemplaza). */
+export async function ponerTrack(meta: TrackMeta, blob: Blob): Promise<void> {
+  await tx(['meta', 'blobs'], 'readwrite', (t) => {
+    t.objectStore('blobs').put(blob, meta.id);
+    t.objectStore('meta').put(meta);
+  });
 }
 
 export async function getBlob(id: string): Promise<Blob | null> {

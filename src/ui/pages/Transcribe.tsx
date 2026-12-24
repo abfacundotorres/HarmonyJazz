@@ -3,6 +3,7 @@ import { addTrack, getBlob, listTracks, removeTrack, saveMeta, TrackMeta } from 
 import { fmtTime } from '../../transcribe/regions';
 import { OPEN_TRACK_KEY } from '../components/TakeAudio';
 import { borrarPistas } from '../../separar/pistas';
+import { AudiosCompartidos } from '../components/transcribe/AudiosCompartidos';
 import { TrackPlayer } from '../components/transcribe/TrackPlayer';
 
 /** Último audio abierto: al volver a Transcribir se reabre solo, con su selección y sus pasajes. */
@@ -119,7 +120,7 @@ export function Transcribe() {
         <h2>Transcribir</h2>
         <p className="muted">
           Cargá un audio, bajale la velocidad sin cambiar el tono, marcá pasajes para repetirlos sin cortes, mirá el espectrograma, detectá notas y guardá todo para seguir otro día.
-          Los audios quedan sólo en este navegador: no se suben a ningún lado.
+          Los audios quedan sólo en este navegador, salvo los que mandes vos a tu otro equipo.
         </p>
         <label className="button primary filebtn">
           {busy ? 'Guardando…' : '+ Cargar audio'}
@@ -148,6 +149,7 @@ export function Transcribe() {
         {usage && <p className="muted small">{usage}</p>}
       </section>
 
+      <AudiosCompartidos tracks={tracks} abierto={open?.meta.id ?? null} alCambiar={refresh} />
     </div>
   );
 }
