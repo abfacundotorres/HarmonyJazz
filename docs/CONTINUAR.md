@@ -234,7 +234,7 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - **MusicXML**: D.S./D.C./coda/fine/to coda se expanden (`expandirSaltos` en `content/musicxml.ts`).
 - **Recorridos por las 12 tonalidades**: frases (`content/lickDoce.ts`, Vocabulario) y formas (`content/formaDoce.ts`, `FormaDoceCard`, Tocar encima); sello por tonalidad; `AdivinaTonalidad`. Más formas genéricas en `formasGenericas.ts`.
 - **Oído**: dictado de frases reales (`ear/frases.ts`, `DictadoFrases.tsx`). **Metrónomo**: subdivisiones 5–7. **Técnica** (`pages/Tecnica.tsx`, `content/tecnica.ts`): rutina, flexibilidad, registro. **Imprimir/PDF**: `ImprimirBoton` + `@media print`.
-- Pendiente de decisión del usuario: PDF de Clarke, qué estudios de Arban, reporte del afinador en Do♯, si se queda «Plan del día», color de splash/theme-color, mensaje exacto del fallo en el celular.
+- Pendiente de decisión del usuario: PDF de Clarke, qué estudios de Arban, reporte del afinador en Do♯, si se queda «Plan del día», color de theme-color (el splash ya va con el azul del logo), mensaje exacto del fallo en el celular.
 
 ## Retos de solo por tema
 - `Avance.retos` (`content/repertorio.ts`, `lograrReto`): por tema, id del reto → último día, mejor tempo y su tonalidad. No tilda pasos. Validado en `sanitizeRepertorio`. La clave general `retossolo` se sigue llenando (vale para las progresiones que no están en el repertorio).

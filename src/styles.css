@@ -1621,3 +1621,4 @@ ul.concierto-lista { list-style: none; padding: 0; }
 #sincronizar ol { padding-left: 20px; }
 #sincronizar li { margin: 6px 0; }
 #sincronizar input { width: 100%; box-sizing: border-box; }
+#sincronizar li a { text-decoration: underline; }

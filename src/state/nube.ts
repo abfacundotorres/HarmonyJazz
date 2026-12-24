@@ -32,7 +32,7 @@ export const claveValida = (s: string) => /^github_pat_[A-Za-z0-9_]{20,300}$/.te
 async function pedir(f: Pedir, clave: string, ruta: string, init: RequestInit = {}, accept = 'application/vnd.github+json'): Promise<Response> {
   let r: Response;
   try {
-    r = await f(API + ruta, { ...init, cache: 'no-store', headers: { Accept: accept, Authorization: `Bearer ${clave}`, 'X-GitHub-Api-Version': '2022-11-28' } });
+    r = await f(API + ruta, { ...init, cache: 'no-store', headers: { Accept: accept, Authorization: `Bearer ${clave}` } });
   } catch {
     throw new ErrorSync('No se pudo llegar a GitHub. Fijate si hay conexión y probá de nuevo.');
   }
