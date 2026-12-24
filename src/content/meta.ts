@@ -3,8 +3,9 @@
  * repasar en frío (sin mirar la grilla, con intervalos que se alargan cuando sale y vuelven a empezar cuando no), el paso que sigue del tema
  * que se está aprendiendo y, con más tiempo, un reto de solo y una toma. Núcleo puro; la pantalla está en `ui/components/MetaSesion.tsx`.
  */
+import type { Tomas } from './tomas';
 import { idEnMisTemas, normalizarTitulo, TEMAS_ESTUDIO } from './estudio';
-import { PASOS, siguientePaso, type Repertorio } from './repertorio';
+import { PASOS, type Repertorio } from './repertorio';
 
 export const LARGOS_SESION = [10, 20, 40, 60] as const;
 export type LargoSesion = (typeof LARGOS_SESION)[number];
@@ -20,9 +21,24 @@ export interface Meta {
   largo?: LargoSesion;
   /** Repaso en frío por tema (id): día de la última prueba y cuántos días esperar hasta la próxima. */
   frio: Record<string, { d: number; i: number }>;
+  /** Escucha por título: las versiones elegidas y los días en que se escuchó. */
+  escucha?: Record<string, Escucha>;
+  /** Día en que se empezó cada tema, por título. */
+  empezo?: Record<string, number>;
+  /** Con cuántos temas fue el último miniconcierto. */
+  concierto?: number;
 }
+export interface Escucha {
+  v: string[];
+  d: number[];
+}
+export const MAX_VERSIONES = 5;
+export const MAX_TEXTO_VERSION = 200;
 export const MAX_TEMAS_META = 20;
-export const SEMANAS = { min: 1, max: 52 };
+export const SEMANAS = { min: 1, max: 60 };
+/** Tres semanas por tema dan lugar a varios repasos en frío antes de pasar al siguiente. */
+export const SEMANAS_POR_TEMA = 3;
+export const semanasSugeridas = (temas: number) => Math.min(SEMANAS.max, Math.max(SEMANAS.min, temas * SEMANAS_POR_TEMA));
 
 /**
  * Lista de arranque: ocho standards muy tocados. El orden es criterio propio: primero una forma corta, después alternando baladas y temas a
@@ -32,7 +48,19 @@ export const TEMAS_INICIALES = [
   'My Ideal', 'There Will Never Be Another You', 'Misty', 'Oleo', 'Everything Happens to Me', 'All the Things You Are', 'My One and Only Love', 'Body and Soul',
 ];
 
-export const metaNueva = (dia: number, temas: readonly string[] = TEMAS_INICIALES): Meta => ({ temas: [...temas], inicio: dia, semanas: 12, frio: {} });
+export const metaNueva = (dia: number, temas: readonly string[] = TEMAS_INICIALES): Meta => ({ temas: [...temas], inicio: dia, semanas: semanasSugeridas(temas.length), frio: {} });
+
+/** Grabaciones para escuchar de los temas de arranque: sólo intérprete, disco y año. */
+export const VERSIONES: Record<string, string[]> = {
+  'My Ideal': ['Kenny Dorham, Quiet Kenny (1959)', 'Chet Baker, Chet Baker Sings'],
+  'There Will Never Be Another You': ['Chet Baker, Chet Baker Sings', 'Woody Shaw, Solid (1987)'],
+  Misty: ['Erroll Garner, Contrasts (1954)', 'Ella Fitzgerald, Let No Man Write My Epitaph (1960)'],
+  Oleo: ['Miles Davis, Relaxin’'],
+  'Everything Happens to Me': ['Chet Baker, It Could Happen to You (1958)', 'Thelonious Monk, Solo Monk (1965)'],
+  'All the Things You Are': ['Dizzy Gillespie y Charlie Parker (1945)', 'Ella Fitzgerald, The Jerome Kern Songbook'],
+  'My One and Only Love': ['John Coltrane y Johnny Hartman (1963)', 'Art Tatum y Ben Webster (1956)'],
+  'Body and Soul': ['Freddie Hubbard, The Body & the Soul (1963)', 'Coleman Hawkins (1939)'],
+};
 
 type Tema = { id: string; name: string };
 /** Id en Mis temas de un título de la meta (con los otros nombres del tema, si se conocen), o null si no está cargado. */
@@ -46,6 +74,21 @@ const P = Object.fromEntries(PASOS.map((p, i) => [p.id, i])) as Record<string, n
 /** «De memoria»: la melodía y la forma completa sin mirar. */
 export const sabido = (rep: Repertorio, id: string | null) => !!id && [P.melodia, P.improvisar, P.memoria].every((p) => rep[id]?.hechos.includes(p));
 
+/** Las tres etapas de un tema. Se avanza cuando sale, no por calendario; el orden es el de la memoria: primero la melodía. */
+export const ETAPAS_TEMA: { titulo: string; pasos: number[] }[] = [
+  { titulo: 'melodía y forma', pasos: [P.melodia, P.forma] },
+  { titulo: 'fundamentales, guide tones y solo', pasos: [P.raices, P.guide, P.improvisar] },
+  { titulo: 'de memoria, a tempo y grabado', pasos: [P.memoria, P.grabado] },
+];
+const ORDEN = ETAPAS_TEMA.flatMap((e) => e.pasos);
+/** El paso que sigue en el orden de las etapas (null si están todos). */
+export const pasoDeMeta = (rep: Repertorio, id: string): number | null => ORDEN.find((p) => !rep[id]?.hechos.includes(p)) ?? null;
+/** En qué etapa está un tema (0 a 2). */
+export function etapaDe(rep: Repertorio, id: string | null): number {
+  const p = id ? pasoDeMeta(rep, id) : ORDEN[0];
+  return p === null ? ETAPAS_TEMA.length - 1 : ETAPAS_TEMA.findIndex((e) => e.pasos.includes(p));
+}
+
 export interface EstadoMeta {
   temas: { titulo: string; id: string | null; sabido: boolean }[];
   sabidos: number;
@@ -58,7 +101,7 @@ export interface EstadoMeta {
   alcanzan: number;
 }
 /** Con menos días que éstos por tema no se llega a asentar la memoria: conviene cerrar menos temas. */
-export const RITMO_MINIMO = 6;
+export const RITMO_MINIMO = 10;
 
 export function estadoMeta(m: Meta, rep: Repertorio, tunes: readonly Tema[], hoy: number): EstadoMeta {
   const temas = m.temas.map((titulo) => {
@@ -89,12 +132,12 @@ export function anotarFrio(m: Meta, id: string, salio: boolean, dia: number): Me
   return { ...m, sesion: dia, frio: { ...m.frio, [id]: { d: dia, i } } };
 }
 
-/** Temas de la meta que toca probar en frío, el más atrasado primero. Cuentan desde que se sabe la forma y nunca el mismo día en que se tocaron por primera vez. */
+/** Temas de la meta que toca probar en frío, el más atrasado primero. Cuentan desde que se sabe la melodía o la forma y nunca el mismo día en que se tocaron por primera vez. */
 export function paraFrio(m: Meta, rep: Repertorio, tunes: readonly Tema[], hoy: number): Tema[] {
   return m.temas
     .flatMap((titulo) => {
       const id = idDeTitulo(titulo, tunes);
-      if (!id || !rep[id]?.hechos.includes(P.forma)) return [];
+      if (!id || !rep[id]?.hechos.some((p) => p === P.melodia || p === P.forma)) return [];
       const f = m.frio[id];
       const vence = f ? f.d + f.i : rep[id].ultimo + 1;
       return vence <= hoy ? [{ id, name: titulo, atraso: hoy - vence }] : [];
@@ -103,13 +146,58 @@ export function paraFrio(m: Meta, rep: Repertorio, tunes: readonly Tema[], hoy: 
     .map(({ id, name }) => ({ id, name }));
 }
 
+// ---------- miniconciertos ----------
+
+/** Cada dos temas aprendidos hay un miniconcierto: tocarlos todos seguidos, para alguien o grabando. */
+export const CADA_CUANTOS = 2;
+/** Con cuántos temas toca el miniconcierto pendiente, o null si no hay. */
+export function conciertoPendiente(m: Meta, sabidos: number): number | null {
+  const n = Math.floor(sabidos / CADA_CUANTOS) * CADA_CUANTOS;
+  return n > (m.concierto ?? 0) ? n : null;
+}
+/** Cuántos temas faltan para el próximo (null si hay uno pendiente o la lista no da para otro). */
+export function faltanParaConcierto(m: Meta, e: Pick<EstadoMeta, 'sabidos' | 'temas'>): number | null {
+  if (conciertoPendiente(m, e.sabidos) !== null) return null;
+  const proximo = (Math.floor(e.sabidos / CADA_CUANTOS) + 1) * CADA_CUANTOS;
+  return proximo <= e.temas.length ? proximo - e.sabidos : null;
+}
+
+// ---------- escucha ----------
+
+/** Días distintos de escucha antes de que la sesión deje de pedirla. */
+export const DIAS_ESCUCHA = 3;
+export const escuchaDe = (m: Meta, titulo: string): Escucha => m.escucha?.[titulo] ?? { v: [], d: [] };
+const conEscucha = (m: Meta, titulo: string, e: Escucha): Meta => ({ ...m, escucha: { ...m.escucha, [titulo]: e } });
+/** Suma una versión para escuchar (texto o enlace). */
+export function agregarVersion(m: Meta, titulo: string, version: string): Meta {
+  const e = escuchaDe(m, titulo);
+  const v = version.trim().slice(0, MAX_TEXTO_VERSION);
+  return !v || e.v.includes(v) || e.v.length >= MAX_VERSIONES ? m : conEscucha(m, titulo, { ...e, v: [...e.v, v] });
+}
+export const quitarVersion = (m: Meta, titulo: string, version: string): Meta => {
+  const e = escuchaDe(m, titulo);
+  return conEscucha(m, titulo, { ...e, v: e.v.filter((x) => x !== version) });
+};
+/** Anota que hoy se escuchó el tema (una vez por día). */
+export function escuchado(m: Meta, titulo: string, dia: number): Meta {
+  const e = escuchaDe(m, titulo);
+  return { ...empezar(conEscucha(m, titulo, { ...e, d: e.d.includes(dia) ? e.d : [...e.d, dia].slice(-30) }), titulo, dia), sesion: dia };
+}
+/** Anota el día en que se empezó un tema (sólo la primera vez). */
+export const empezar = (m: Meta, titulo: string, dia: number): Meta => (m.empezo?.[titulo] !== undefined ? m : { ...m, empezo: { ...m.empezo, [titulo]: dia } });
+/** Qué día es hoy con ese tema (1 = el primero), o null si no se empezó. */
+export const diaConTema = (m: Meta, titulo: string, hoy: number): number | null => (m.empezo?.[titulo] === undefined ? null : Math.max(1, hoy - m.empezo[titulo] + 1));
+
 // ---------- la sesión ----------
 
 export interface Item {
-  tipo: 'calentar' | 'frio' | 'cargar' | 'flojos' | 'paso' | 'solo' | 'set' | 'grabar';
+  tipo: 'concierto' | 'escuchar' | 'primera' | 'mental' | 'oido' | 'calentar' | 'frio' | 'cargar' | 'flojos' | 'paso' | 'solo' | 'set' | 'grabar';
   titulo: string;
   que: string;
-  href: string;
+  /** Adónde lleva (la escucha no lleva a ningún lado: es fuera de la app). */
+  href?: string;
+  /** Título en la meta, si es sobre el tema que se aprende. */
+  actual?: string;
   /** Tema (id de Mis temas) sobre el que es. */
   tema?: string;
   /** Paso de la escalera que se puede dar por logrado. */
@@ -120,7 +208,7 @@ const tocar = (id: string, extra: string) => `#/playalong?p=${encodeURIComponent
 
 /** Qué hacer en cada paso, pensado para que quede en la memoria, y con qué se abre el Play-along. */
 const COMO: Record<string, { que: string; extra: string }> = {
-  forma: { que: 'Escuchá una versión que te guste siguiendo la grilla. Después decí en voz alta dónde empieza cada parte y cuántos compases tiene, sólo con los comienzos a la vista.', extra: '&estudio=1&memo=pistas' },
+  forma: { que: 'Seguí una versión con la grilla a la vista. Después decí en voz alta dónde empieza cada parte y cuántos compases tiene, sólo con los comienzos a la vista.', extra: '&estudio=1&memo=pistas' },
   raices: { que: 'La fundamental de cada acorde, en blancas o redondas. En cada vuelta se ve menos la grilla: si te perdés, seguí y reenganchá en la parte siguiente.', extra: '&estudio=1&memo=gradual' },
   guide: { que: 'La 3.ª o la 7.ª de cada acorde, moviéndote lo menos posible. En cada vuelta se ve menos la grilla.', extra: '&estudio=1&memo=gradual' },
   melodia: { que: 'Una frase por vez: escuchala, cantala y tocala sin leer. Recién cuando sale, sumá la siguiente.', extra: '&memo=off' },
@@ -137,11 +225,35 @@ export interface Contexto {
   largo: LargoSesion;
   /** Retos de solo, en orden. */
   retos: readonly { id: string; titulo: string }[];
+  /** Primera toma y toma de cierre guardadas de cada tema. */
+  tomas?: Tomas;
+  /** El reto que trabaja lo más flojo de las últimas tomas, si hay tomas para saberlo. */
+  retoFlojo?: string;
+  /** Hoy no hay trompeta: escuchar, cantar y recordar. */
+  sinTrompeta?: boolean;
+}
+
+const itemEscuchar = (titulo: string): Item => ({
+  tipo: 'escuchar', actual: titulo, titulo: `Escuchar ${titulo}`, que: 'Una versión entera, sin hacer otra cosa. La segunda vez, cantá la melodía encima.',
+});
+
+/** Sin trompeta: escuchar el tema que se aprende, recorrer de cabeza los que ya se empezaron y un rato de oído. */
+function sesionSinTrompeta(e: EstadoMeta, rep: Repertorio, hoy: number, largo: LargoSesion): Item[] {
+  const out: Item[] = e.actual ? [itemEscuchar(e.actual.titulo)] : [];
+  const empezados = e.temas.filter((t) => t.id && rep[t.id]?.hechos.some((p) => p === P.melodia || p === P.forma));
+  const cuantos = Math.min(empezados.length, largo >= 40 ? 2 : 1);
+  for (let k = 0; k < cuantos; k++) {
+    const t = empezados[(hoy + k) % empezados.length];
+    out.push({ tipo: 'mental', tema: t.id!, titulo: `De cabeza: ${t.titulo}`, que: 'Sin mirar, cantá la melodía moviendo los dedos y después decí los acordes en voz alta. Al final abrí la grilla y comprobá.', href: tocar(t.id!, '&memo=off') });
+  }
+  if (largo >= 20 || !out.length) out.push({ tipo: 'oido', titulo: 'Oído', que: 'Progresiones o dictado de frases, unos minutos.', href: '#/oido' });
+  return out;
 }
 
 /** La sesión de hoy: pocas cosas, en orden, y ninguna para elegir. */
-export function armarSesion(m: Meta, { rep, tunes, flojos, hoy, largo, retos }: Contexto): Item[] {
+export function armarSesion(m: Meta, { rep, tunes, flojos, hoy, largo, retos, tomas = {}, sinTrompeta, retoFlojo }: Contexto): Item[] {
   const e = estadoMeta(m, rep, tunes, hoy);
+  if (sinTrompeta) return sesionSinTrompeta(e, rep, hoy, largo);
   const out: Item[] = [];
   if (largo >= 20) {
     out.push({ tipo: 'calentar', titulo: 'Calentar', que: 'Notas largas suaves y ligaduras; cerrá bajando a los pedales sin forzar.', href: '#/tecnica' });
@@ -159,36 +271,52 @@ export function armarSesion(m: Meta, { rep, tunes, flojos, hoy, largo, retos }: 
   }
 
   const a = e.actual;
+  if (a) {
+    const { d } = escuchaDe(m, a.titulo);
+    if (d.length < DIAS_ESCUCHA && !d.includes(hoy)) out.push(itemEscuchar(a.titulo));
+  }
   if (a && !a.id) {
     out.push({ tipo: 'cargar', titulo: `Cargar ${a.titulo}`, que: 'Todavía no está en Mis temas. Buscalo en tu colección o cargá su cifrado; después aparece acá lo que sigue.', href: `#/repertorio?buscar=${encodeURIComponent(a.titulo)}` });
   } else if (a?.id) {
-    const av = rep[a.id];
+    // el punto de partida, para comparar cuando el tema esté: sólo al principio, después ya no es una primera toma
+    if (largo >= 20 && !tomas[a.id]?.primera && escuchaDe(m, a.titulo).d.length > 0 && (rep[a.id]?.hechos.length ?? 0) < 3) {
+      out.push({ tipo: 'primera', tema: a.id, actual: a.titulo, titulo: `Primera toma de ${a.titulo}`, que: 'Grabá lo que te salga hoy, con la grilla y sin corregir, y guardala como «primera toma». La vas a comparar cuando cierres el tema.', href: tocar(a.id, '&toma=1&memo=off') });
+    }
     if (largo >= 20 && flojos[a.id]?.length) {
       out.push({ tipo: 'flojos', tema: a.id, titulo: `Compases flojos de ${a.titulo}`, que: 'Sólo los que marcaste, en loop y lento. Tres veces bien y seguís.', href: tocar(a.id, '&flojos=1&memo=off') });
     }
-    const paso = siguientePaso(av);
     // «Grabado» no frena: el tema se da por sabido antes de grabarlo
+    const paso = pasoDeMeta(rep, a.id);
     if (paso !== null) {
       const c = COMO[PASOS[paso].id];
-      out.push({ tipo: 'paso', tema: a.id, paso, titulo: `${a.titulo}: ${PASOS[paso].titulo.toLowerCase()}`, que: c.que, href: tocar(a.id, c.extra) });
+      out.push({ tipo: 'paso', tema: a.id, actual: a.titulo, paso, titulo: `${a.titulo}: ${PASOS[paso].titulo.toLowerCase()}`, que: c.que, href: tocar(a.id, c.extra) });
     }
   }
 
-  if (largo >= 40) {
+  // improvisar no queda para cuando sobre tiempo: con veinte minutos, día por medio
+  if (largo >= 40 || (largo >= 20 && hoy % 2 === 0)) {
     // el solo, sobre un tema cuya forma ya se conoce: el actual o el último aprendido
     const conForma = [a, ...e.temas.filter((t) => t.sabido).reverse()].find((t) => t?.id && rep[t.id]?.hechos.includes(P.forma));
     if (conForma?.id) {
-      const r = retos.find((x) => !rep[conForma.id!]?.retos?.[x.id]) ?? retos[hoy % retos.length];
-      if (r) out.push({ tipo: 'solo', tema: conForma.id, titulo: `Solo sobre ${conForma.titulo}`, que: `Grabá un chorus con el reto «${r.titulo}» y evaluá la toma.`, href: tocar(conForma.id, `&reto=${r.id}&memo=off`) });
+      const faltan = retos.filter((x) => !rep[conForma.id!]?.retos?.[x.id]);
+      const r = faltan.find((x) => x.id === retoFlojo) ?? faltan[0] ?? retos[hoy % retos.length];
+      if (r) out.push({ tipo: 'solo', tema: conForma.id, titulo: `Solo sobre ${conForma.titulo}`, que: `Grabá un chorus con el reto «${r.titulo}» y evaluá la toma.${r.id === retoFlojo ? ' Es lo más flojo de tus últimas tomas.' : ''}`, href: tocar(conForma.id, `&reto=${r.id}&memo=off`) });
     }
   }
 
-  // con todo aprendido, o en una sesión larga: grabar lo que falta y tocar temas seguidos, como en una jam
-  if (largo >= 60 || !a) {
+  // cerrar lo aprendido con una grabación y, con tiempo o con todo aprendido, tocar temas seguidos como en una jam
+  if (largo >= 20 || !a) {
     const sabidos = e.temas.filter((t) => t.sabido && t.id);
     const sinGrabar = sabidos.find((t) => !rep[t.id!]?.hechos.includes(P.grabado));
-    if (sinGrabar) out.push({ tipo: 'grabar', tema: sinGrabar.id!, paso: P.grabado, titulo: `Grabar ${sinGrabar.titulo}`, que: COMO.grabado.que, href: tocar(sinGrabar.id!, COMO.grabado.extra) });
-    if (sabidos.length >= 2) {
+    if (sinGrabar) out.push({ tipo: 'grabar', tema: sinGrabar.id!, paso: P.grabado, titulo: `Grabar ${sinGrabar.titulo}`, que: `${COMO.grabado.que} Guardala como «toma de ahora» para compararla con la primera.`, href: tocar(sinGrabar.id!, COMO.grabado.extra) });
+    const n = conciertoPendiente(m, sabidos.length);
+    if (n !== null) {
+      out.push({
+        tipo: 'concierto', tema: sabidos[0].id!, titulo: `Miniconcierto: ${sabidos.length} temas`,
+        que: `${sabidos.map((t) => t.titulo).join(', ')}. De corrido, de memoria y sin repetir nada, como en vivo: para alguien, o con el celular grabando. Presentá cada tema y contá vos el tempo.`,
+        href: tocar(sabidos[0].id!, '&memo=oculto'),
+      });
+    } else if (sabidos.length >= 2 && (largo >= 60 || !a)) {
       const [x, y] = [sabidos[hoy % sabidos.length], sabidos[(hoy + 1) % sabidos.length]];
       out.push({ tipo: 'set', tema: x.id!, titulo: `Dos seguidos: ${x.titulo} y ${y.titulo}`, que: 'Como en una jam: contá vos el tempo, melodía, solo y melodía, y pasá al otro sin parar ni corregir.', href: tocar(x.id!, '&memo=oculto') });
     }

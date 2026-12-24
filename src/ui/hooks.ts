@@ -3,6 +3,7 @@ import { EMPTY as EMPTY_CURRICULA, type Progress as CurriculaProgress } from '..
 import type { Library } from '../content/library';
 import type { Repertorio } from '../content/repertorio';
 import type { Meta } from '../content/meta';
+import type { Tomas } from '../content/tomas';
 import { bumpSeen, dayNum, type Seen } from '../state/progress';
 import { EMPTY_MONTH, type MonthPlan } from '../content/monthPlan';
 import { temasDeRepertorio } from './repertorioTemas';
@@ -47,6 +48,8 @@ export interface TemaEstudio {
   patron?: string;
 }
 export const useTemaEstudio = () => usePersistent<TemaEstudio>('temaestudio', {});
+/** Días de la primera toma y de la de ahora de cada tema. */
+export const useTomas = () => usePersistent<Tomas>('tomas', {});
 /** Mi meta: los temas para saber de memoria y sus repasos en frío (vacío si no hay ninguna). */
 export const useMeta = () => usePersistent<{ meta?: Meta }>('meta', {});
 /** Retos de solo logrados (id → día) y el historial de medidas de tus tomas por tema. */

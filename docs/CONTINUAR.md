@@ -250,6 +250,10 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 ## Hoy: Mi meta
 - Una lista corta de temas para saber de memoria en un plazo. `content/meta.ts` (núcleo puro) + `MetaSesion.tsx` en Hoy; clave `meta` (`sanitizeMeta`).
 - Se elige cuánto tiempo hay (10, 20, 40 o 60 minutos) y `armarSesion` da pocas cosas en orden. Repaso en frío con esperas 1, 3, 7, 14 y 30 días; si no sale, vuelve al día siguiente. Tras 4 días sin tocar, propone 10 minutos.
-- Un tema cuenta como «de memoria» con los pasos melodía, improvisar y memoria. El orden inicial de los temas, las esperas y los 6 días mínimos por tema son criterio propio.
+- Un tema cuenta como «de memoria» con los pasos melodía, improvisar y memoria. El orden inicial de los temas, las esperas y los 10 días mínimos por tema son criterio propio.
 - `?memo=<modo>` en el Play-along fija la grilla para esa visita sin guardar la elección.
 - A propósito, sin racha, temporizador ni casilleros (decisión anterior del usuario).
+- Plazo: tres semanas por tema (`SEMANAS_POR_TEMA`). Etapas (`ETAPAS_TEMA`): melodía y forma → fundamentales, guide tones y solo → memoria y grabado; se avanza cuando sale, no por calendario.
+- Escucha: versiones por título (texto o enlace) y tres días distintos de escucha antes de dejar de pedirla. `VERSIONES` sólo trae intérprete, disco y año. «Hoy sin trompeta» arma otra sesión.
+- Comparación: `ComparaTomas.tsx`; los días en la clave `tomas` y el audio en IndexedDB (`almacenToma`), fuera de la copia de seguridad.
+- El solo entra también en sesiones de 20 minutos, día por medio, con el reto que trabaja lo más flojo de las últimas tomas (`diagnosticar`). Cada dos temas aprendidos aparece un miniconcierto (`conciertoPendiente`).

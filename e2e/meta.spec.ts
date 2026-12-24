@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, test } from './helpers';
+import { expect, sinAtrilAutomatico, test } from './helpers';
 import type { Page } from '@playwright/test';
 
 // Hoy → Mi meta: ocho temas de memoria, con una sesión armada según el tiempo que hay.
@@ -20,9 +20,22 @@ test('se empieza con un toque, propone ocho temas y lo primero es cargar el que 
   await page.goto('/#/hoy');
   await meta(page).getByRole('button', { name: 'Empezar la meta' }).click();
   await expect(meta(page).getByRole('heading', { name: '0 de 8 temas de memoria' })).toBeVisible();
-  await expect(meta(page)).toContainText('Quedan 84 días: un tema cada 10');
+  await expect(meta(page)).toContainText('Quedan 168 días: un tema cada 21');
   await meta(page).getByRole('button', { name: '10 min' }).click();
+  await expect(sesion(page).locator('> li')).toHaveCount(2);
+  // las versiones para escuchar: una sugerida y un enlace propio
+  await sesion(page).getByText('Elegir versiones').click();
+  await sesion(page).getByRole('button', { name: /Kenny Dorham, Quiet Kenny/ }).click();
+  await sesion(page).getByLabel('Otra versión de My Ideal').fill('https://example.com/my-ideal');
+  await sesion(page).getByRole('button', { name: 'Agregar versión' }).click();
+  await expect(sesion(page).getByRole('link', { name: 'https://example.com/my-ideal' })).toHaveAttribute('rel', /noopener/);
+  await sesion(page).getByRole('button', { name: 'Ya la escuché' }).click();
   await expect(sesion(page).locator('> li')).toHaveCount(1);
+  await expect(meta(page)).toContainText('etapa 1 de 3: melodía y forma · día 1');
+  expect((await leer(page, 'meta')).meta.escucha['My Ideal'].v).toHaveLength(2);
+  await meta(page).getByRole('button', { name: 'Hoy sin trompeta' }).click();
+  await expect(sesion(page)).toContainText('✓ Escuchado hoy');
+  await meta(page).getByRole('button', { name: 'Hoy sin trompeta' }).click();
   await sesion(page).getByRole('link', { name: 'Buscar: Cargar My Ideal' }).click();
   await expect(page).toHaveURL(/#\/repertorio\?buscar=My%20Ideal/);
   await page.goto('/#/hoy');
@@ -32,8 +45,8 @@ test('se empieza con un toque, propone ocho temas y lo primero es cargar el que 
 test('la sesión: repaso en frío, paso que sigue, y el paso logrado avanza al siguiente', async ({ page }) => {
   await preparar(page, {
     library: { tunes: [tema('u:ideal', 'My Ideal'), tema('u:misty', 'Misty')] },
-    repertorio: { 'u:ideal': { hechos: [0], ultimo: HOY - 2, inicio: HOY - 5 } },
-    meta: { meta: { temas: ['My Ideal', 'Misty'], inicio: HOY - 5, semanas: 12, frio: {}, largo: 10 } },
+    repertorio: { 'u:ideal': { hechos: [0, 3], ultimo: HOY - 2, inicio: HOY - 5 } },
+    meta: { meta: { temas: ['My Ideal', 'Misty'], inicio: HOY - 5, semanas: 12, frio: {}, largo: 10, escucha: { 'My Ideal': { v: [], d: [1, 2, 3] } } } },
   });
   await page.goto('/#/hoy');
   await expect(sesion(page).locator('> li')).toHaveCount(2);
@@ -50,11 +63,11 @@ test('la sesión: repaso en frío, paso que sigue, y el paso logrado avanza al s
   expect((await leer(page, 'meta')).meta.frio).toEqual({ 'u:ideal': { d: HOY, i: 1 } });
   await sesion(page).getByRole('button', { name: 'Ya me sale' }).click();
   await expect(sesion(page)).toContainText('My Ideal: guide tones');
-  expect((await leer(page, 'repertorio'))['u:ideal'].hechos).toEqual([0, 1]);
+  expect((await leer(page, 'repertorio'))['u:ideal'].hechos).toEqual([0, 1, 3]);
 });
 
 test('la lista se cambia: cuál va ahora, agregar, quitar y el plazo; si no alcanza el tiempo lo dice', async ({ page }) => {
-  await preparar(page, { meta: { meta: { temas: ['My Ideal', 'Misty', 'Oleo'], inicio: HOY, semanas: 2, frio: {} } } });
+  await preparar(page, { meta: { meta: { temas: ['My Ideal', 'Misty', 'Oleo'], inicio: HOY, semanas: 3, frio: {} } } });
   await page.goto('/#/hoy');
   await expect(meta(page)).toContainText('no alcanzan para los 3 que faltan. Mejor cerrar bien 2');
   await meta(page).getByText('Mis temas de la meta').click();
@@ -64,7 +77,9 @@ test('la lista se cambia: cuál va ahora, agregar, quitar y el plazo; si no alca
   await meta(page).getByLabel('Título del tema para la meta').fill('Solar');
   await meta(page).getByRole('button', { name: 'Agregar a la meta' }).click();
   await meta(page).getByRole('button', { name: '+1 semana' }).click();
-  await expect(meta(page)).toContainText('Plazo: 3 semanas');
+  await expect(meta(page)).toContainText('Plazo: 4 semanas');
+  await meta(page).getByRole('button', { name: 'Pasar a tres semanas por tema (9)' }).click();
+  await expect(meta(page)).toContainText('Plazo: 9 semanas');
   expect((await leer(page, 'meta')).meta.temas).toEqual(['Oleo', 'My Ideal', 'Solar']);
   await meta(page).getByLabel('Título del tema para la meta').fill('There Will Never Be Another You');
   await meta(page).getByRole('button', { name: 'Agregar a la meta' }).click();
@@ -85,4 +100,45 @@ test('tras varios días sin tocar propone volver con una sesión corta', async (
   await page.goto('/#/hoy');
   await expect(meta(page)).toContainText('Volvés después de 9 días');
   await expect(meta(page).getByRole('button', { name: '10 min' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('primera toma y toma de ahora: se guardan desde el Play-along y se comparan en Temas', async ({ page }) => {
+  test.setTimeout(90_000);
+  await sinAtrilAutomatico(page);
+  await page.addInitScript((t) => localStorage.setItem('harmonyjazz:library', JSON.stringify({ tunes: [t] })), tema('u:ideal', 'My Ideal'));
+  await page.goto('/#/playalong?p=u%3Aideal&toma=1');
+  await page.waitForSelector('.player');
+  await page.locator('.player input[type="range"]').first().fill('320');
+  await page.getByRole('button', { name: /Empezar la toma/ }).click();
+  await expect(page.locator('.tomaconsigna')).toContainText('Coro 1 de 3', { timeout: 15_000 });
+  await page.getByRole('button', { name: /Cortar la toma/ }).click();
+  await page.getByRole('button', { name: 'Guardar como primera toma' }).click();
+  await expect(page.getByText(/Guardada como «primera toma»/)).toBeVisible();
+  await page.goto('/#/repertorio?t=u%3Aideal');
+  const card = page.getByRole('region', { name: 'My Ideal' });
+  await card.getByText('Antes y ahora').click();
+  await expect(card.getByLabel('Primera toma de My Ideal', { exact: true })).toHaveAttribute('src', /^blob:/);
+  await expect(card).toContainText('Todavía no hay. Grabala en el Play-along');
+  // sigue estando al recargar
+  await page.reload();
+  await card.getByText('Antes y ahora').click();
+  await expect(card.getByLabel('Primera toma de My Ideal', { exact: true })).toHaveAttribute('src', /^blob:/);
+  page.once('dialog', (d) => void d.accept());
+  await card.getByRole('button', { name: 'Borrar la primera toma de My Ideal' }).click();
+  await expect(card.getByText('Antes y ahora')).toHaveCount(0);
+});
+
+test('con dos temas aprendidos toca un miniconcierto, y al hacerlo queda anotado', async ({ page }) => {
+  const sabido = { hechos: [0, 1, 2, 3, 4, 5, 6], ultimo: HOY, inicio: HOY - 30 };
+  await preparar(page, {
+    library: { tunes: [tema('u:ideal', 'My Ideal'), tema('u:misty', 'Misty')] },
+    repertorio: { 'u:ideal': sabido, 'u:misty': sabido },
+    meta: { meta: { temas: ['My Ideal', 'Misty', 'Oleo', 'Solar'], inicio: HOY - 40, semanas: 12, frio: {}, largo: 20 } },
+  });
+  await page.goto('/#/hoy');
+  await expect(sesion(page)).toContainText('Miniconcierto: 2 temas');
+  await sesion(page).getByRole('button', { name: 'Lo hice' }).click();
+  await expect(sesion(page)).not.toContainText('Miniconcierto');
+  await expect(meta(page)).toContainText('Faltan 2 temas para tu próximo miniconcierto');
+  expect((await leer(page, 'meta')).meta.concierto).toBe(2);
 });

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { agregarTemaMeta, anotarFrio, armarSesion, type Contexto, estadoMeta, idDeTitulo, largoSugerido, metaNueva, paraFrio, primeroMeta, quitarTemaMeta, TEMAS_INICIALES } from './meta';
+import { agregarTemaMeta, agregarVersion, anotarFrio, diaConTema, empezar, escuchado, escuchaDe, etapaDe, pasoDeMeta, quitarVersion, semanasSugeridas, VERSIONES, armarSesion, type Contexto, estadoMeta, idDeTitulo, largoSugerido, type Meta, conciertoPendiente, faltanParaConcierto, metaNueva, paraFrio, primeroMeta, quitarTemaMeta, TEMAS_INICIALES } from './meta';
 import { RETOS } from './retosSolo';
 
 const HOY = 20000;
 const tunes = TEMAS_INICIALES.map((name, i) => ({ id: `u:tema${i}`, name }));
 const av = (hechos: number[], ultimo = HOY - 1) => ({ hechos, ultimo, inicio: HOY - 10 });
 const ctx = (x: Partial<Contexto> = {}): Contexto => ({ rep: {}, tunes, flojos: {}, hoy: HOY, largo: 20, retos: RETOS, ...x });
-const tipos = (x: Partial<Contexto> = {}, m = metaNueva(HOY - 10)) => armarSesion(m, ctx(x)).map((i) => i.tipo);
+/** Una meta con la escucha del primer tema ya hecha, para mirar el resto de la sesión. */
+const escuchada = (dia = HOY - 10): Meta => ({ ...metaNueva(dia), escucha: Object.fromEntries(TEMAS_INICIALES.map((t) => [t, { v: [], d: [1, 2, 3] }])) });
+const tomas = Object.fromEntries(tunes.map((t) => [t.id, { primera: 1 }]));
+const tipos = (x: Partial<Contexto> = {}, m = escuchada()) => armarSesion(m, ctx({ tomas, ...x })).map((i) => i.tipo);
 
 describe('estado de la meta', () => {
   it('reconoce los temas cargados aunque el título venga escrito distinto', () => {
@@ -18,13 +21,13 @@ describe('estado de la meta', () => {
     const e = estadoMeta(metaNueva(HOY), { 'u:tema0': av([0, 1, 2, 3, 4, 5]), 'u:tema1': av([0, 5]) }, tunes, HOY);
     expect(e.sabidos).toBe(1);
     expect(e.actual?.titulo).toBe(TEMAS_INICIALES[1]);
-    expect(e.diasQuedan).toBe(84);
-    expect(e.porTema).toBe(12);
+    expect(e.diasQuedan).toBe(168);
+    expect(e.porTema).toBe(24);
     expect(e.alcanzan).toBe(7);
   });
   it('si no dan los días, dice cuántos temas entran', () => {
-    const e = estadoMeta(metaNueva(HOY - 60), {}, tunes, HOY);
-    expect(e).toMatchObject({ diasQuedan: 24, porTema: 3, alcanzan: 4 });
+    const e = estadoMeta({ ...metaNueva(HOY - 60), semanas: 12 }, {}, tunes, HOY);
+    expect(e).toMatchObject({ diasQuedan: 24, porTema: 3, alcanzan: 2 });
   });
 });
 
@@ -45,40 +48,44 @@ describe('repaso en frío', () => {
 
 describe('la sesión', () => {
   it('sin el tema cargado, lo primero es cargarlo', () => {
-    const s = armarSesion(metaNueva(HOY), ctx({ tunes: [], largo: 10 }));
+    const s = armarSesion(escuchada(), ctx({ tunes: [], largo: 10 }));
     expect(s).toHaveLength(1);
     expect(s[0]).toMatchObject({ tipo: 'cargar', href: '#/repertorio?buscar=My%20Ideal' });
   });
   it('crece con el tiempo que hay', () => {
     const rep = { 'u:tema0': av([0]) };
     expect(tipos({ rep, largo: 10 })).toEqual(['frio', 'paso']);
-    expect(tipos({ rep, largo: 20 })).toEqual(['calentar', 'frio', 'paso']);
+    expect(tipos({ rep, largo: 20 })).toEqual(['calentar', 'frio', 'paso', 'solo']);
+    expect(tipos({ rep, largo: 20, hoy: HOY + 1 })).toEqual(['calentar', 'frio', 'paso']);
     expect(tipos({ rep, largo: 40, flojos: { 'u:tema0': [3] } })).toEqual(['calentar', 'frio', 'flojos', 'paso', 'solo']);
   });
   it('una prueba en frío ya hecha hoy no se reemplaza por otra', () => {
     const rep = { 'u:tema0': av([0]), 'u:tema1': av([0]) };
-    const m = metaNueva(HOY - 10);
+    const m = escuchada();
     expect(tipos({ rep, largo: 10 }, m)).toContain('frio');
     expect(tipos({ rep, largo: 10 }, anotarFrio(m, 'u:tema0', true, HOY))).toEqual(['paso']);
   });
   it('el paso que sigue abre el Play-along con la grilla que corresponde', () => {
-    const paso = (hechos: number[]) => armarSesion(metaNueva(HOY), ctx({ rep: { 'u:tema0': av(hechos, HOY) }, largo: 10 }))[0];
-    expect(paso([]).href).toContain('memo=pistas');
-    expect(paso([0]).href).toContain('memo=gradual');
+    const paso = (hechos: number[]) => armarSesion(escuchada(), ctx({ rep: { 'u:tema0': av(hechos, HOY) }, largo: 10 }))[0];
+    expect(paso([])).toMatchObject({ paso: 3 });
+    expect(paso([3]).href).toContain('memo=pistas');
+    expect(paso([0, 3]).href).toContain('memo=gradual');
     expect(paso([0, 1, 2, 3, 4])).toMatchObject({ paso: 5, tema: 'u:tema0' });
     expect(paso([0, 1, 2, 3, 4]).href).toContain('memo=oculto');
   });
   it('el solo propone el primer reto que falta en ese tema', () => {
     const rep = { 'u:tema0': { ...av([0]), retos: { respiro: { dia: 1 } } } };
-    expect(armarSesion(metaNueva(HOY), ctx({ rep, largo: 40 })).find((i) => i.tipo === 'solo')?.href).toContain('reto=guide');
+    expect(armarSesion(escuchada(), ctx({ rep, largo: 40 })).find((i) => i.tipo === 'solo')?.href).toContain('reto=guide');
   });
   it('en una sesión larga con dos temas sabidos se graba y se tocan seguidos', () => {
     const rep = { 'u:tema0': av([0, 1, 2, 3, 4, 5]), 'u:tema1': av([0, 1, 2, 3, 4, 5, 6]) };
-    expect(tipos({ rep, largo: 60 })).toEqual(['calentar', 'frio', 'frio', 'paso', 'solo', 'grabar', 'set']);
+    expect(tipos({ rep, largo: 60 })).toEqual(['calentar', 'frio', 'frio', 'paso', 'solo', 'grabar', 'concierto']);
+    expect(tipos({ rep, largo: 60 }, { ...escuchada(), concierto: 2 })).toEqual(['calentar', 'frio', 'frio', 'paso', 'solo', 'grabar', 'set']);
   });
   it('con todos aprendidos sigue habiendo qué tocar, aun con diez minutos', () => {
     const rep = Object.fromEntries(tunes.map((t) => [t.id, av([0, 1, 2, 3, 4, 5, 6], HOY)]));
-    expect(tipos({ rep, largo: 10 })).toEqual(['set']);
+    expect(tipos({ rep, largo: 10 })).toEqual(['concierto']);
+    expect(tipos({ rep, largo: 10 }, { ...escuchada(), concierto: 8 })).toEqual(['set']);
   });
   it('tras cuatro días sin tocar propone una sesión corta', () => {
     const m = { ...metaNueva(HOY - 20), largo: 40 as const };
@@ -95,5 +102,85 @@ describe('la lista', () => {
     expect(agregarTemaMeta(m, 'Solar').temas).toHaveLength(9);
     expect(quitarTemaMeta(m, 'Misty').temas).not.toContain('Misty');
     expect(primeroMeta(m, 'Oleo').temas.slice(0, 2)).toEqual(['Oleo', 'My Ideal']);
+  });
+});
+
+describe('tres semanas por tema', () => {
+  it('el plazo sale de la cantidad de temas', () => {
+    expect(metaNueva(HOY).semanas).toBe(24);
+    expect(semanasSugeridas(0)).toBe(1);
+    expect(semanasSugeridas(20)).toBe(60);
+  });
+  it('las etapas van melodía y forma, armonía y solo, y de memoria; se avanza cuando sale', () => {
+    const e = (hechos: number[]) => { const rep = { a: av(hechos) }; return [etapaDe(rep, 'a'), pasoDeMeta(rep, 'a')]; };
+    expect(e([])).toEqual([0, 3]);
+    expect(e([3])).toEqual([0, 0]);
+    expect(e([0, 3])).toEqual([1, 1]);
+    expect(e([0, 1, 2, 3])).toEqual([1, 4]);
+    expect(e([0, 1, 2, 3, 4])).toEqual([2, 5]);
+    expect(e([0, 1, 2, 3, 4, 5, 6])).toEqual([2, null]);
+    expect(etapaDe({}, null)).toBe(0);
+  });
+  it('cuenta los días desde la primera vez', () => {
+    const m = empezar(empezar(metaNueva(HOY), 'Misty', HOY), 'Misty', HOY + 5);
+    expect(diaConTema(m, 'Misty', HOY + 5)).toBe(6);
+    expect(diaConTema(m, 'Oleo', HOY)).toBeNull();
+  });
+});
+
+describe('escucha y primera toma', () => {
+  it('pide escuchar tres días distintos, una vez por día', () => {
+    let m = metaNueva(HOY);
+    expect(armarSesion(m, ctx({ largo: 10 })).map((i) => i.tipo)).toEqual(['escuchar', 'paso']);
+    m = escuchado(escuchado(m, 'My Ideal', HOY), 'My Ideal', HOY);
+    expect(escuchaDe(m, 'My Ideal').d).toEqual([HOY]);
+    expect(diaConTema(m, 'My Ideal', HOY)).toBe(1);
+    expect(armarSesion(m, ctx({ largo: 10 })).map((i) => i.tipo)).toEqual(['paso']);
+    expect(armarSesion(m, ctx({ largo: 10, hoy: HOY + 1 })).map((i) => i.tipo)).toContain('escuchar');
+    m = escuchado(escuchado(m, 'My Ideal', HOY + 1), 'My Ideal', HOY + 2);
+    expect(armarSesion(m, ctx({ largo: 10, hoy: HOY + 3 })).map((i) => i.tipo)).not.toContain('escuchar');
+  });
+  it('pide la primera toma después de escuchar, hasta que se guarda o el tema avanza', () => {
+    const m = escuchada();
+    expect(armarSesion(m, ctx()).map((i) => i.tipo)).toContain('primera');
+    expect(armarSesion(m, ctx({ tomas })).map((i) => i.tipo)).not.toContain('primera');
+    expect(armarSesion(m, ctx({ rep: { 'u:tema0': av([0, 1, 3]) } })).map((i) => i.tipo)).not.toContain('primera');
+    expect(armarSesion(metaNueva(HOY), ctx()).map((i) => i.tipo)).not.toContain('primera');
+  });
+  it('un tema recién sabido pide su toma de cierre en una sesión normal', () => {
+    expect(tipos({ rep: { 'u:tema0': av([0, 1, 2, 3, 4, 5], HOY) } })).toEqual(['calentar', 'paso', 'solo', 'grabar']);
+  });
+  it('las versiones no se repiten, tienen tope y se quitan', () => {
+    let m = agregarVersion(agregarVersion(metaNueva(HOY), 'Misty', ' A '), 'Misty', 'A');
+    expect(escuchaDe(m, 'Misty').v).toEqual(['A']);
+    for (const x of 'BCDEFG') m = agregarVersion(m, 'Misty', x);
+    expect(escuchaDe(m, 'Misty').v).toHaveLength(5);
+    expect(escuchaDe(quitarVersion(m, 'Misty', 'A'), 'Misty').v).not.toContain('A');
+    expect(TEMAS_INICIALES.every((t) => VERSIONES[t]?.length)).toBe(true);
+  });
+  it('sin trompeta: escuchar, recordar y oído; nada para tocar', () => {
+    expect(tipos({ sinTrompeta: true })).toEqual(['escuchar', 'oido']);
+    expect(tipos({ sinTrompeta: true, largo: 40, rep: { 'u:tema0': av([3]), 'u:tema1': av([0]) } })).toEqual(['escuchar', 'mental', 'mental', 'oido']);
+    expect(tipos({ sinTrompeta: true, largo: 10, rep: { 'u:tema0': av([3]) } })).toEqual(['escuchar', 'mental']);
+  });
+});
+
+describe('improvisar y tocar en vivo', () => {
+  it('el solo trabaja lo más flojo de las tomas, salvo que ya esté logrado en ese tema', () => {
+    const solo = (retos: Record<string, { dia: number }>) => armarSesion(escuchada(), ctx({ largo: 40, retoFlojo: 'final', rep: { 'u:tema0': { ...av([0]), retos } } })).find((i) => i.tipo === 'solo')!;
+    expect(solo({}).href).toContain('reto=final');
+    expect(solo({}).que).toContain('lo más flojo');
+    expect(solo({ final: { dia: 1 } }).href).toContain('reto=respiro');
+  });
+  it('hay un miniconcierto cada dos temas aprendidos', () => {
+    const m = metaNueva(HOY);
+    expect([0, 1, 2, 3, 4].map((n) => conciertoPendiente(m, n))).toEqual([null, null, 2, 2, 4]);
+    expect(conciertoPendiente({ ...m, concierto: 3 }, 3)).toBeNull();
+    expect(conciertoPendiente({ ...m, concierto: 3 }, 4)).toBe(4);
+    const e = (sabidos: number) => ({ sabidos, temas: estadoMeta(m, {}, tunes, HOY).temas });
+    expect(faltanParaConcierto(m, e(0))).toBe(2);
+    expect(faltanParaConcierto(m, e(2))).toBeNull();
+    expect(faltanParaConcierto({ ...m, concierto: 3 }, e(3))).toBe(1);
+    expect(faltanParaConcierto({ ...m, concierto: 8 }, e(8))).toBeNull();
   });
 });
