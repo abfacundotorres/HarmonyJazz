@@ -18,8 +18,14 @@ test('Técnica: rutina a medida, flexibilidad con sello por tonalidad y registro
   await page.getByRole('button', { name: 'Reiniciar' }).click();
   await expect(page.getByText(/paso 1 de 9/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Flexibilidad: ligaduras por armónicos' })).toBeVisible();
-  await page.getByLabel('Ejercicio').selectOption('cinco');
+  await page.getByLabel('Ejercicio').selectOption('arm-23456');
   await expect(page.getByRole('heading', { name: /Cinco notas/ }).first()).toBeVisible();
+  // siete posiciones, no doce tonalidades
+  const pistones = page.getByRole('radiogroup', { name: 'Pistones' });
+  await expect(pistones.getByRole('radio')).toHaveCount(7);
+  await pistones.getByRole('radio', { name: '1-3', exact: true }).click();
+  await page.getByRole('button', { name: /Salió limpio/ }).first().click();
+  await expect(page.getByText(/1\/7 posiciones logradas/)).toBeVisible();
   await page.getByLabel(/Nota más aguda de hoy/).selectOption('86');
   await page.getByRole('button', { name: 'Anotar hoy' }).click();
   await expect(page.getByText(/Mejor de siempre/)).toBeVisible();

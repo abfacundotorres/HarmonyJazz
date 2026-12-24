@@ -1615,3 +1615,5 @@ ul.concierto-lista { list-style: none; padding: 0; }
 .sesionbar button, .empezar-sesion button { min-height: 44px; }
 .sesionbar-pie { margin-top: 8px; }
 .sesionbar-pie button { background: none; border-color: transparent; color: var(--muted); padding-left: 4px; }
+.pistones.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
+.pistones .key { min-height: 44px; white-space: nowrap; }

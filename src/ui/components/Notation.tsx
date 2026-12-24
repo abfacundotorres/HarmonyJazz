@@ -49,11 +49,13 @@ export function Notation({
     if (!ref.current || width <= 0) return;
     const inner = Math.max(240, width - 18);
     const compases = (abc.match(/\|/g) ?? []).length || 1;
+    // las ligaduras de expresión que van por debajo no cuentan en el alto que calcula abcjs: sin este margen quedan cortadas
+    const abajo = /\((?!\d)/.test(abc.slice(abc.indexOf('\nK:'))) ? 26 : 10;
     abcjs.renderAbc(ref.current, abc, tira ? {
       add_classes: true,
       visualTranspose: transpose,
       paddingtop: 4,
-      paddingbottom: 10,
+      paddingbottom: abajo,
       paddingleft: 4,
       paddingright: 4,
       staffwidth: Math.max(inner, compases * 170),
@@ -62,7 +64,7 @@ export function Notation({
       add_classes: true,
       visualTranspose: transpose,
       paddingtop: 4,
-      paddingbottom: 10,
+      paddingbottom: abajo,
       paddingleft: 4,
       paddingright: 4,
       staffwidth: inner,

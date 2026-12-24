@@ -1,20 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { anotarGrave, anotarRegistro, resumenGrave, EJERCICIOS_PEDAL, DESCANSO_SEG, flexLick, secuenciaGuiada, PATRONES_FLEX, resumenRegistro, rutina } from './tecnica';
-import { lickInKey, parseLine } from './licks';
-import { midi } from '../theory/notes';
+import { anotarGrave, anotarRegistro, resumenGrave, EJERCICIOS_PEDAL, DESCANSO_SEG, flexEn, pistonesPara, POSICIONES, secuenciaGuiada, PATRONES_FLEX, resumenRegistro, rutina } from './tecnica';
+import { toAbc } from '../exercises/abc';
+import { parseLine } from './licks';
+import { BB_TRUMPET, midi } from '../theory/notes';
 import { parseChart } from '../theory/chart';
 
 describe('técnica', () => {
-  it('cada patrón de flexibilidad llena justo sus compases y se lleva a las doce raíces', () => {
+  it('cada ejercicio de flexibilidad llena dos compases y sale entero con los pistones que dice, en las siete posiciones', () => {
     for (const p of PATRONES_FLEX) {
-      const notas = parseLine(p.line);
-      const total = notas.reduce((a, n) => a + n.dur, 0);
-      expect(total, p.id).toBe(parseChart(p.chart).bars * 8);
-      for (const k of ['C', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'B', 'E', 'A', 'D', 'G']) {
-        const { notes } = lickInKey(flexLick(p), k, { low: 48, high: 88 });
-        expect(notes.length).toBe(notas.length);
+      for (const pos of POSICIONES) {
+        const { chart, notes } = flexEn(p, pos);
+        expect(notes.reduce((a, n) => a + n.dur, 0), p.id).toBe(chart.bars * 8);
+        expect(pistonesPara(notes), `${p.id} ${pos.pistones}`).toContain(pos.pistones);
       }
     }
+  });
+  it('son las notas de la trompeta: al aire Do-Sol-Do-Mi-Sol y con 1-3 una cuarta abajo (escritas)', () => {
+    const escritas = (i: number) => flexEn(PATRONES_FLEX.find((p) => p.id === 'arm-23456')!, POSICIONES[i]).notes.slice(0, 5).map((n) => midi(n.pitch!) + 2);
+    expect(escritas(0)).toEqual([60, 67, 72, 76, 79]);
+    expect(escritas(5)).toEqual([55, 62, 67, 71, 74]);
+    expect(escritas(6)).toEqual([54, 61, 66, 70, 73]);
+  });
+  it('los básicos van entre armónicos vecinos', () => {
+    for (const p of PATRONES_FLEX.slice(0, 6)) {
+      const h = p.serie.split(' ').map((t) => Number(t.split(':')[0]));
+      for (let i = 1; i < h.length; i++) expect(Math.abs(h[i] - h[i - 1]), p.id).toBe(1);
+    }
+  });
+  it('el pedal con su octava y quinta sale todo al aire', () => {
+    expect(pistonesPara(parseLine(EJERCICIOS_PEDAL.find((e) => e.id === 'octavas')!.line))).toContain('0');
+  });
+  it('se escribe con una sola ligadura', () => {
+    const { chart, notes } = flexEn(PATRONES_FLEX[3], POSICIONES[0]);
+    expect(toAbc(chart, notes, { transpose: BB_TRUMPET, key: 'Bb', ligado: true })).toContain('"C"(C2 G2 c2 G2 | "C"C8) |]');
   });
   it('la rutina suma justo los minutos pedidos y ningún paso queda en cero', () => {
     for (const m of [5, 7, 10, 15, 20, 33, 60]) {

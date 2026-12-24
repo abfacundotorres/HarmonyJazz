@@ -283,3 +283,9 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - **Frases al doble** (`frasesTema.ts`): si el tema pasa por los mismos acordes en la mitad de compases, la frase entra en semicorcheas. Sólo las que cruzan un cambio y en temas de hasta 140 bpm (criterio propio). La partitura (`abc.ts`) y el motor (`corcheasAPulsos`) aceptan medias corcheas.
 - **Memorizar por partes** (`content/partes.ts`, `MemorizarPartes.tsx`; clave `caidas`): tocar «Mirar» mientras suena y la grilla está tapada anota el compás. Esas marcas y los compases flojos dicen qué parte trabajar: sola con grilla, sola sin grilla, unida a la anterior y el tema entero.
 - Sin verificar: cómo suenan las frases al doble a oído.
+
+## Flexibilidad: armónicos, no tonalidades
+
+- Antes tomaba un arpegio en Do y lo llevaba a doce tonalidades y al registro elegido: salían saltos que ninguna digitación básica da (reportado por el usuario). Ahora `PATRONES_FLEX` guarda números de armónico y `flexEn` da las notas de cada una de las siete posiciones, en su altura real.
+- No pasar estos ejercicios por `lickInKey`. `pistonesPara` comprueba en los tests que todo salga con la digitación indicada.
+- Las marcas usan ids nuevos (`tecnica:arm-…`); las viejas quedan guardadas pero no se muestran: eran de ejercicios mal escritos.
