@@ -2,10 +2,11 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { isoDate } from '../../content/plan';
 import { monthActive } from '../../content/monthPlan';
 import { dayNum, dueItems } from '../../state/progress';
-import { useTemasDeRepertorio, useLog, useMastery, useMonth, usePersistentLibrary, useSeen, useTemaEstudio } from '../hooks';
+import { useTemasDeRepertorio, useLog, useMastery, useMeta, useMonth, usePersistentLibrary, useSeen, useTemaEstudio } from '../hooks';
 import { usePersistent } from '../../state/storage';
 import type { PhraseLibrary } from '../../content/phrases';
 import { phraseNames, showable } from '../progressItems';
+import { MetaSesion } from '../components/MetaSesion';
 import { TemaEnEstudio } from '../components/TemaEnEstudio';
 import { backupDue, useToday } from './PlanDelDia';
 
@@ -20,6 +21,7 @@ export function Today() {
   const today = useToday();
   const [due] = useState(backupDue);
   const [estudio] = useTemaEstudio();
+  const [{ meta }] = useMeta();
   // sin casilleros: con el plan del mes activo, un día cuenta como sesión si se abrió Hoy ese día
   const [mp] = useMonth();
   const [lib] = usePersistentLibrary();
@@ -46,6 +48,7 @@ export function Today() {
           <a className="button" href="#/mas">Ir a la copia</a>
         </p>
       )}
+      {meta && <MetaSesion key={dayNum(today)} hoy={dayNum(today)} />}
       {estudio.id ? (
         <>
           <TemaEnEstudio />
@@ -53,7 +56,7 @@ export function Today() {
             <PatronSobreTema />
           </Suspense>
         </>
-      ) : (
+      ) : meta ? null : (
         <section className="card vacio" aria-label="Sin tema elegido">
           <h2 className="h3like">¿Qué standard estás estudiando?</h2>
           <p className="muted">Elegí un tema para estudiar ahora y acá vas a ver, apenas abras la app, el tema y lo que tocás encima de él: tríadas, tríada + una nota, 1-2-3-5, pentatónicas…</p>
@@ -63,6 +66,7 @@ export function Today() {
           </p>
         </section>
       )}
+      {!meta && <MetaSesion hoy={dayNum(today)} />}
       <p className="muted small hoy-links">
         {pendientes > 0 && (
           <>

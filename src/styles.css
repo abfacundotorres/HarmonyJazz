@@ -1560,3 +1560,16 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
   .atril-top .atril-beats { gap: 4px; }
   .atril-top .atril-beats i { width: .7rem; height: .7rem; }
 }
+/* Hoy → Mi meta */
+.meta h2 { margin: 0; }
+.meta progress { width: 100%; accent-color: var(--accent); }
+.sesion { padding-left: 1.4em; display: grid; gap: 14px; margin: 14px 0; }
+.sesion p { margin: 4px 0 8px; }
+.meta-lista > summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
+.meta-lista .retos-filas li > .row { flex: none; flex-wrap: nowrap; margin: 0; }
+.meta-lista form { margin: 12px 0; }
+.meta-lista input { flex: 1 1 10em; min-width: 0; min-height: 44px; }
+.meta-tiempo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.meta-tiempo > span { grid-column: 1 / -1; }
+.meta-tiempo button { padding-left: 0; padding-right: 0; }
+@media (max-width: 720px) { .hoy-simple { gap: 8px; } }

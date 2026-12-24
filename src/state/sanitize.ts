@@ -10,6 +10,7 @@ import { cleanCustom } from '../audio/metroVoices';
 import { cleanMixer } from '../audio/mixer';
 import { isMemoriaModo } from '../content/memoria';
 import { BPM } from '../content/repertorio';
+import { LARGOS_SESION, MAX_TEMAS_META, SEMANAS } from '../content/meta';
 import { CONCERT_KEYS } from '../theory/chart';
 import { VOLUME } from './volume';
 import { THEME_IDS } from '../ui/themes';
@@ -276,6 +277,33 @@ export const sanitizeRepertorio: Sanitizer = (raw) => {
   return out;
 };
 
+/** Mi meta: títulos, plazo, última sesión y repasos en frío. Sin lista o sin día de inicio válidos, no hay meta. */
+export const sanitizeMeta: Sanitizer = (raw) => {
+  if (!isObj(raw)) return null;
+  const m = raw.meta;
+  if (!isObj(m) || !Array.isArray(m.temas)) return {};
+  const inicio = num(m.inicio, 0, 100000);
+  if (inicio === undefined) return {};
+  const temas = [...new Set(m.temas.flatMap((t) => (typeof t === 'string' && t.trim() ? [t.trim().slice(0, 80)] : [])))].slice(0, MAX_TEMAS_META);
+  const frio: Record<string, { d: number; i: number }> = {};
+  if (isObj(m.frio)) {
+    for (const [id, f] of Object.entries(m.frio).slice(0, 300)) {
+      if (id.length > 80 || !isObj(f)) continue;
+      const d = num(f.d, 0, 100000);
+      const i = num(f.i, 1, 60);
+      if (d !== undefined && i !== undefined) frio[id] = { d: Math.floor(d), i: Math.round(i) };
+    }
+  }
+  const sesion = num(m.sesion, 0, 100000);
+  const largo = LARGOS_SESION.find((l) => l === m.largo);
+  return {
+    meta: {
+      temas, inicio: Math.floor(inicio), semanas: Math.round(num(m.semanas, SEMANAS.min, SEMANAS.max) ?? 12), frio,
+      ...(sesion !== undefined ? { sesion: Math.floor(sesion) } : {}), ...(largo ? { largo } : {}),
+    },
+  };
+};
+
 /** Retos de solo logrados: id del reto → día en que se logró. */
 export const sanitizeRetosSolo: Sanitizer = (raw) => {
   if (!isObj(raw)) return null;
@@ -332,6 +360,7 @@ export const SANITIZERS: Record<string, Sanitizer> = {
   repertorio: sanitizeRepertorio,
   temaestudio: sanitizeTemaEstudio,
   retossolo: sanitizeRetosSolo,
+  meta: sanitizeMeta,
   solos: sanitizeSolos,
 };
 

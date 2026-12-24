@@ -246,3 +246,10 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - Frases nuevas en cada vuelta: `generarVueltas` (8) → `PlayOptions.melodias` en el motor. Con turnos impares (blues de 12) `empiezaLaApp` alterna quién abre cada vuelta.
 - El atril muestra de quién es el turno. Cambiar de tema o tonalidad apaga el motivo y los cuatros.
 - Sin verificar: cómo suenan las frases a oído; sólo se midieron reglas (arranque, cierre, registro, saltos, cromatismos que resuelven).
+
+## Hoy: Mi meta
+- Una lista corta de temas para saber de memoria en un plazo. `content/meta.ts` (núcleo puro) + `MetaSesion.tsx` en Hoy; clave `meta` (`sanitizeMeta`).
+- Se elige cuánto tiempo hay (10, 20, 40 o 60 minutos) y `armarSesion` da pocas cosas en orden. Repaso en frío con esperas 1, 3, 7, 14 y 30 días; si no sale, vuelve al día siguiente. Tras 4 días sin tocar, propone 10 minutos.
+- Un tema cuenta como «de memoria» con los pasos melodía, improvisar y memoria. El orden inicial de los temas, las esperas y los 6 días mínimos por tema son criterio propio.
+- `?memo=<modo>` en el Play-along fija la grilla para esa visita sin guardar la elección.
+- A propósito, sin racha, temporizador ni casilleros (decisión anterior del usuario).
