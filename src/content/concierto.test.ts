@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseChart } from '../theory/chart';
-import { cerrarConcierto, duracionTema, listaDe, MAX_TEMAS_CONCIERTO, mover, queToca } from './concierto';
+import { cerrarConcierto, duracionTema, listaDe, MAX_TEMAS_CONCIERTO, mover, queToca, sortearTema } from './concierto';
 import { metaNueva } from './meta';
 
 const tunes = [{ id: 'a', name: 'My Ideal' }, { id: 'b', name: 'Misty' }, { id: 'c', name: 'Otro' }];
@@ -38,5 +38,23 @@ describe('modo concierto', () => {
     const m = metaNueva(100, ['My Ideal', 'Misty']);
     expect(cerrarConcierto(m, ['a'], [], ['a', 'b'], tunes, 110).meta.concierto).toBeUndefined();
     expect(cerrarConcierto({ ...m, concierto: 4 }, ['a', 'b'], [], ['a', 'b'], tunes, 110).meta.concierto).toBe(4);
+  });
+  it('la intro y el final suman a la duración', () => {
+    const c = parseChart('Cmaj7 | A7 | Dm7 | G7 | Cmaj7 | A7 | Dm7 G7 | Cmaj7');
+    expect(duracionTema(c, 120, 1, { style: 'swing', tono: 'C' }) - duracionTema(c, 120, 1)).toBeCloseTo(4 * 2 + 7 * 2 + 4);
+  });
+  it('el simulacro no repite el tema de recién, cambia el tempo y sólo cambia el tono si se pide', () => {
+    const l = [{ id: 'a', bpm: 100, key: 'C' }, { id: 'b', bpm: 200, key: null }];
+    for (let k = 0; k < 60; k++) {
+      const s = sortearTema(l, 'b', true)!;
+      expect(s.id).toBe('a');
+      expect(s.key).not.toBe('C');
+      expect(Math.abs(s.bpm - 100)).toBeGreaterThanOrEqual(8);
+      expect(Math.abs(s.bpm - 100)).toBeLessThanOrEqual(20);
+    }
+    expect(sortearTema(l, 'a', true)).toMatchObject({ id: 'b', key: null });
+    expect(sortearTema(l, 'b', false)).toMatchObject({ id: 'a', key: 'C' });
+    expect(sortearTema([l[0]], 'a', false)!.id).toBe('a');
+    expect(sortearTema([], null, false)).toBeNull();
   });
 });

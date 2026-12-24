@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { silencio } from '../../audio/arreglo';
 import { engine } from '../../audio/engine';
-import { cerrarConcierto, duracionTema, listaDe, MAX_TEMAS_CONCIERTO, mover, PAUSAS, queToca, type TemaConcierto, VUELTAS_TEMA } from '../../content/concierto';
+import { cerrarConcierto, duracionTema, listaDe, MAX_TEMAS_CONCIERTO, mover, PAUSAS, PREPARARSE, queToca, sortearTema, type TemaConcierto, VUELTAS_INICIAL, VUELTAS_TEMA } from '../../content/concierto';
 import { type UserTune, validateTune } from '../../content/library';
 import { sabido } from '../../content/meta';
 import type { Progression } from '../../content/progressions';
@@ -8,7 +9,7 @@ import { tocado } from '../../content/repertorio';
 import { abrirMicParaGrabar, type MicGrabadora } from '../../pitch/grabar';
 import { blobToWav } from '../../pitch/wav';
 import { dayNum } from '../../state/progress';
-import { type Chart, parseChart } from '../../theory/chart';
+import { type Chart, keyInterval, parseChart, transposeChart } from '../../theory/chart';
 import { GuardarParaComparar } from '../components/ComparaTomas';
 import { NumberField } from '../components/NumberField';
 import { useConcierto, useMeta, usePersistentLibrary, useReading, useRepertorio, useRoute, useSettings } from '../hooks';
@@ -24,6 +25,8 @@ interface Numero extends TemaConcierto {
   prog: Progression;
   chart: Chart;
   bpm: number;
+  /** Tonalidad en que se toca (concierto). */
+  key: string | null;
 }
 /** Un tema que ya sonó: si se cortó antes del final y su audio. */
 interface Tocado {
@@ -64,18 +67,24 @@ export function Concierto() {
     const prog = temas.get(t.id);
     if (!prog) return [];
     try {
-      return [{ ...t, prog, chart: parseChart(prog.chart), bpm: t.bpm ?? prog.tempo }];
+      return [{ ...t, prog, chart: parseChart(prog.chart), bpm: t.bpm ?? prog.tempo, key: prog.key }];
     } catch {
       return [];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [JSON.stringify(lista), temas]);
-  const total = programa.reduce((s, n) => s + duracionTema(n.chart, n.bpm, n.vueltas), 0) + Math.max(0, programa.length - 1) * conf.pausa;
+  const conArreglo = conf.arreglo !== false;
+  const dura = (n: Numero) => duracionTema(n.chart, n.bpm, n.vueltas, conArreglo ? { style: n.prog.style ?? 'swing', tono: n.key, menor: n.prog.mode === 'minor' } : undefined);
+  const total = programa.reduce((s, n) => s + dura(n), 0) + Math.max(0, programa.length - 1) * conf.pausa;
 
   // ---------- el concierto ----------
   const [fase, setFase] = useState<Fase>({ tipo: 'armar' });
   const [enVivo, setEnVivo] = useState<Numero[]>([]);
   const [tocados, setTocados] = useState<Tocado[]>([]);
+  /** Es un simulacro de jam: un tema sorteado, no la lista. */
+  const [simulacro, setSimulacro] = useState(false);
+  const ultimoSorteo = useRef<string | null>(null);
+  const semilla = useRef(0);
   const [resta, setResta] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -127,6 +136,8 @@ export function Concierto() {
     try {
       const arranco = await engine.play({
         chart: n.chart, tempo: n.bpm, swing: settings.swing, style: n.prog.style ?? 'swing', countIn: true, mix: MIX, owner: OWNER, choruses: n.vueltas, onEnd: fin,
+        intro: conArreglo, final: conArreglo, tono: n.key ? { key: n.key, menor: n.prog.mode === 'minor' } : undefined,
+        silencio: conf.silencios ? silencio(semilla.current, n.chart.bars, 'mezcla', n.vueltas) : undefined,
       });
       if (p !== paso.current) return;
       if (!arranco) throw new Error('se cortó el audio');
@@ -134,7 +145,7 @@ export function Concierto() {
       reloj.current = window.setTimeout(() => {
         engine.stop();
         fin();
-      }, (duracionTema(n.chart, n.bpm, n.vueltas) + 3) * 1000);
+      }, (dura(n) + 3) * 1000);
     } catch (e) {
       if (p !== paso.current) return;
       setError(`No se pudo tocar ${n.prog.name}: ${(e as Error).message || 'error desconocido'}.`);
@@ -155,7 +166,7 @@ export function Concierto() {
     } else presentar(set, i + 1, conf.pausa);
   };
 
-  const empezar = async () => {
+  const empezar = async (set: Numero[], espera: number, sorteado: boolean) => {
     setError(null);
     setAviso(null);
     setTocados([]);
@@ -167,14 +178,32 @@ export function Concierto() {
         if (p !== paso.current) return m.cerrar();
         mic.current = m;
       } catch {
-        setError('No se pudo abrir el micrófono: el concierto sigue sin grabar.');
+        setError('No se pudo abrir el micrófono: se sigue sin grabar.');
       } finally {
         setAbriendo(false);
       }
     }
     if (p !== paso.current) return;
-    setEnVivo(programa);
-    presentar(programa, 0, 5);
+    setEnVivo(set);
+    setSimulacro(sorteado);
+    semilla.current = Math.floor(Math.random() * 1e6);
+    presentar(set, 0, espera);
+  };
+
+  /** Simulacro de jam: te dicen un tema de los que sabés (o de la lista, si todavía no hay), a otro tempo y quizás en otro tono. */
+  const sorteables = sabidos.length ? sabidos : programa.map((n) => n.id);
+  const simular = () => {
+    const s = sortearTema(sorteables.map((id) => ({ id, bpm: temas.get(id)!.tempo, key: temas.get(id)!.key })), ultimoSorteo.current, !!conf.otroTono);
+    const prog = s && temas.get(s.id);
+    if (!prog) return;
+    ultimoSorteo.current = s.id;
+    try {
+      const base = parseChart(prog.chart);
+      const chart = prog.key && s.key ? transposeChart(base, keyInterval(prog.key, s.key)) : base;
+      void empezar([{ id: s.id, vueltas: VUELTAS_INICIAL, prog, chart, bpm: s.bpm, key: s.key }], PREPARARSE, true);
+    } catch (e) {
+      setError(`No se pudo leer ${prog.name}: ${(e as Error).message}`);
+    }
   };
 
   const terminar = () => {
@@ -190,7 +219,7 @@ export function Concierto() {
     const hoy = dayNum();
     const ids = tocados.map((t) => t.n.id);
     setRep((r) => ids.reduce((x, id) => tocado(x, id, hoy), r));
-    setConf((c) => ({ ...c, ultimo: { d: hoy, n: ids.length, c: caidos.length } }));
+    if (!simulacro) setConf((c) => ({ ...c, ultimo: { d: hoy, n: ids.length, c: caidos.length } }));
     const nombre = (l: string[]) => l.map((id) => temas.get(id)?.name ?? id).join(', ');
     let texto = caidos.length ? '' : '¡Salió entero! ';
     if (guardada.meta) {
@@ -199,7 +228,7 @@ export function Concierto() {
       if (r.vuelven.length) texto += `Mañana ${r.vuelven.length === 1 ? 'vuelve' : 'vuelven'} en frío: ${nombre(r.vuelven)}. `;
       if (r.fuera.length) texto += `Para repasar por tu cuenta (no están en tu meta): ${nombre(r.fuera)}. `;
     } else if (caidos.length) texto += `Para repasar: ${nombre(caidos)}. `;
-    setAviso(`${texto}El concierto quedó anotado.`);
+    setAviso(`${texto}${simulacro ? 'Quedó anotado como tocado hoy.' : 'El concierto quedó anotado.'}`);
     setTocados([]);
     setFase({ tipo: 'armar' });
   };
@@ -208,34 +237,37 @@ export function Concierto() {
     const n = enVivo[fase.i];
     const vuelta = fase.tipo === 'tocar' && pos?.owner === OWNER && engine.playing ? pos.chorus : -1;
     const sigue = enVivo[fase.i + 1];
+    const parte = fase.tipo === 'tocar' && pos?.owner === OWNER ? pos.parte : undefined;
+    const callada = fase.tipo === 'tocar' && !!conf.silencios && vuelta >= 0 && !!pos && pos.bar >= 0 && !!engine.options?.silencio?.(vuelta, pos.bar);
     return (
       <div className="page">
         <section className="card escenario" aria-label="Concierto en curso">
-          <p className="muted">Tema {fase.i + 1} de {enVivo.length}{mic.current ? ' · ● grabando' : ''}</p>
+          <p className="muted">{simulacro ? 'Simulacro de jam: te piden' : `Tema ${fase.i + 1} de ${enVivo.length}`}{mic.current ? ' · ● grabando' : ''}</p>
           <h2>{n.prog.name}</h2>
-          <p className="escenario-dato">{n.prog.key ? `${keyLabel(n.prog.key)}${n.prog.mode === 'minor' ? ' menor' : ''} · ` : ''}{n.bpm} bpm</p>
+          <p className="escenario-dato">{n.key ? `${keyLabel(n.key)}${n.prog.mode === 'minor' ? ' menor' : ''} · ` : ''}{n.bpm} bpm</p>
           {fase.tipo === 'presentar' ? (
             <>
               <p className="escenario-cuenta" role="timer" aria-label="Segundos para empezar">{resta}</p>
-              <p>Respirá y presentá el tema.</p>
+              <p>{simulacro ? 'Cantá la melodía por dentro y ubicá la primera nota.' : 'Respirá y presentá el tema.'}</p>
+              {simulacro && n.key !== n.prog.key && <p>No es su tono habitual: sentí el tema por grados.</p>}
               <button className="primary" onClick={() => void largar(enVivo, fase.i)}>Empezar ya</button>
             </>
           ) : (
             <>
-              <p className="escenario-parte" role="status">{queToca(vuelta, n.vueltas)}</p>
-              <p>{vuelta < 0 ? 'Preparate' : `Vuelta ${Math.min(vuelta + 1, n.vueltas)} de ${n.vueltas}`}</p>
+              <p className="escenario-parte" role="status">{parte === 'intro' ? 'Intro' : parte === 'final' ? 'Final' : callada ? 'Seguí vos' : queToca(vuelta, n.vueltas)}</p>
+              <p>{vuelta < 0 ? 'Preparate' : parte === 'final' ? 'Quedate con la banda' : `Vuelta ${Math.min(vuelta + 1, n.vueltas)} de ${n.vueltas}`}</p>
               {sigue && <button onClick={() => void cerrarTema(enVivo, fase.i, true)}>Cortar y pasar al siguiente</button>}
             </>
           )}
-          <p className="muted">{sigue ? `Después: ${sigue.prog.name}` : 'Es el último.'}</p>
-          <button onClick={terminar}>Terminar el concierto</button>
+          <p className="muted">{sigue ? `Después: ${sigue.prog.name}` : simulacro ? '' : 'Es el último.'}</p>
+          <button onClick={terminar}>{simulacro ? 'Terminar el simulacro' : 'Terminar el concierto'}</button>
           {error && <p role="alert" className="error">{error}</p>}
         </section>
       </div>
     );
   }
 
-  if (fase.tipo === 'fin') return <Final tocados={tocados} error={error} onGuardar={guardar} />;
+  if (fase.tipo === 'fin') return <Final titulo={simulacro ? 'Terminó el simulacro' : 'Terminó el concierto'} tocados={tocados} error={error} onGuardar={guardar} />;
 
   const disponibles = [...temas.values()].filter((p) => !lista.some((t) => t.id === p.id));
   const cambiar = (id: string, x: Partial<TemaConcierto>) => setLista((l) => l.map((t) => (t.id === id ? { ...t, ...x } : t)));
@@ -281,8 +313,17 @@ export function Concierto() {
           {PAUSAS.map((s) => <button key={s} className={conf.pausa === s ? 'on' : ''} aria-pressed={conf.pausa === s} onClick={() => setConf((c) => ({ ...c, pausa: s }))}>{s} s</button>)}
         </div>
         <p><label><input type="checkbox" checked={conf.grabar} onChange={(e) => setConf((c) => ({ ...c, grabar: e.target.checked }))} /> Grabar con el micrófono</label></p>
+        <p><label><input type="checkbox" checked={conArreglo} onChange={(e) => setConf((c) => ({ ...c, arreglo: e.target.checked }))} /> Con intro y final</label></p>
+        <p><label><input type="checkbox" checked={!!conf.silencios} onChange={(e) => setConf((c) => ({ ...c, silencios: e.target.checked }))} /> La banda se calla por sorpresa en los solos</label></p>
         {programa.length > 0 && <p className="small">Dura {minutos(total)}. La primera vuelta y la última son la melodía; las del medio, solo.</p>}
-        <button className="primary" disabled={!programa.length || abriendo} onClick={() => void empezar()}>{abriendo ? 'Abriendo el micrófono…' : 'Empezar el concierto'}</button>
+        <button className="primary" disabled={!programa.length || abriendo} onClick={() => void empezar(programa, 5, false)}>{abriendo ? 'Abriendo el micrófono…' : 'Empezar el concierto'}</button>
+      </section>
+      <section className="card concierto">
+        <h2>Simulacro de jam</h2>
+        <p className="muted">Te piden un tema de los que sabés, a un tempo distinto del habitual. Tenés {PREPARARSE} segundos para prepararte y arranca.</p>
+        {sabidos.length < 3 && <p className="small">{sabidos.length ? `Con ${sabidos.length === 1 ? 'un tema aprendido' : 'dos temas aprendidos'} la sorpresa es poca: rinde más desde tres o cuatro.` : 'Todavía no tenés temas de memoria: mientras tanto, sortea entre los de la lista de arriba.'}</p>}
+        <p><label><input type="checkbox" checked={!!conf.otroTono} onChange={(e) => setConf((c) => ({ ...c, otroTono: e.target.checked }))} /> También en otra tonalidad (difícil)</label></p>
+        <button className="primary" disabled={!sorteables.length || abriendo} onClick={simular}>Que me pidan un tema</button>
       </section>
     </div>
   );
@@ -291,13 +332,13 @@ export function Concierto() {
 const aTema = ({ id, vueltas, bpm, prog }: Numero): TemaConcierto => ({ id, vueltas, ...(bpm !== prog.tempo ? { bpm } : {}) });
 
 /** Al terminar: qué se cayó, y escuchar o guardar cada tema. */
-function Final({ tocados, error, onGuardar }: { tocados: Tocado[]; error: string | null; onGuardar: (caidos: string[]) => void }) {
+function Final({ titulo, tocados, error, onGuardar }: { titulo: string; tocados: Tocado[]; error: string | null; onGuardar: (caidos: string[]) => void }) {
   const [caidos, setCaidos] = useState(() => tocados.filter((t) => t.cortado).map((t) => t.n.id));
   const hayAudio = tocados.some((t) => t.audio);
   return (
     <div className="page">
       <section className="card concierto">
-        <h2>Terminó el concierto</h2>
+        <h2>{titulo}</h2>
         {error && <p role="alert" className="error">{error}</p>}
         <p>Marcá los que se te cayeron: te perdiste, paraste o no llegaste al final.</p>
         <ul className="concierto-lista">

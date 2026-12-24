@@ -1,11 +1,14 @@
 import * as Tone from 'tone';
 import { BASS_KITS, DRUM_KITS, PIANO_KITS, type BassKit, type DrumKitId, type PianoKit } from './kits';
 import { barLen, beatsPerBar, Chart, pulseLen } from '../theory/chart';
-import { midi, midiToFreq, mod } from '../theory/notes';
+import { midi, midiToFreq, mod, pc } from '../theory/notes';
+import type { Chord } from '../theory/chords';
 import type { MelNote } from '../exercises/generators';
 import { registerStop } from './stopAll';
 import { registerAcciones, setSonando } from './sonando';
 import { defaultMixer, STRIPS, type Mixer, type StripId } from './mixer';
+import { armarFinal, segundosAcorde, segundosFrenando, type Silencio, tramoIntro } from './arreglo';
+import { buildVoicing } from '../theory/voicings';
 import { Ramp, rampTempo } from './ramp';
 import { barPlan, type MetroOpts } from './metronomePlan';
 import { type HitKind, hasRealBase, renderHit, setRealBase, type SoundParams, splitReal, type VoiceId } from './metroVoices';
@@ -71,6 +74,14 @@ export interface PlayOptions {
   choruses?: number;
   /** Se llama cuando se detiene solo al terminar los `choruses`. */
   onEnd?: () => void;
+  /** Antes de la primera vuelta, los últimos cuatro compases de la forma. */
+  intro?: boolean;
+  /** Al terminar los `choruses` (o cuando se pide con `pedirFinal`), un final: la última frase repetida y el acorde de reposo. */
+  final?: boolean;
+  /** Tonalidad del tema en concierto, para saber dónde termina. */
+  tono?: { key: string; menor: boolean };
+  /** Compases en que la banda se calla. */
+  silencio?: Silencio;
   /** Si está, el play-along sigue sonando al cambiar de pantalla y la barra flotante lo muestra con este nombre. */
   label?: string;
   /** Dirección para volver al tema desde la barra flotante. */
@@ -89,6 +100,8 @@ export interface Position {
   tempo?: number;
   /** Nota de la melodía guía que acaba de empezar (índice entre las que suenan); sólo en los avisos de nota. */
   note?: number;
+  /** Fuera de la forma: en la intro (que se avisa como cuenta previa) o en el final (con la última vuelta y compás −1). */
+  parte?: 'intro' | 'final';
 }
 
 type Listener = (p: Position) => void;
@@ -753,6 +766,10 @@ export class JazzEngine {
   /** Grilla que entra en el próximo chorus (la edición en vivo no corta lo que suena). */
   private pendingChart: Chart | null = null;
   private chorusStarts: { chorus: number; time: number; tempo: number }[] = [];
+  /** Se pidió terminar con un final cuando cierre la vuelta que suena. */
+  private finalPedido = false;
+  /** Momento (AudioContext) en que empezó el final: lo que se toca desde ahí ya no es de la forma. */
+  private finalDesde: number | null = null;
   playing = false;
   /** En pausa: el reloj está quieto y se retoma donde quedó. */
   paused = false;
@@ -1008,12 +1025,49 @@ export class JazzEngine {
       offset = barSec;
     }
 
+    const intro = opts.intro ? tramoIntro(opts.chart) : null;
+    const introEn = offset;
+    if (intro) offset += intro.bars * barSec;
+
     let chorus = 0;
     const state: RunState = { bassPrev: 40, comp: newCompState(), rng: mulberry32((Math.random() * 0xffffffff) >>> 0) };
     this.pendingChart = null;
     // Cada chorus agenda el siguiente: así una grilla nueva (queueChart) entra recién en la próxima vuelta,
     // aunque tenga otra cantidad de compases.
     let cur = opts;
+    const seco = (o: PlayOptions): PlayOptions => ({ ...o, melody: undefined, melodias: undefined, silencio: undefined });
+    /** Se detiene solo en `cuando` (posición del Transport) y avisa. */
+    const cerrar = (cuando: number) => {
+      this.repeatId = t.scheduleOnce((tm) => draw.schedule(() => {
+        if (gen !== this.gen) return;
+        this.stop();
+        cur.onEnd?.();
+        this.stateListeners.forEach((l) => l());
+      }, tm), cuando);
+    };
+    /** El final, desde `at`: las pasadas de la última frase y el acorde sostenido. */
+    const runFinal = (time: number, at: number, tempo: number) => {
+      this.finalDesde = time;
+      const f = armarFinal(cur.chart, cur.style, cur.tono?.key, cur.tono?.menor);
+      const pulso = 60 / tempo;
+      const bpbF = beatsPerBar(cur.chart);
+      const pasada = (tm: number, donde: number, k: number) => {
+        if (gen !== this.gen) return;
+        const p = f.pasadas[k];
+        if (!p) {
+          const dura = segundosAcorde(bpbF, pulso);
+          this.acordeFinal(f.acorde, tm, dura, cur, state);
+          cerrar(donde + dura + 0.3);
+          return;
+        }
+        const pulsos = p.hasta * bpbF;
+        const frena = f.frena && k === f.pasadas.length - 1;
+        this.scheduleChorus({ ...seco(cur), chart: p.chart, tempo }, tm, chorus - 1, state, { parte: 'final', hasta: p.hasta, frena });
+        const sigue = donde + (frena ? segundosFrenando(pulsos, pulsos, pulso) : pulsos * pulso);
+        this.repeatId = t.scheduleOnce((x) => pasada(x, sigue, k + 1), sigue);
+      };
+      pasada(time, at, 0);
+    };
     const runChorus = (time: number, at: number) => {
       if (gen !== this.gen) return;
       if (this.pendingChart) {
@@ -1022,6 +1076,7 @@ export class JazzEngine {
         this.pendingChart = null;
       }
       // cada vuelta usa su tempo; el reloj del Transport no cambia (sigue marcando segundos reales), así que no se desfasa nada
+      if (this.finalPedido && chorus > 0) return runFinal(time, at, tempoOf(chorus - 1));
       const tc = tempoOf(chorus);
       this.chorusStarts.push({ chorus, time, tempo: tc });
       if (this.chorusStarts.length > 64) this.chorusStarts.shift();
@@ -1030,15 +1085,13 @@ export class JazzEngine {
       const next = at + cur.chart.bars * beatsPerBar(cur.chart) * (60 / tc);
       if (cur.choruses && chorus >= cur.choruses) {
         // el último coro termina en `next`: un instante después (para que no se corte la última nota) se detiene solo
-        this.repeatId = t.scheduleOnce((tm) => draw.schedule(() => {
-          if (gen !== this.gen) return;
-          this.stop();
-          cur.onEnd?.();
-        }, tm), next + 0.3);
+        if (cur.final || this.finalPedido) this.repeatId = t.scheduleOnce((tm) => gen === this.gen && runFinal(tm, next, tc), next);
+        else cerrar(next + 0.3);
         return;
       }
       this.repeatId = t.scheduleOnce((tm) => runChorus(tm, next), next);
     };
+    if (intro) t.scheduleOnce((tm) => gen === this.gen && this.scheduleChorus({ ...seco(opts), chart: intro }, tm, 0, state, { parte: 'intro' }), introEn);
     this.repeatId = t.scheduleOnce((tm) => runChorus(tm, offset), offset);
     t.start('+0.05');
     this.playing = true;
@@ -1049,7 +1102,26 @@ export class JazzEngine {
   /** Publica (o quita) el estado para la barra flotante: sólo lo que se inició con nombre. */
   private avisarSonando() {
     const o = this.lastOpts;
-    setSonando(this.playing && this.bg && o?.label ? { label: o.label, href: o.href, paused: this.paused } : null);
+    setSonando(this.playing && this.bg && o?.label ? { label: o.label, href: o.href, paused: this.paused, final: this.finalPedido || this.finalDesde !== null } : null);
+  }
+
+  /** Pide (o cancela) terminar con un final al cerrar la vuelta que suena. */
+  pedirFinal() {
+    if (!this.playing || this.finalDesde !== null) return;
+    this.finalPedido = !this.finalPedido;
+    this.avisarSonando();
+  }
+
+  /** El acorde de reposo: bajo, piano y platillo, sostenidos. */
+  private acordeFinal(c: Chord, time: number, dura: number, o: PlayOptions, st: RunState) {
+    const inst = this.inst!;
+    if (o.mix.metronome) return inst.drumHit('chick', time, 0.9);
+    if (o.mix.bass) inst.bass.triggerAttackRelease(midiToFreq(33 + mod(pc(c.root) - 9, 12)), dura * 0.95, time, 0.75);
+    if (o.mix.piano) inst.piano.triggerAttackRelease(buildVoicing(c, st.comp.voicing, 52, 64).map(midiToFreq), dura * 0.95, time + 0.01, 0.55);
+    if (o.mix.drums) {
+      inst.drumHit('ride', time, 0.8);
+      inst.drumHit('kick', time, 0.4);
+    }
   }
 
   /** Pone en pausa: se quedan quietos el reloj y las notas; `resume` sigue donde estaba. */
@@ -1098,7 +1170,11 @@ export class JazzEngine {
   /** Vuelve a arrancar con nuevas opciones (p. ej. tempo) si está sonando. */
   async update(opts: PlayOptions) {
     this.dbg(`update() playing=${this.playing}`);
-    if (this.playing) await this.play({ ...opts, countIn: false });
+    if (this.playing) {
+      const pedido = this.finalPedido;
+      await this.play({ ...opts, countIn: false, intro: false });
+      if (pedido && this.playing) this.pedirFinal();
+    }
     else this.lastOpts = opts;
   }
 
@@ -1120,6 +1196,8 @@ export class JazzEngine {
     if (this.playing) this.listeners.forEach((l) => l({ owner: this.lastOpts?.owner, chorus: -1, bar: -1, chordIndex: -1, beat: -1, countIn: false }));
     this.playing = false;
     this.paused = false;
+    this.finalPedido = false;
+    this.finalDesde = null;
     this.bg = false;
     this.avisarSonando();
   }
@@ -1142,6 +1220,7 @@ export class JazzEngine {
       ts && ts.contextTime !== undefined && ts.performanceTime !== undefined && ts.performanceTime > 0
         ? ts.contextTime + (perfMs - ts.performanceTime) / 1000
         : raw.currentTime - (performance.now() - perfMs) / 1000;
+    if (this.finalDesde !== null && ctxTime >= this.finalDesde - 0.05) return null;
     const start = [...this.chorusStarts].reverse().find((c) => c.time <= ctxTime + 0.05);
     if (!start) return null;
     const tempo = start.tempo;
@@ -1434,9 +1513,22 @@ export class JazzEngine {
    * Agenda un chorus. Los golpes salen de patterns.ts (datos puros); acá se les aplica el swing, una
    * humanización mínima de tiempo y se pasan al Transport en orden (se cancelan con stop()).
    */
-  private scheduleChorus(opts: PlayOptions, time: number, chorus: number, st: RunState) {
+  private scheduleChorus(opts: PlayOptions, time: number, chorus: number, st: RunState, x: { parte?: 'intro' | 'final'; /** Compases que suenan. */ hasta?: number; frena?: boolean } = {}) {
     const queue: { time: number; call: (t: number) => void }[] = [];
     const defer = (at: number, call: (t: number) => void) => queue.push({ time: at, call });
+    /** ¿La banda suena en esta corchea? (se calla en los silencios y después de `hasta`). */
+    const suena = (e: number) => {
+      const b = Math.max(0, Math.floor(e / barLen(opts.chart)));
+      return (x.hasta === undefined || b < x.hasta) && !opts.silencio?.(chorus, b);
+    };
+    /** Corcheas que puede durar lo que empieza en `e` sin meterse en un compás callado. */
+    const dura = (e: number, d: number) => {
+      const largo = barLen(opts.chart);
+      for (let b = Math.floor(e / largo) + 1; b * largo < e + d; b++) if (!suena(b * largo)) return b * largo - e;
+      return d;
+    };
+    const avisar = (p: Position) =>
+      this.emit(x.parte === 'intro' ? { ...p, chorus: -1, bar: -1, chordIndex: -1, countIn: true, parte: 'intro' } : x.parte ? { ...p, bar: -1, chordIndex: -1, parte: x.parte } : p);
     const inst = this.inst!;
     const gen = this.gen;
     const beat = 60 / opts.tempo;
@@ -1446,7 +1538,9 @@ export class JazzEngine {
     const total = opts.chart.bars * bl;
     const swing = this.swingOf(opts);
     /** corchea (posición absoluta en el chorus) → segundos: con swing en 4/4 y 3/4; en 6/8 las tres corcheas del pulso van iguales */
-    const at = (e: number) => (pulse === 3 ? time + (e / 3) * beat : time + (Math.floor(e / 2) + (mod(e, 2) === 1 ? swing : 0)) * beat);
+    const enPulsos = (e: number) => (pulse === 3 ? e / 3 : Math.floor(e / 2) + (mod(e, 2) === 1 ? swing : 0));
+    const pulsosFinal = (x.hasta ?? opts.chart.bars) * bpb;
+    const at = (e: number) => time + (x.frena ? segundosFrenando(enPulsos(e), pulsosFinal, beat) : enPulsos(e) * beat);
     const r = st.rng;
     const jit = (a: number, b: number) => a + r() * (b - a);
     const feel = feelOf(opts.style, opts.tempo);
@@ -1456,15 +1550,15 @@ export class JazzEngine {
     // posición para la UI
     const ui = (fn: () => void, t: number) => Tone.getDraw().schedule(() => gen === this.gen && fn(), t);
     chords.forEach((cc, i) => {
-      defer(at(cc.start), (t) => ui(() => this.emit({ chorus, bar: cc.bar, chordIndex: i, beat: (cc.start % bl) / pulse, countIn: false, tempo: opts.tempo }), t));
+      if (x.hasta === undefined || cc.bar < x.hasta) defer(at(cc.start), (t) => ui(() => avisar({ chorus, bar: cc.bar, chordIndex: i, beat: (cc.start % bl) / pulse, countIn: false, tempo: opts.tempo }), t));
     });
-    for (let b = 0; b < opts.chart.bars; b++) {
+    for (let b = 0; b < (x.hasta ?? opts.chart.bars); b++) {
       for (let k = 1; k < bpb; k++) {
         const e = b * bl + k * pulse;
         defer(at(e), (t) =>
           ui(() => {
             const ci = chords.findIndex((c) => e >= c.start && e < c.start + c.dur);
-            this.emit({ chorus, bar: b, chordIndex: ci, beat: k, countIn: false, tempo: opts.tempo });
+            avisar({ chorus, bar: b, chordIndex: ci, beat: k, countIn: false, tempo: opts.tempo });
           }, t),
         );
       }
@@ -1473,7 +1567,7 @@ export class JazzEngine {
     if (mix.metronome) {
       // el pedal en los contratiempos: 2 y 4 en 4/4, 2 y 3 en 3/4 y el segundo pulso en 6/8
       const clicks = bpb === 4 ? [1, 3] : bpb === 3 ? [1, 2] : [1];
-      for (let b = 0; b < opts.chart.bars; b++) for (const k of clicks) defer(at(b * bl + k * pulse), (t) => inst.drumHit('chick', t, 0.9));
+      for (let b = 0; b < opts.chart.bars; b++) for (const k of clicks) if (suena(b * bl)) defer(at(b * bl + k * pulse), (t) => inst.drumHit('chick', t, 0.9));
     } else {
       inst.setDrumKit(usaEscobillas(opts.style) ? 'escobillas' : this.drumKit); // la balada con escobillas fuerza el kit de escobillas
       if (mix.drums) {
@@ -1482,6 +1576,7 @@ export class JazzEngine {
           ride: [-0.004, 0.004], chick: [-0.003, 0.005], hatc: [-0.003, 0.005], kick: [-0.003, 0.003], ghost: [0, 0.01], snare: [0, 0.01], stick: [0, 0.006],
         };
         for (const h of drumLine(opts.chart, opts.style, r, chorus)) {
+          if (!suena(h.e)) continue;
           const [a, b] = lag[h.voice];
           defer(at(h.e) + feel.drums + jit(a, b) * feel.k, (t) => inst.drumHit(h.voice, t, h.vel));
         }
@@ -1490,15 +1585,17 @@ export class JazzEngine {
         const { hits, last } = bassLine(opts.chart, opts.style, r, st.bassPrev);
         st.bassPrev = last;
         for (const h of hits) {
+          if (!suena(h.e)) continue;
           const t0 = at(h.e);
-          const dur = Math.max(0.06, (at(h.e + h.dur) - t0) * jit(0.84, 0.98)); // notas de largo desigual, no todas pegadas
+          const dur = Math.max(0.06, (at(h.e + dura(h.e, h.dur)) - t0) * jit(0.84, 0.98)); // notas de largo desigual, no todas pegadas
           defer(t0 + feel.bass + jit(-0.006, 0.004) * feel.k, (t) => inst.bass.triggerAttackRelease(midiToFreq(h.midi), dur, t, h.vel));
         }
       }
       if (mix.piano) {
         for (const h of compLine(opts.chart, opts.style, r, chorus, st.comp)) {
+          if (!suena(h.e)) continue;
           const t0 = at(h.e);
-          const dur = Math.max(0.12, (at(h.e + h.dur) - t0) * 0.98);
+          const dur = Math.max(0.12, (at(h.e + dura(h.e, h.dur)) - t0) * 0.98);
           const freqs = h.midis.map(midiToFreq);
           defer(t0 + feel.piano + jit(-0.008, 0.012) * feel.k, (t) => inst.piano.triggerAttackRelease(freqs, dur, t, h.vel));
         }
@@ -1511,7 +1608,7 @@ export class JazzEngine {
       for (const n of melodia) {
         if (!n.pitch) continue;
         const noteIdx = idx++;
-        if (n.start >= total) continue;
+        if (n.start >= total || !suena(n.start)) continue;
         const start = at(n.start);
         const end = at(n.start + n.dur);
         defer(start, (t) => {
@@ -1541,7 +1638,7 @@ export class JazzEngine {
 }
 
 export const engine = new JazzEngine();
-registerAcciones({ pause: () => engine.pause(), resume: () => void engine.resume(), stop: () => engine.halt() });
+registerAcciones({ final: () => engine.pedirFinal(), pause: () => engine.pause(), resume: () => void engine.resume(), stop: () => engine.halt() });
 // al cambiar de pantalla se corta todo, salvo un play-along con nombre (suena de fondo y se maneja desde la barra flotante)
 registerStop(() => {
   engine.stopLocal();

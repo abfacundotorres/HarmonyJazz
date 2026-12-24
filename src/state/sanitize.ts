@@ -9,6 +9,7 @@ import { FOCI } from '../content/focus';
 import { cleanCustom } from '../audio/metroVoices';
 import { cleanMixer } from '../audio/mixer';
 import { isMemoriaModo } from '../content/memoria';
+import { MAX_FRASES_TEMA } from '../content/frasesTema';
 import { CONCIERTO_VACIO, MAX_TEMAS_CONCIERTO, PAUSAS, type TemaConcierto, VUELTAS_INICIAL, VUELTAS_TEMA } from '../content/concierto';
 import { BPM } from '../content/repertorio';
 import { LARGOS_SESION, MAX_TEMAS_META, MAX_TEXTO_VERSION, MAX_VERSIONES, SEMANAS } from '../content/meta';
@@ -278,6 +279,21 @@ export const sanitizeRepertorio: Sanitizer = (raw) => {
   return out;
 };
 
+/** Play-along: intro y final. */
+export const sanitizeArreglo: Sanitizer = (raw) => (isObj(raw) ? { ...(raw.intro === true ? { intro: true } : {}), ...(raw.final === true ? { final: true } : {}) } : null);
+
+/** Las frases elegidas para cada tema (ids). */
+export const sanitizeFrasesTema: Sanitizer = (raw) => {
+  if (!isObj(raw)) return null;
+  const out: Record<string, string[]> = {};
+  for (const [id, l] of Object.entries(raw).slice(0, 500)) {
+    if (id.length > 80 || !Array.isArray(l)) continue;
+    const ids = [...new Set(l.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 80))].slice(0, MAX_FRASES_TEMA);
+    if (ids.length) out[id] = ids;
+  }
+  return out;
+};
+
 /** Modo concierto: lista de temas (sin repetir), pausa, si graba y el último. */
 export const sanitizeConcierto: Sanitizer = (raw) => {
   if (!isObj(raw)) return null;
@@ -292,7 +308,7 @@ export const sanitizeConcierto: Sanitizer = (raw) => {
   const u = isObj(raw.ultimo) ? [num(raw.ultimo.d, 0, 100000), num(raw.ultimo.n, 0, MAX_TEMAS_CONCIERTO), num(raw.ultimo.c, 0, MAX_TEMAS_CONCIERTO)] : [];
   const [d, n, c] = u;
   return {
-    temas: [...temas.values()], pausa: PAUSAS.find((p) => p === raw.pausa) ?? CONCIERTO_VACIO.pausa, grabar: raw.grabar !== false,
+    temas: [...temas.values()], pausa: PAUSAS.find((p) => p === raw.pausa) ?? CONCIERTO_VACIO.pausa, grabar: raw.grabar !== false, ...(raw.arreglo === false ? { arreglo: false } : {}), ...(raw.silencios === true ? { silencios: true } : {}), ...(raw.otroTono === true ? { otroTono: true } : {}),
     ...(d !== undefined && n !== undefined && c !== undefined ? { ultimo: { d, n, c } } : {}),
   };
 };
@@ -414,6 +430,8 @@ export const SANITIZERS: Record<string, Sanitizer> = {
   meta: sanitizeMeta,
   tomas: sanitizeTomas,
   concierto: sanitizeConcierto,
+  arreglo: sanitizeArreglo,
+  frasestema: sanitizeFrasesTema,
   solos: sanitizeSolos,
 };
 

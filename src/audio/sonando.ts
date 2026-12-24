@@ -8,12 +8,16 @@ export interface Sonando {
   /** Dirección para volver a la pantalla del tema (si se puede reconstruir). */
   href?: string;
   paused: boolean;
+  /** Ya se pidió (o está sonando) el final. */
+  final?: boolean;
 }
 
 export interface Acciones {
   pause: () => void;
   resume: () => void;
   stop: () => void;
+  /** Terminar con un final al cerrar la vuelta (tocarlo de nuevo lo cancela). */
+  final: () => void;
 }
 
 let cur: Sonando | null = null;
@@ -26,7 +30,7 @@ export const subscribeSonando = (f: () => void) => {
   return () => void subs.delete(f);
 };
 export const setSonando = (s: Sonando | null) => {
-  if (s === cur || (s && cur && s.label === cur.label && s.href === cur.href && s.paused === cur.paused)) return;
+  if (s === cur || (s && cur && s.label === cur.label && s.href === cur.href && s.paused === cur.paused && s.final === cur.final)) return;
   cur = s;
   subs.forEach((f) => f());
 };

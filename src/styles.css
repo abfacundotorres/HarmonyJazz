@@ -1592,3 +1592,19 @@ ul.concierto-lista { list-style: none; padding: 0; }
 .escenario-dato { font-size: 1.3rem; }
 .escenario-cuenta { font-size: 4rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .escenario-parte { font-size: 2rem; font-weight: 700; }
+.frases-tema { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 12px; }
+.frases-tema li { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.frases-tema summary { cursor: pointer; min-height: 44px; align-content: center; }
+.frases-tema p button { margin: 4px 4px 0 0; }
+.avisos-dias { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.avisos-dias button { padding-left: 0; padding-right: 0; }
+.meta input[type="time"] { min-height: 44px; padding: 0 8px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; }
+.atril-bar > button { flex: none; min-height: 44px; }
+/* con «Fin» a la vista, en el celular el modo de memoria queda en su ícono para que la barra entre en una fila */
+@media (max-width: 480px) {
+  .con-fin { gap: 6px; }
+  .con-fin .memo-txt { display: none; }
+  .con-fin .atril-ctl { gap: 5px; }
+  .con-fin > button:not(.play), .con-fin .atril-ctl button { padding-left: .35em; padding-right: .35em; min-width: 2.2em; }
+}
+@media (max-width: 340px) { .con-fin, .con-fin .atril-ctl { gap: 3px; } .con-fin .atril-ctl button, .con-fin > button:not(.play) { min-width: 0; } }

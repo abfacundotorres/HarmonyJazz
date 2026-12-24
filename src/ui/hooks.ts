@@ -51,6 +51,8 @@ export interface TemaEstudio {
 export const useTemaEstudio = () => usePersistent<TemaEstudio>('temaestudio', {});
 /** Días de la primera toma y de la de ahora de cada tema. */
 export const useTomas = () => usePersistent<Tomas>('tomas', {});
+/** Play-along: si arranca con intro y si las tomas terminan con un final. */
+export const useArreglo = () => usePersistent<{ intro?: boolean; final?: boolean }>('arreglo', {});
 /** Modo concierto: la última lista, la pausa entre temas y cómo salió el último. */
 export const useConcierto = () => usePersistent<Concierto>('concierto', CONCIERTO_VACIO);
 /** Mi meta: los temas para saber de memoria y sus repasos en frío (vacío si no hay ninguna). */
