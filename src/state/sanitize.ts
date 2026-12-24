@@ -9,6 +9,10 @@ import { FOCI } from '../content/focus';
 import { cleanCustom } from '../audio/metroVoices';
 import { cleanMixer } from '../audio/mixer';
 import { isMemoriaModo } from '../content/memoria';
+import type { Item } from '../content/meta';
+import { PASOS } from '../content/repertorio';
+import { MAX_CAIDAS } from '../content/partes';
+import { MAX_ITEMS_SESION } from '../content/sesion';
 import { MAX_FRASES_TEMA } from '../content/frasesTema';
 import { CONCIERTO_VACIO, MAX_TEMAS_CONCIERTO, PAUSAS, type TemaConcierto, VUELTAS_INICIAL, VUELTAS_TEMA } from '../content/concierto';
 import { BPM } from '../content/repertorio';
@@ -279,6 +283,43 @@ export const sanitizeRepertorio: Sanitizer = (raw) => {
   return out;
 };
 
+const TIPOS_ITEM: ReadonlySet<string> = new Set<Item['tipo']>(['forma', 'concierto', 'escuchar', 'primera', 'mental', 'oido', 'calentar', 'frio', 'cargar', 'flojos', 'paso', 'solo', 'set', 'grabar']);
+/** La sesión guiada: si algo no cierra, se descarta entera (se arma otra con un toque). */
+export const sanitizeSesion: Sanitizer = (raw) => {
+  const s = isObj(raw) ? raw.sesion : undefined;
+  if (!isObj(s) || !Array.isArray(s.items)) return {};
+  const dia = num(s.dia, 0, 100000);
+  const t = num(s.t, 0, 1e14);
+  const largo = LARGOS_SESION.find((l) => l === s.largo);
+  const texto = (x: unknown, max: number) => (typeof x === 'string' && x && x.length <= max ? x : undefined);
+  const items = s.items.slice(0, MAX_ITEMS_SESION).map((x): Item | null => {
+    if (!isObj(x) || typeof x.tipo !== 'string' || !TIPOS_ITEM.has(x.tipo)) return null;
+    const titulo = texto(x.titulo, 300);
+    const que = texto(x.que, 1500);
+    if (!titulo || !que) return null;
+    const href = texto(x.href, 2000);
+    const actual = texto(x.actual, 80);
+    const tema = texto(x.tema, 80);
+    const paso = typeof x.paso === 'number' && PASOS[x.paso] ? x.paso : undefined;
+    return { tipo: x.tipo as Item['tipo'], titulo, que, ...(href?.startsWith('#/') ? { href } : {}), ...(actual ? { actual } : {}), ...(tema ? { tema } : {}), ...(paso !== undefined ? { paso } : {}) };
+  });
+  const i = num(s.i, 0, items.length);
+  if (dia === undefined || t === undefined || i === undefined || !largo || !items.length || items.includes(null)) return {};
+  return { sesion: { dia: Math.floor(dia), t, items, i: Math.floor(i), largo, ...(s.pausa === true ? { pausa: true } : {}) } };
+};
+
+/** Compases donde hubo que mirar la grilla, por tema. */
+export const sanitizeCaidas: Sanitizer = (raw) => {
+  if (!isObj(raw)) return null;
+  const out: Record<string, number[]> = {};
+  for (const [id, l] of Object.entries(raw).slice(0, 500)) {
+    if (id.length > 80 || !Array.isArray(l)) continue;
+    const c = l.filter((x): x is number => Number.isInteger(x) && x >= 0 && x < 2000).slice(-MAX_CAIDAS);
+    if (c.length) out[id] = c;
+  }
+  return out;
+};
+
 /** Play-along: intro y final. */
 export const sanitizeArreglo: Sanitizer = (raw) => (isObj(raw) ? { ...(raw.intro === true ? { intro: true } : {}), ...(raw.final === true ? { final: true } : {}) } : null);
 
@@ -432,6 +473,8 @@ export const SANITIZERS: Record<string, Sanitizer> = {
   concierto: sanitizeConcierto,
   arreglo: sanitizeArreglo,
   frasestema: sanitizeFrasesTema,
+  sesionhoy: sanitizeSesion,
+  caidas: sanitizeCaidas,
   solos: sanitizeSolos,
 };
 

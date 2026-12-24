@@ -32,13 +32,17 @@ import { RetosSolo } from '../components/RetosSolo';
 import { DesviosToma } from '../components/DesviosToma';
 import type { Ataque } from '../../content/desvios';
 import { type LargoSilencio, silencio, silenciosDe } from '../../audio/arreglo';
+import { enfoque, type ParteApp } from '../../content/sesion';
+import { anotarCaida, type Caidas, partesDe } from '../../content/partes';
+import { usePasoActual } from '../sesionGuiada';
+import { MemorizarPartes } from '../components/MemorizarPartes';
 import { FrasesTema } from '../components/FrasesTema';
 import { SeguiLaForma } from '../components/SeguiLaForma';
 import { EntradaFria } from '../components/EntradaFria';
 import { PreguntasAnalisis } from '../components/PreguntasAnalisis';
 import { FormaDoceCard } from '../components/FormaDoceCard';
 import { SustitucionesCard } from '../components/SustitucionesCard';
-import { Plegable } from '../components/Plegable';
+import { Plegable, PlegablesAbiertos } from '../components/Plegable';
 import { PracticaTramos } from '../components/PracticaTramos';
 import { alternarFloja, flojosDentro, sumarFlojos, secciones as seccionesDe, sonados, tramoSiguiente, tramosFlojos } from '../../content/flojos';
 import type { Flojos } from '../../content/flojos';
@@ -78,6 +82,9 @@ interface Take {
   choruses: ChorusTranscription[];
 }
 
+/** Lo que vive dentro de «Estudiar este tema». */
+const EN_ESTUDIO: ReadonlySet<ParteApp> = new Set(['memoria', 'tramos', 'camino', 'partes', 'silencios', 'motivo', 'frases', 'retos', 'guia']);
+
 export function PlayAlong() {
   const { query } = useRoute();
   const [library, setLibrary] = usePersistentLibrary();
@@ -92,6 +99,11 @@ export function PlayAlong() {
   const [temaEstudio, setTemaEstudio] = useTemaEstudio();
   const selected = all.find((p) => p.id === (query.get('p') ?? temaEstudio.id)) ?? PROGRESSIONS[0];
   const esEstudio = temaEstudio.id === selected.id;
+  // en la sesión guiada se ve sólo lo que pide el paso; «Ver todo» trae el resto
+  const paso = usePasoActual();
+  const [verTodo, setVerTodo] = useState(false);
+  const foco = paso && !verTodo ? enfoque(paso) : null;
+  const ve = (p?: ParteApp) => !foco || (!!p && foco.has(p));
 
   const [estudioAbierto, setEstudioAbierto] = useState(query.get('estudio') === '1' || !!query.get('reto'));
   // «Practicarlo» de un reto (?reto=…): abre «Retos de solo» en ese reto
@@ -175,6 +187,7 @@ export function PlayAlong() {
   const grabadoHecho = !!rep[selected.id]?.hechos.includes(PASO_GRABADO);
   // llegar desde Mi repertorio (?toma=1) deja la tarjeta de la toma a la vista
   useEffect(() => {
+    if (paso) return; // en la sesión lo que se usa ya está a la vista
     if (query.get('toma') === '1') document.querySelector('.toma')?.scrollIntoView({ block: 'center' });
     else if (query.get('reto')) document.getElementById('retos-solo')?.scrollIntoView({ block: 'start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -193,6 +206,8 @@ export function PlayAlong() {
   if (memoPedido && temaPedido.current !== selected.id) setMemoPedido(null);
   const memoModo: MemoriaModo = memoPedido ?? memo.modo ?? 'off';
   const [mirar, setMirar] = useState(false);
+  // dónde hizo falta mirar tocando de memoria (compases que suenan): de ahí sale qué parte trabajar
+  const [caidas, setCaidas] = usePersistent<Caidas>('caidas', {});
   const setModo = (m: MemoriaModo) => { setMemoPedido(null); setMemo({ modo: m }); setMirar(false); };
   const { keyLabel, view, iv } = useReading();
   /** Los nombres y notas de las progresiones de la app están en concierto: se muestran en la lectura elegida. Los temas propios no se tocan. */
@@ -209,6 +224,13 @@ export function PlayAlong() {
   const silencios = useMemo(() => (largoSilencio ? silencio(semillaSilencio, playChart.bars, largoSilencio) : undefined), [largoSilencio, semillaSilencio, playChart.bars]);
   const callada = !!silencios && !!mine && !mine.countIn && mine.bar >= 0 && silencios(mine.chorus, mine.bar);
   const nivel = callada ? 'nada' : mirar ? 'todo' : memoriaNivel(memoModo, mine && mine.chorus >= 0 ? mine.chorus : -1);
+  const alternarMirar = () => {
+    if (!mirar && nivel !== 'todo' && mine && !mine.countIn && mine.bar >= 0) {
+      const b = mine.bar + (loopValid ? loopValid[0] : 0);
+      setCaidas((c) => ({ ...c, [selected.id]: anotarCaida(c[selected.id], b) }));
+    }
+    setMirar((v) => !v);
+  };
   const ci = mine && !mine.countIn && !callada ? mine.chordIndex : -1;
   const chord = ci >= 0 ? playChart.chords[ci]?.chord ?? null : null;
   const next = ci >= 0 ? playChart.chords[(ci + 1) % playChart.chords.length]?.chord ?? null : null;
@@ -227,6 +249,11 @@ export function PlayAlong() {
   const flojosSet = useMemo(() => new Set(flojosTema), [flojosTema]);
   const tramos = useMemo(() => tramosFlojos(flojosTema), [flojosTema]);
   const secciones = useMemo(() => seccionesDe(layout), [layout]);
+  const partes = useMemo(() => partesDe(chart.bars, orden || !layout ? layout : null, orden), [chart.bars, layout, orden]);
+  const caidasTema = useMemo(
+    () => [...(caidas[selected.id] ?? []).filter((c) => c < chart.bars), ...Array.from({ length: chart.bars }, (_, b) => b).filter((b) => flojosSet.has(orden ? orden[b] : b))],
+    [caidas, selected.id, chart.bars, flojosSet, orden],
+  );
   useEffect(() => {
     setMarcando(false);
     setTramoFloja(null);
@@ -372,6 +399,7 @@ export function PlayAlong() {
   const setQuery = (p: string, k?: string | null) => {
     const q = new URLSearchParams({ p });
     if (k) q.set('k', k);
+    if (paso) q.set('paso', query.get('paso')!);
     navigate(`/playalong?${q}`);
   };
   const changeKey = (k: string) => setQuery(selected.id, k);
@@ -413,9 +441,9 @@ export function PlayAlong() {
     <div className="page playalong">
       <section className="card">
         <header>
-          <h2>Play-along</h2>
-          <a className="button" href="#/repertorio?cargar=1">＋ Cargar un tema</a>
-          <select
+          <h2>{foco ? loc(selected, selected.name) : 'Play-along'}</h2>
+          {!foco && <a className="button" href="#/repertorio?cargar=1">＋ Cargar un tema</a>}
+          {!foco && <select
             value={selected.id}
             onChange={(e) => {
               const p = all.find((x) => x.id === e.target.value);
@@ -438,9 +466,9 @@ export function PlayAlong() {
                 </optgroup>
               ) : null;
             })}
-          </select>
+          </select>}
         </header>
-        <p className="muted">{loc(selected, selected.notes)}</p>
+        {!foco && <p className="muted">{loc(selected, selected.notes)}</p>}
         {selected.category === 'Dominio público' && (
           <p>
             <button onClick={() => copiarAMisTemas(selected)}>Copiar a Mis temas</button>
@@ -448,7 +476,7 @@ export function PlayAlong() {
           </p>
         )}
 
-        {showKeys ? (
+        {foco ? null : showKeys ? (
           <>
             <KeySelect value={key} onChange={changeKey} minor={base.mode === 'minor'} />
             <p className="muted small">
@@ -505,14 +533,15 @@ export function PlayAlong() {
         {selected.listen && <p className="muted small">Escuchá: {selected.listen.join(' · ')}</p>}
         <div className="acciones">
           <button onClick={() => setAtril(true)}>Modo atril (pantalla grande)</button>
-          <ImprimirBoton texto="Imprimir la grilla / PDF" />
-          <button className={esEstudio ? 'on' : ''} aria-pressed={esEstudio} onClick={() => setTemaEstudio((t) => (esEstudio ? { patron: t.patron } : { ...t, id: selected.id }))}>
+          {!foco && <ImprimirBoton texto="Imprimir la grilla / PDF" />}
+          {!foco && <button className={esEstudio ? 'on' : ''} aria-pressed={esEstudio} onClick={() => setTemaEstudio((t) => (esEstudio ? { patron: t.patron } : { ...t, id: selected.id }))}>
             {esEstudio ? 'Es tu tema en estudio · dejar de estudiarlo' : 'Estudiar este tema ahora'}
-          </button>
+          </button>}
+          {paso && <button aria-pressed={verTodo} onClick={() => setVerTodo((v) => !v)}>{verTodo ? 'Ver sólo este paso' : 'Ver todo el Play-along'}</button>}
         </div>
       </section>
 
-      {selected.category === 'Mis temas' && (() => {
+      {ve('melodia') && selected.category === 'Mis temas' && (() => {
         const tune = tunes.find((t) => t.id === selected.id);
         return tune ? <MelodyPanel tune={tune} onSave={(m) => setLibrary({ tunes: tunes.map((t) => (t.id === tune.id ? { ...t, melody: m } : t)) })} /> : null;
       })()}
@@ -535,7 +564,7 @@ export function PlayAlong() {
           memoryMode={memoModo}
           onMemoryMode={() => setModo(siguienteModo(memoModo))}
           peek={mirar}
-          onPeek={() => setMirar((v) => !v)}
+          onPeek={alternarMirar}
           transpose={showKeys ? { kind: 'key', value: key, minor: base.mode === 'minor', onChange: changeKey } : { kind: 'shift', shift, onShift: (d) => setShift((s) => s + d), onReset: () => setShift(0) }}
           consigna={callada ? 'La banda se calló: seguí vos' : mine?.parte === 'final' ? 'Final: quedate con la banda' : tomaActiva ? consignaToma(corosToma, mine ? (mine.countIn ? -1 : mine.chorus) : -1) : turnoCuatros ? TEXTO_TURNO[turnoCuatros] : null}
           keyValue={baseKey ? key : null}
@@ -545,6 +574,8 @@ export function PlayAlong() {
         />
       )}
 
+      {/* escondido y no sacado: la toma completa usa este micrófono */}
+      <div hidden={!ve('mic')}>
       <div className="grid2">
         {nivel === 'todo' ? (
           <CurrentChord chord={chord} next={next} />
@@ -576,6 +607,7 @@ export function PlayAlong() {
           recorder={{ recording, toggle: toggleRecording, onEvent, count, onAudio: setTakeAudio }}
         />
       </div>
+      </div>
 
       {recording && !engine.playing && (
         <p className="card muted">Grabando: dale play al acompañamiento y tocá. Las notas se ubican en la forma según el tiempo del play-along.</p>
@@ -603,24 +635,25 @@ export function PlayAlong() {
         />
       )}
 
-      <details className="card estudio-tema" open={estudioAbierto} onToggle={(e) => e.target === e.currentTarget && setEstudioAbierto((e.target as HTMLDetailsElement).open)}>
+      {(!foco || [...foco].some((p) => EN_ESTUDIO.has(p))) && <PlegablesAbiertos.Provider value={!!foco && !foco.has('motivo')}>
+      <details className="card estudio-tema" open={foco ? true : estudioAbierto} onToggle={(e) => e.target === e.currentTarget && setEstudioAbierto((e.target as HTMLDetailsElement).open)}>
         <summary>
           <h3>
             📖 Estudiar este tema
             {memoModo !== 'off' && <span className="muted small"> · de memoria: {MEMORIA_MODOS.find((m) => m.id === memoModo)?.label}</span>}
           </h3>
         </summary>
-        <div className="memoria" role="group" aria-label="Modo de memoria">
+        {ve('memoria') && <div className="memoria" role="group" aria-label="Modo de memoria">
           <span className="muted small">De memoria</span>
           <div className="seg">
             {MEMORIA_MODOS.map((m) => (
               <button key={m.id} className={memoModo === m.id ? 'on' : ''} aria-pressed={memoModo === m.id} onClick={() => setModo(m.id)}>{m.label}</button>
             ))}
           </div>
-          {memoModo !== 'off' && <button className={mirar ? 'on' : ''} aria-pressed={mirar} onClick={() => setMirar((v) => !v)}>Mirar</button>}
-        </div>
-        {memoModo !== 'off' && <p className="muted small">{MEMORIA_MODOS.find((m) => m.id === memoModo)?.texto}</p>}
-        <PracticaTramos
+          {memoModo !== 'off' && <button className={mirar ? 'on' : ''} aria-pressed={mirar} onClick={alternarMirar}>Mirar</button>}
+        </div>}
+        {ve('memoria') && memoModo !== 'off' && <p className="muted small">{MEMORIA_MODOS.find((m) => m.id === memoModo)?.texto}</p>}
+        {ve('tramos') && <PracticaTramos
           secciones={secciones}
           loop={loopValid}
           onSeccion={(s) => { setTramoFloja(null); loopDe(s.desde, s.hasta); }}
@@ -642,19 +675,35 @@ export function PlayAlong() {
             setTramoFloja(null);
           }}
           tramoActual={tramoFloja}
-        />
-        <CaminoAcumulativo
+        />}
+        {ve('camino') && <CaminoAcumulativo
           compases={chart.bars}
           partes={secciones.map((x) => x.desde)}
           loop={loopValid}
           vuelta={mine && !mine.countIn ? mine.chorus : -1}
           onTramo={(t) => { setTramoFloja(null); loopDe(t[0], t[1]); }}
           onSalir={() => { setLoop(null); setPending(null); }}
-        />
-        <SeguiLaForma largo={largoSilencio} onLargo={setLargoSilencio} corta={silenciosDe(1, 1, playChart.bars, largoSilencio ?? '2').length === 0} />
-        <EntradaFria compases={chart.bars} partes={secciones.map((x) => x.desde)} onEntrada={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
-        <PreguntasAnalisis chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} onLoop={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />
-        <MotivoDesarrollo
+        />}
+        {ve('partes') && (
+          <MemorizarPartes
+            key={`partes-${selected.id}`}
+            partes={partes}
+            caidas={caidasTema}
+            vuelta={mine && !mine.countIn ? mine.chorus : -1}
+            onPaso={(p) => { setTramoFloja(null); setPending(null); setMirar(false); setMemoPedido(p.memo); setLoop(p.tramo[0] === 0 && p.tramo[1] === chart.bars - 1 ? null : p.tramo); }}
+            onSalir={() => { setLoop(null); setPending(null); setMemoPedido(null); }}
+            onSalio={(p) => {
+              const fuera = (b: number) => b < p.desde || b > p.hasta;
+              setCaidas((c) => ({ ...c, [selected.id]: (c[selected.id] ?? []).filter(fuera) }));
+              const escritos = new Set(Array.from({ length: p.hasta - p.desde + 1 }, (_, k) => (orden ? orden[p.desde + k] : p.desde + k)));
+              setFlojosTodos((f) => ({ ...f, [selected.id]: (f[selected.id] ?? []).filter((x) => !escritos.has(x)) }));
+            }}
+          />
+        )}
+        {ve('silencios') && <SeguiLaForma largo={largoSilencio} onLargo={setLargoSilencio} corta={silenciosDe(1, 1, playChart.bars, largoSilencio ?? '2').length === 0} />}
+        {ve() && <EntradaFria compases={chart.bars} partes={secciones.map((x) => x.desde)} onEntrada={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />}
+        {ve() && <PreguntasAnalisis chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} onLoop={(d, h) => { setTramoFloja(null); loopDe(d, h); }} />}
+        {ve('motivo') && <MotivoDesarrollo
           chart={chart}
           keyValue={baseKey ? key : null}
           minor={base.mode === 'minor'}
@@ -669,10 +718,10 @@ export function PlayAlong() {
                 }
               : undefined
           }
-          toma={tomaTema} sonando={melodiaApp?.quien === 'motivo'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'motivo', notas: n } : null); }} />
-        <FrasesTema key={`frases-${selected.id}`} id={selected.id} chart={chart} orden={orden} sonando={melodiaApp?.quien === 'frases'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'frases', notas: n } : null); }} onLoop={(a, b) => { setLoop([a, b]); setPending(null); }} />
-        <CuatrosAlternados chart={chart} turno={turnoCuatros} toma={tomaTema} sonando={melodiaApp?.quien === 'cuatros'} enLoop={!!loopValid} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'cuatros', cuatros: n } : null); }} />
-        <RetosSolo
+          toma={tomaTema} sonando={melodiaApp?.quien === 'motivo'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'motivo', notas: n } : null); }} />}
+        {ve('frases') && <FrasesTema key={`frases-${selected.id}`} id={selected.id} chart={chart} tempo={base.tempo} orden={orden} sonando={melodiaApp?.quien === 'frases'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'frases', notas: n } : null); }} onLoop={(a, b) => { setLoop([a, b]); setPending(null); }} />}
+        {ve() && <CuatrosAlternados chart={chart} turno={turnoCuatros} toma={tomaTema} sonando={melodiaApp?.quien === 'cuatros'} enLoop={!!loopValid} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'cuatros', cuatros: n } : null); }} />}
+        {ve('retos') && <RetosSolo
           key={selected.id}
           toma={tomaTema}
           inicial={retoPedido.tema === selected.id ? retoPedido.reto : undefined}
@@ -685,19 +734,19 @@ export function PlayAlong() {
                 }
               : undefined
           }
-        />
-        <LineaGuiaTones chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} notaActual={ci >= 0 ? ci + offset : -1} oir={oirGuia} onOir={() => { setMelodiaApp(null); setOirGuia((v) => !v); }} />
-        <FichaAcordes chart={chart} layout={layout} />
-        <EscalaContexto chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} />
-        <TemasParecidos chart={chart} titulo={selected.name} existentes={nombresEnMisTemas} onAgregar={agregarDeColeccion} onTocar={tocarExistente} />
-        <MapaArmonico
+        />}
+        {ve('guia') && <LineaGuiaTones chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} notaActual={ci >= 0 ? ci + offset : -1} oir={oirGuia} onOir={() => { setMelodiaApp(null); setOirGuia((v) => !v); }} />}
+        {ve() && <FichaAcordes chart={chart} layout={layout} />}
+        {ve() && <EscalaContexto chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} />}
+        {ve() && <TemasParecidos chart={chart} titulo={selected.name} existentes={nombresEnMisTemas} onAgregar={agregarDeColeccion} onTocar={tocarExistente} />}
+        {ve() && <MapaArmonico
           chart={chart}
           layout={layout}
           keyValue={baseKey ? key : null}
           minor={base.mode === 'minor'}
           onLoop={(a, b) => { setLoop([a, b]); setPending(null); }}
-        />
-        <QuizAcordes
+        />}
+        {ve() && <QuizAcordes
           chart={chart}
           memoModo={memoModo}
           onOcultar={() => setModo('oculto')}
@@ -705,21 +754,22 @@ export function PlayAlong() {
             const w = orden ? orden[bar] : bar;
             setFlojosTodos((f) => (f[selected.id]?.includes(w) ? f : { ...f, [selected.id]: alternarFloja(f[selected.id], w) }));
           }}
-        />
-        {baseKey && (
+        />}
+        {ve() && baseKey && (
           <Plegable titulo="Probar sustituciones armónicas">
             <SustitucionesCard id={selected.id} chart={base.chart} claveBase={baseKey} clave={key} tempo={tempo} style={base.style} />
           </Plegable>
         )}
-        {baseKey && (
+        {ve() && baseKey && (
           <Plegable titulo="Recorrer las 12 tonalidades de corrido">
             <FormaDoceCard id={selected.id} chart={base.chart} claveBase={baseKey} inicio={key} tempo={tempo} style={base.style} />
           </Plegable>
         )}
-      <CerrarVentana titulo="Estudiar este tema" />
+      {!foco && <CerrarVentana titulo="Estudiar este tema" />}
       </details>
+      </PlegablesAbiertos.Provider>}
 
-      <TomaCompleta
+      {ve('toma') && <TomaCompleta
         activa={tomaActiva}
         coros={corosToma}
         onCoros={setCorosToma}
@@ -727,11 +777,11 @@ export function PlayAlong() {
         compases={playChart.bars}
         pulsosPorCompas={beatsPerBar(playChart)}
         tempo={tempo}
-        abierta={query.get('toma') === '1'}
+        abierta={query.get('toma') === '1' || !!foco}
         mensaje={tomaMsg}
         onEmpezar={() => void empezarToma()}
         onCortar={cortarToma}
-      />
+      />}
     </div>
   );
 }

@@ -15,7 +15,7 @@ export interface AbcOptions {
   barsPerLine?: number;
 }
 
-const ALLOWED = [8, 6, 4, 3, 2, 1];
+const ALLOWED = [8, 6, 4, 3, 2, 1.5, 1, 0.5];
 
 export function abcPitch(p: Pitch, accState: Map<string, number>, keyAcc: number[]): string {
   const k = `${p.letter}${p.octave}`;
@@ -30,7 +30,7 @@ export function abcPitch(p: Pitch, accState: Map<string, number>, keyAcc: number
   return acc + letter;
 }
 
-const durStr = (d: number) => (d === 1 ? '' : String(d));
+const durStr = (d: number) => (d === 1 ? '' : d === 0.5 ? '/2' : d === 1.5 ? '3/2' : String(d));
 
 /** Armadura: alteración de cada letra en la tonalidad mayor dada. */
 export function keySignature(tonic: Note): number[] {
@@ -126,7 +126,7 @@ export function toAbcMap(chart: Chart, notes: MelNote[], opt: AbcOptions): { abc
         body += bar % barsPerLine === 0 ? ' |\n' : ' | ';
       }
       accState = new Map();
-    } else if (pos % (chart.meter ? pl : 4) === 0 || p.dur >= 2 || (idx > 0 && pieces[idx - 1].dur >= 2)) {
+    } else if (pos % (chart.meter ? pl : 4) === 0 || p.dur >= 2 || (idx > 0 && pieces[idx - 1].dur >= 2) || (pos % 2 === 0 && (p.dur < 1 || pieces[idx - 1]?.dur < 1))) {
       body += ' ';
     }
     const ch = chordStarts.get(p.start);

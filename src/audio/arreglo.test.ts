@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chordSymbol } from '../theory/chords';
 import { chartToString, parseChart } from '../theory/chart';
-import { acordeDeReposo, armarFinal, duracionFinal, FRENO, segundosFrenando, silencio, silenciosDe, tramoIntro } from './arreglo';
+import { acordeDeReposo, armarFinal, corcheasAPulsos, duracionFinal, FRENO, segundosFrenando, silencio, silenciosDe, tramoIntro } from './arreglo';
 
 const A = parseChart('Cmaj7 | A7 | Dm7 | G7 | Cmaj7 | A7 | Dm7 G7 | Cmaj7');
 const blues = parseChart('F7 | Bb7 | F7 | F7 | Bb7 | Bb7 | F7 | D7 | Gm7 | C7 | F7 D7 | Gm7 C7');
@@ -63,4 +63,10 @@ describe('silencios de la banda', () => {
     expect(silencio(1, 32, '4', 3)(2, a)).toBe(false);
     expect(silenciosDe(1, 1, 3, '2')).toEqual([]);
   });
+});
+
+it('las corcheas caen donde siempre y las semicorcheas entre medio', () => {
+  expect([0, 1, 2, 3].map((e) => corcheasAPulsos(e, 0.64))).toEqual([0, 0.64, 1, 1.6400000000000001]);
+  expect(corcheasAPulsos(0.5, 0.64)).toBeCloseTo(0.32);
+  expect(corcheasAPulsos(1.5, 0.64)).toBeCloseTo(0.82);
 });

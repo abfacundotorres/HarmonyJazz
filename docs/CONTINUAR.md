@@ -274,3 +274,12 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - `content/avisos.ts`: enlace de Google Calendar o archivo .ics. Nada sale de la app hasta que la persona abre el enlace.
 - Simulacro de jam: `sortearTema` en `content/concierto.ts`; usa las fases del modo concierto y no pisa la lista ni cuenta como miniconcierto.
 - Medido con audio real en Chromium: la banda se calla de verdad y el final termina solo. Sin verificar a oído: si la intro y el final suenan musicales en cada estilo.
+
+## Sesión guiada, frases al doble y memoria por partes
+
+- **Sesión guiada** (`content/sesion.ts`, `ui/sesionGuiada.ts`, `SesionEnCurso.tsx`; clave `sesionhoy`): los ítems de `armarSesion` quedan fijos al empezar y se recorren con «Siguiente». Vale el mismo día, o hasta tres horas después de moverla si cruza la medianoche. Al pasar «Cargar tema» se rearma lo que sigue (`rearmar`).
+- El número de paso va en la dirección (`?paso=N`): `App` remonta la pantalla con esa clave, porque dos pasos del mismo tema comparten el Play-along y sus parámetros se leen al montar. `setQuery` del Play-along lo conserva al cambiar de tonalidad.
+- En un paso, el Play-along muestra sólo lo que dice `enfoque(item)`; «Ver todo el Play-along» trae el resto. El micrófono se esconde con `hidden` en vez de sacarse: la toma completa lo usa. Al sumar una sección nueva al Play-along, envolverla en `ve(...)`.
+- **Frases al doble** (`frasesTema.ts`): si el tema pasa por los mismos acordes en la mitad de compases, la frase entra en semicorcheas. Sólo las que cruzan un cambio y en temas de hasta 140 bpm (criterio propio). La partitura (`abc.ts`) y el motor (`corcheasAPulsos`) aceptan medias corcheas.
+- **Memorizar por partes** (`content/partes.ts`, `MemorizarPartes.tsx`; clave `caidas`): tocar «Mirar» mientras suena y la grilla está tapada anota el compás. Esas marcas y los compases flojos dicen qué parte trabajar: sola con grilla, sola sin grilla, unida a la anterior y el tema entero.
+- Sin verificar: cómo suenan las frases al doble a oído.

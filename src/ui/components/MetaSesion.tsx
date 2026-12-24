@@ -1,16 +1,14 @@
 import { useMemo, useState } from 'react';
-import type { Flojos } from '../../content/flojos';
 import {
-  agregarTemaMeta, agregarVersion, anotarFrio, armarSesion, diaConTema, DIAS_PARA_VOLVER, diasSinSesion, empezar, escuchado, escuchaDe, estadoMeta, faltanParaConcierto, ETAPAS_TEMA, etapaDe, type Item, type LargoSesion, largoSugerido, LARGOS_SESION, MAX_TEMAS_META,
+  agregarTemaMeta, agregarVersion, diaConTema, DIAS_PARA_VOLVER, diasSinSesion, escuchado, escuchaDe, estadoMeta, faltanParaConcierto, ETAPAS_TEMA, etapaDe, type Item, type LargoSesion, largoSugerido, LARGOS_SESION, MAX_TEMAS_META,
   MAX_TEXTO_VERSION, MAX_VERSIONES, type Meta, metaNueva, primeroMeta, quitarTemaMeta, quitarVersion, RITMO_MINIMO, SEMANAS, SEMANAS_POR_TEMA, semanasSugeridas, VERSIONES,
 } from '../../content/meta';
-import { diagnosticar } from '../../content/diagnostico';
 import { TEMAS_ESTUDIO } from '../../content/estudio';
-import { logrado, PASOS, tocado } from '../../content/repertorio';
-import { RETOS } from '../../content/retosSolo';
-import { usePersistent } from '../../state/storage';
+import { PASOS } from '../../content/repertorio';
+import { nuevaSesion, terminada, vigente } from '../../content/sesion';
 import { AvisosCalendario } from './AvisosCalendario';
-import { useMeta, usePersistentLibrary, useRepertorio, useSolos, useTemaEstudio, useTomas } from '../hooks';
+import { useMeta, usePersistentLibrary, useRepertorio } from '../hooks';
+import { useAnotar, useItemsSesion, useMoverSesion, useSesion } from '../sesionGuiada';
 import { userTunes } from '../repertorioTemas';
 
 /** Hoy → Mi meta: se dice cuánto tiempo hay y sale la sesión, sin nada que elegir. Sin meta, ofrece empezar una. */
@@ -33,12 +31,7 @@ export function MetaSesion({ hoy }: { hoy: number }) {
 
 function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Meta) => Meta) => void; dejar: () => void; hoy: number }) {
   const [lib] = usePersistentLibrary();
-  const [rep, setRep] = useRepertorio();
-  const [flojos] = usePersistent<Flojos>('flojos', {});
-  const [, setEstudio] = useTemaEstudio();
-  const [tomas] = useTomas();
-  const [solos] = useSolos();
-  const retoFlojo = useMemo(() => diagnosticar(solos)?.prioridades.find((f) => f.aspecto.reto)?.aspecto.reto, [solos]);
+  const [rep] = useRepertorio();
   const [sinTrompeta, setSinTrompeta] = useState(false);
   // el largo sugerido se fija al abrir: empezar la sesión no tiene que cambiarla
   const [largo, setLargo] = useState<LargoSesion>(() => largoSugerido(meta, hoy));
@@ -46,28 +39,25 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
   const [aviso, setAviso] = useState<string | null>(null);
   const tunes = useMemo(() => userTunes(lib), [lib]);
   const e = useMemo(() => estadoMeta(meta, rep, tunes, hoy), [meta, rep, tunes, hoy]);
-  const items = useMemo(() => armarSesion(meta, { rep, tunes, flojos, hoy, largo, retos: RETOS, tomas, sinTrompeta, retoFlojo }), [meta, rep, tunes, flojos, hoy, largo, tomas, sinTrompeta, retoFlojo]);
+  const items = useItemsSesion(meta, largo, sinTrompeta, hoy);
   const paraConcierto = faltanParaConcierto(meta, e);
   const dia = e.actual ? diaConTema(meta, e.actual.titulo, hoy) : null;
 
-  const abrir = (i: Item) => {
-    setMeta((m) => ({ ...(i.actual ? empezar(m, i.actual, hoy) : m), sesion: hoy }));
-    if (i.actual && i.tema) setEstudio((t) => ({ ...t, id: i.tema }));
-  };
+  const anotar = useAnotar(hoy);
+  const abrir = anotar.abrir;
   const frio = (i: Item, salio: boolean) => {
-    if (!i.tema) return;
-    const n = anotarFrio(meta, i.tema, salio, hoy);
-    setMeta(() => n);
-    setRep((r) => tocado(r, i.tema!, hoy));
-    const dias = n.frio[i.tema].i;
-    setAviso(salio ? `Bien. Volvés a probarlo en ${dias === 1 ? 'un día' : `${dias} días`}.` : 'Es normal, para eso se prueba. Mañana lo intentás de nuevo.');
+    const dias = anotar.frio(i, salio);
+    if (dias !== null) setAviso(salio ? `Bien. Volvés a probarlo en ${dias === 1 ? 'un día' : `${dias} días`}.` : 'Es normal, para eso se prueba. Mañana lo intentás de nuevo.');
   };
   const pasoListo = (i: Item) => {
-    if (!i.tema || i.paso === undefined) return;
-    setRep((r) => logrado(r, i.tema!, i.paso!, hoy));
-    setMeta((m) => ({ ...(i.actual ? empezar(m, i.actual, hoy) : m), sesion: hoy }));
-    setAviso(`«${PASOS[i.paso].titulo}» quedó logrado en Mi repertorio.`);
+    anotar.pasoListo(i);
+    if (i.paso !== undefined) setAviso(`«${PASOS[i.paso].titulo}» quedó logrado en Mi repertorio.`);
   };
+  // la sesión guiada: un botón y se recorre sola
+  const [{ sesion }] = useSesion();
+  const { ir } = useMoverSesion();
+  const guiada = vigente(sesion, hoy, Date.now());
+  const empezarSesion = () => ir(nuevaSesion(items, largo, hoy, Date.now()), 0);
 
   const total = e.temas.length;
   return (
@@ -98,6 +88,13 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
       <p><button className={sinTrompeta ? 'on' : ''} aria-pressed={sinTrompeta} onClick={() => setSinTrompeta((v) => !v)}>Hoy sin trompeta</button></p>
       {ausencia >= DIAS_PARA_VOLVER && <p className="small">Volvés después de {ausencia} días: con una sesión corta alcanza para retomar.</p>}
       {aviso && <p role="status" className="quiz-ok">{aviso}</p>}
+      {guiada && terminada(guiada) && <p role="status">Terminaste la sesión de hoy. Lo que sigue es para otro rato, si querés.</p>}
+      {(!guiada || guiada.pausa || terminada(guiada)) && items.length > 0 && (
+        <p className="row empezar-sesion">
+          {guiada && !terminada(guiada) && <button className="primary" onClick={() => ir(guiada, guiada.i)}>Seguir la sesión (paso {guiada.i + 1} de {guiada.items.length})</button>}
+          <button className={guiada ? '' : 'primary'} onClick={empezarSesion}>{!guiada ? 'Empezar la sesión' : terminada(guiada) ? 'Hacer otra sesión' : 'Empezar de nuevo'}</button>
+        </p>
+      )}
       <ol className="sesion" aria-label="La sesión de hoy">
         {items.map((i) => (
           <li key={`${i.tipo}:${i.tema ?? ''}:${i.paso ?? ''}`}>
@@ -108,9 +105,9 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
               {i.tipo === 'escuchar' && i.actual && (
                 escuchaDe(meta, i.actual).d.includes(hoy)
                   ? <span className="small">✓ Escuchado hoy</span>
-                  : <button className="primary" onClick={() => { setMeta((m) => escuchado(m, i.actual!, hoy)); setAviso(`Anotado: hoy escuchaste ${i.actual}.`); }}>Ya la escuché</button>
+                  : <button onClick={() => { setMeta((m) => escuchado(m, i.actual!, hoy)); setAviso(`Anotado: hoy escuchaste ${i.actual}.`); }}>Ya la escuché</button>
               )}
-              {i.href && <a className="button primary" href={i.href} onClick={() => abrir(i)} aria-label={`${i.tipo === 'cargar' ? 'Buscar' : 'Abrir'}: ${i.titulo}`}>{i.tipo === 'cargar' ? 'Buscar' : 'Abrir'}</a>}
+              {i.href && <a className="button" href={i.href} onClick={() => abrir(i)} aria-label={`${i.tipo === 'cargar' ? 'Buscar' : 'Abrir'}: ${i.titulo}`}>{i.tipo === 'cargar' ? 'Buscar' : 'Abrir'}</a>}
               {i.tipo === 'frio' && (
                 <>
                   <button onClick={() => frio(i, true)}>Me salió</button>
@@ -130,7 +127,7 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
 }
 
 /** Las versiones para escuchar de un tema: las elegidas, las sugeridas y agregar otra (texto o enlace). */
-function Versiones({ titulo, meta, setMeta }: { titulo: string; meta: Meta; setMeta: (f: (m: Meta) => Meta) => void }) {
+export function Versiones({ titulo, meta, setMeta }: { titulo: string; meta: Meta; setMeta: (f: (m: Meta) => Meta) => void }) {
   const [nueva, setNueva] = useState('');
   const { v } = escuchaDe(meta, titulo);
   const sugeridas = (VERSIONES[titulo] ?? []).filter((x) => !v.includes(x));

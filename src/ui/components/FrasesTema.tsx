@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { frasesParaTema, type FraseEnTema, MAX_FRASES_TEMA, ponerFrases } from '../../content/frasesTema';
+import { fraseEn, frasesParaTema, type FraseEnTema, MAX_FRASES_TEMA, ponerFrases } from '../../content/frasesTema';
 import { FRASES_CITADAS_LICKS } from '../../content/frasesCitadas';
-import { type Lick, lickInKey } from '../../content/licks';
+import type { Lick } from '../../content/licks';
 import { rangoCompases } from '../../content/mapaArmonico';
 import type { PhraseLibrary } from '../../content/phrases';
 import { validatePhrase } from '../../content/phrases';
@@ -19,10 +19,12 @@ const PAGINA = 5;
 const nombreDe = (l: Lick) => (esFraseReal(l.id) ? l.name.replace(/ · [A-G][b♭#♯]?/, ' · ') : l.name);
 
 /** «Frases para este tema»: del Vocabulario, las que entran en la armonía del tema, en qué compases y ya transportadas. Se eligen pocas. */
-export function FrasesTema({ id, chart, orden, sonando, onOir, onLoop }: {
+export function FrasesTema({ id, chart, tempo, orden, sonando, onOir, onLoop }: {
   id: string;
   /** La forma completa en la tonalidad en que suena. */
   chart: Chart;
+  /** El del tema: a tempo rápido no se ofrecen frases al doble. */
+  tempo: number;
   /** Compás escrito de cada compás que suena (si hay repeticiones). */
   orden?: readonly number[];
   sonando: boolean;
@@ -35,7 +37,7 @@ export function FrasesTema({ id, chart, orden, sonando, onOir, onLoop }: {
   const [guardadas, setGuardadas] = usePersistent<Record<string, string[]>>('frasestema', {});
   const [ver, setVer] = useState(PAGINA);
   const licks = useMemo(() => [...(propias.phrases ?? []).map((p) => validatePhrase(p)).filter((p): p is Lick => typeof p !== 'string'), ...FRASES_CITADAS_LICKS, ...FRASES_REALES], [propias]);
-  const todas = useMemo(() => frasesParaTema(chart, licks), [chart, licks]);
+  const todas = useMemo(() => frasesParaTema(chart, licks, tempo), [chart, licks, tempo]);
   const mias = guardadas[id] ?? [];
   const elegidas = todas.filter((f) => mias.includes(f.lick.id));
   const otras = todas.filter((f) => !mias.includes(f.lick.id));
@@ -54,15 +56,16 @@ export function FrasesTema({ id, chart, orden, sonando, onOir, onLoop }: {
         Entra en {f.lugares.length === 1 ? 'un lugar' : `${f.lugares.length} lugares`}:{' '}
         {f.lugares.slice(0, 6).map((l) => {
           const a = orden ? orden[l.compas] : l.compas;
-          const b = orden ? orden[l.compas + f.compases - 1] : l.compas + f.compases - 1;
+          const b = orden ? orden[l.compas + l.compases - 1] : l.compas + l.compases - 1;
           return (
-            <button key={l.compas} onClick={() => onLoop(l.compas, l.compas + f.compases - 1)} aria-label={`Practicar ${nombreDe(f.lick)} en loop: ${rangoCompases(a, b)}`}>
-              {rangoCompases(a, b)} ({keyLabel(l.key)})
+            <button key={l.compas} onClick={() => onLoop(l.compas, l.compas + l.compases - 1)} aria-label={`Practicar ${nombreDe(f.lick)} en loop: ${rangoCompases(a, b)}`}>
+              {rangoCompases(a, b)} ({keyLabel(l.key)}{l.doble ? ', al doble' : ''})
             </button>
           );
         })}
         {f.lugares.length > 6 && ` y ${f.lugares.length - 6} más`}
       </p>
+      {f.lugares.some((l) => l.doble) && <p className="muted small">Al doble: en semicorcheas, porque ahí el tema pasa por esos acordes en la mitad de compases. Empezala muy lento.</p>}
       {elegida
         ? <button onClick={() => cambiar(mias.filter((x) => x !== f.lick.id))} aria-label={`Sacar ${nombreDe(f.lick)}`}>Sacar</button>
         : <button disabled={elegidas.length >= MAX_FRASES_TEMA} onClick={() => cambiar([...elegidas.map((x) => x.lick.id), f.lick.id])} aria-label={`Usar ${nombreDe(f.lick)} en este tema`}>Usar en este tema</button>}
@@ -100,7 +103,7 @@ function Frase({ f, abierta, iv, rango }: { f: FraseEnTema; abierta: boolean; iv
   const abc = useMemo(() => {
     if (!open) return '';
     const key = f.lugares[0].key;
-    const { chart, notes } = lickInKey(f.lick, key, rango);
+    const { chart, notes } = fraseEn(f.lick, f.lugares[0], rango);
     return toAbc(chart, notes, { transpose: iv, key, mode: f.lick.mode ?? 'major', barsPerLine: 2 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, f, iv, rango.low, rango.high]);

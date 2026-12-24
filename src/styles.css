@@ -1608,3 +1608,10 @@ ul.concierto-lista { list-style: none; padding: 0; }
   .con-fin > button:not(.play), .con-fin .atril-ctl button { padding-left: .35em; padding-right: .35em; min-width: 2.2em; }
 }
 @media (max-width: 340px) { .con-fin, .con-fin .atril-ctl { gap: 3px; } .con-fin .atril-ctl button, .con-fin > button:not(.play) { min-width: 0; } }
+.sesionbar { border-color: var(--accent); margin-bottom: 12px; }
+.sesionbar h2 { margin: 0; }
+.sesionbar p { margin: 4px 0 8px; }
+.sesionbar .row, .empezar-sesion { display: flex; flex-wrap: wrap; gap: 8px; }
+.sesionbar button, .empezar-sesion button { min-height: 44px; }
+.sesionbar-pie { margin-top: 8px; }
+.sesionbar-pie button { background: none; border-color: transparent; color: var(--muted); padding-left: 4px; }
