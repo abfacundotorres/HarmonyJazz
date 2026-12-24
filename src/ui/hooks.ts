@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { EMPTY as EMPTY_CURRICULA, type Progress as CurriculaProgress } from '../content/curricula';
 import type { Library } from '../content/library';
 import type { Repertorio } from '../content/repertorio';
+import type { Meta } from '../content/meta';
 import { bumpSeen, dayNum, type Seen } from '../state/progress';
 import { EMPTY_MONTH, type MonthPlan } from '../content/monthPlan';
 import { temasDeRepertorio } from './repertorioTemas';
@@ -46,6 +47,8 @@ export interface TemaEstudio {
   patron?: string;
 }
 export const useTemaEstudio = () => usePersistent<TemaEstudio>('temaestudio', {});
+/** Mi meta: los temas para saber de memoria y sus repasos en frío (vacío si no hay ninguna). */
+export const useMeta = () => usePersistent<{ meta?: Meta }>('meta', {});
 /** Retos de solo logrados (id → día) y el historial de medidas de tus tomas por tema. */
 export const useRetosSolo = () => usePersistent<Record<string, number>>('retossolo', {});
 export const useSolos = () => usePersistent<Record<string, import('../content/historialSolo').Registro[]>>('solos', {});

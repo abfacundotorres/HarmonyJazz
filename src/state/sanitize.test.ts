@@ -234,3 +234,15 @@ describe('los retos de solo guardados en cada tema', () => {
     expect(sanitizeKey('repertorio', { 'u:a': { hechos: [], ultimo: 3, inicio: 2, retos: 'x' } })).toEqual({ 'u:a': { hechos: [], ultimo: 3, inicio: 2 } });
   });
 });
+
+describe('la meta guardada', () => {
+  it('conserva lo válido y recorta lo dañado', () => {
+    expect(sanitizeKey('meta', { meta: { temas: ['Misty', 5, ' Misty ', ''], inicio: 100.6, semanas: 900, sesion: 'x', largo: 33, frio: { a: { d: 5, i: 3 }, b: { d: 5 }, c: 1 } } })).toEqual({
+      meta: { temas: ['Misty'], inicio: 100, semanas: 52, frio: { a: { d: 5, i: 3 } } },
+    });
+  });
+  it('sin lista o sin inicio no hay meta', () => {
+    expect(sanitizeKey('meta', { meta: { temas: 'x', inicio: 1 } })).toEqual({});
+    expect(sanitizeKey('meta', { meta: { temas: [] } })).toEqual({});
+  });
+});

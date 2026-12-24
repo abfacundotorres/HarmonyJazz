@@ -38,7 +38,7 @@ import { Plegable } from '../components/Plegable';
 import { PracticaTramos } from '../components/PracticaTramos';
 import { alternarFloja, flojosDentro, sumarFlojos, secciones as seccionesDe, sonados, tramoSiguiente, tramosFlojos } from '../../content/flojos';
 import type { Flojos } from '../../content/flojos';
-import { MEMORIA_MODOS, type MemoriaModo, memoriaNivel, siguienteModo } from '../../content/memoria';
+import { isMemoriaModo, MEMORIA_MODOS, type MemoriaModo, memoriaNivel, siguienteModo } from '../../content/memoria';
 import { KeySelect } from '../components/KeySelect';
 import { ListenPanel } from '../components/ListenPanel';
 import { MelodyPanel } from '../components/MelodyPanel';
@@ -183,9 +183,13 @@ export function PlayAlong() {
   atrilRef.current = atril;
   // modo de memoria: la grilla se oculta (todo o de a poco); «Mirar» la muestra un rato para comprobar
   const [memo, setMemo] = usePersistent<{ modo?: MemoriaModo }>('memoria', {});
-  const memoModo: MemoriaModo = memo.modo ?? 'off';
+  // la sesión de Hoy abre el tema con la grilla que corresponde (?memo=…): vale para esta visita, sin cambiar lo que se eligió acá
+  const [memoPedido, setMemoPedido] = useState<MemoriaModo | null>(() => { const m = query.get('memo'); return isMemoriaModo(m) ? m : null; });
+  const temaPedido = useRef(selected.id);
+  if (memoPedido && temaPedido.current !== selected.id) setMemoPedido(null);
+  const memoModo: MemoriaModo = memoPedido ?? memo.modo ?? 'off';
   const [mirar, setMirar] = useState(false);
-  const setModo = (m: MemoriaModo) => { setMemo({ modo: m }); setMirar(false); };
+  const setModo = (m: MemoriaModo) => { setMemoPedido(null); setMemo({ modo: m }); setMirar(false); };
   const { keyLabel, view, iv } = useReading();
   /** Los nombres y notas de las progresiones de la app están en concierto: se muestran en la lectura elegida. Los temas propios no se tocan. */
   const loc = (p: Progression, text: string) => (p.category === 'Mis temas' || p.category === 'Dominio público' ? text : localizeNotes(text, 'C', 'C', iv));
