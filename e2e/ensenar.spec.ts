@@ -63,6 +63,15 @@ test('cuatros con la app: se activan y avisan que hace falta una toma para evalu
   await btn.click();
   await expect(page.getByRole('button', { name: /Sin la app/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(/Dale play al acompañamiento/)).toBeVisible();
+  // cambiar un ajuste no los apaga; cambiar de tonalidad sí (las frases ya no serían de esos acordes)
+  await page.getByRole('group', { name: 'Largo de cada turno' }).getByRole('button', { name: '2 compases' }).click();
+  await page.getByLabel('Frases de la app').selectOption('bebop');
+  await expect(page.getByText(/llegan por semitono/)).toBeVisible();
+  await page.getByRole('button', { name: 'Otras frases' }).click();
+  await expect(page.getByRole('button', { name: /Sin la app/ })).toBeVisible();
+  await page.evaluate(() => { window.location.hash = '/playalong?p=u:ensenar&k=F'; });
+  await expect(page.getByRole('button', { name: /Que la app toque sus cuatros/ })).toBeVisible();
+  await page.getByRole('button', { name: /Que la app toque sus cuatros/ }).click();
   // el motivo y los cuatros no suenan a la vez: encender uno apaga el otro
   await abrirPlegable(page, 'Motivo y desarrollo');
   await page.getByRole('button', { name: /Oírlo con el acompañamiento/ }).click();
@@ -118,4 +127,22 @@ test('dictado: también se puede tocar la frase con la trompeta y se corrige', a
   await expect(page.getByText(/Te escucho: tocá la frase/)).toBeVisible();
   await page.getByRole('button', { name: /Listo/ }).click();
   await expect(page.getByText(/0 de \d+ notas bien/)).toBeVisible();
+});
+
+test('cuatros: el atril, que se abre al dar play, dice de quién es el turno', async ({ page }) => {
+  await abrir(page);
+  await abrirEstudio(page);
+  await abrirPlegable(page, 'Cuatros con la app');
+  await page.getByRole('group', { name: 'Largo de cada turno' }).getByRole('button', { name: '2 compases' }).click();
+  await page.getByRole('group', { name: 'Quién empieza los cuatros' }).getByRole('button', { name: 'Yo' }).click();
+  await page.getByRole('button', { name: /Que la app toque sus cuatros/ }).click();
+  await page.locator('.player input[type="range"]').first().fill('200');
+  await page.getByRole('button', { name: 'Reproducir' }).click();
+  const consigna = page.locator('.atril-consigna');
+  await expect(consigna).toHaveText('👉 Tu turno: contestá');
+  await expect(consigna).toHaveText('🎺 Turno de la app: escuchá');
+  await expect(consigna).toHaveText('👉 Tu turno: contestá');
+  // la cabecera entra entera en la pantalla del celular
+  const caja = await page.getByRole('button', { name: 'Cerrar el modo atril' }).boundingBox();
+  expect(caja!.x + caja!.width).toBeLessThanOrEqual(390);
 });

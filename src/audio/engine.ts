@@ -60,6 +60,8 @@ export interface PlayOptions {
   countIn: boolean;
   /** Melodía de guía en concierto (se toca en cada chorus). */
   melody?: MelNote[];
+  /** Una melodía distinta para cada vuelta (al terminar la lista, vuelve a empezar). Si está, suena en lugar de `melody`. */
+  melodias?: MelNote[][];
   mix: Mix;
   /** Quién inició la reproducción (para que la UI resalte sólo ese reproductor). */
   owner?: string;
@@ -1503,9 +1505,10 @@ export class JazzEngine {
       }
     }
 
-    if (mix.melody && opts.melody) {
+    const melodia = opts.melodias?.length ? opts.melodias[chorus % opts.melodias.length] : opts.melody;
+    if (mix.melody && melodia) {
       let idx = 0;
-      for (const n of opts.melody) {
+      for (const n of melodia) {
         if (!n.pitch) continue;
         const noteIdx = idx++;
         if (n.start >= total) continue;

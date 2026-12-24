@@ -23,9 +23,10 @@ import { ImprimirBoton } from '../components/ImprimirBoton';
 import { EscalaContexto } from '../components/EscalaContexto';
 import { CaminoAcumulativo } from '../components/CaminoAcumulativo';
 import { agregarToma } from '../../content/historialSolo';
+import { empiezaLaApp, turnoDeLaApp } from '../../content/cuatros';
 import { medir, mejorChorus } from '../../content/retosSolo';
 import { MotivoDesarrollo } from '../components/MotivoDesarrollo';
-import { CuatrosAlternados } from '../components/CuatrosAlternados';
+import { CuatrosAlternados, type CuatrosSonando, TEXTO_TURNO } from '../components/CuatrosAlternados';
 import { RetosSolo } from '../components/RetosSolo';
 import { DesviosToma } from '../components/DesviosToma';
 import type { Ataque } from '../../content/desvios';
@@ -153,9 +154,11 @@ export function PlayAlong() {
   }, [oirGuia, chart, loopValid, layout]);
 
   // melodía que genera la app (el motivo, los cuatros): suena en lugar de la del tema y de la línea de guide tones
-  const [melodiaApp, setMelodiaApp] = useState<{ quien: 'motivo' | 'cuatros'; notas: MelNote[] } | null>(null);
+  const [melodiaApp, setMelodiaApp] = useState<{ quien: 'motivo'; notas: MelNote[] } | { quien: 'cuatros'; cuatros: CuatrosSonando } | null>(null);
+  // otro tema u otra tonalidad: esas notas ya no son de estos acordes
+  useEffect(() => setMelodiaApp(null), [chart]);
   const melodiaAppSonando = useMemo(
-    () => (melodiaApp ? (loopValid ? sliceMelody(melodiaApp.notas, loopValid[0], loopValid[1], barLen(chart)) : melodiaApp.notas) : undefined),
+    () => (melodiaApp?.quien === 'motivo' ? (loopValid ? sliceMelody(melodiaApp.notas, loopValid[0], loopValid[1], barLen(chart)) : melodiaApp.notas) : undefined),
     [melodiaApp, loopValid, chart],
   );
 
@@ -187,6 +190,11 @@ export function PlayAlong() {
   /** Los nombres y notas de las progresiones de la app están en concierto: se muestran en la lectura elegida. Los temas propios no se tocan. */
   const loc = (p: Progression, text: string) => (p.category === 'Mis temas' || p.category === 'Dominio público' ? text : localizeNotes(text, 'C', 'C', iv));
   const mine = pos && pos.owner === OWNER ? pos : null;
+  // cuatros con la app: de quién es el turno que suena (se ve también en el atril, que se abre al dar play)
+  const turnoCuatros =
+    melodiaApp?.quien === 'cuatros' && !loopValid && mine && !mine.countIn && mine.bar >= 0
+      ? turnoDeLaApp(mine.bar, melodiaApp.cuatros.largo, empiezaLaApp(chart.bars, melodiaApp.cuatros.largo, melodiaApp.cuatros.empiezaApp, mine.chorus)) ? 'app' : 'vos'
+      : null;
   const nivel = mirar ? 'todo' : memoriaNivel(memoModo, mine && mine.chorus >= 0 ? mine.chorus : -1);
   const ci = mine && !mine.countIn ? mine.chordIndex : -1;
   const chord = ci >= 0 ? playChart.chords[ci]?.chord ?? null : null;
@@ -451,9 +459,10 @@ export function PlayAlong() {
           tempo={tempo}
           onTempo={setTempo}
           style={base.style}
+          melodias={melodiaApp?.quien === 'cuatros' && !loopValid ? melodiaApp.cuatros.melodias : undefined}
           melody={melodiaAppSonando ?? (oirGuia ? guiaMel : melody)}
           allowMelody={!melodiaApp && !oirGuia && !!melody}
-          oirLinea={melodiaApp || oirGuia ? true : undefined}
+          oirLinea={melodiaApp?.quien === 'cuatros' && loopValid ? false : melodiaApp || oirGuia ? true : undefined}
           owner={OWNER}
           label={loc(selected, selected.name)}
           href={`#/playalong?${new URLSearchParams({ p: selected.id, ...(baseKey ? { k: key } : {}) })}`}
@@ -513,11 +522,11 @@ export function PlayAlong() {
           peek={mirar}
           onPeek={() => setMirar((v) => !v)}
           transpose={showKeys ? { kind: 'key', value: key, minor: base.mode === 'minor', onChange: changeKey } : { kind: 'shift', shift, onShift: (d) => setShift((s) => s + d), onReset: () => setShift(0) }}
-          consigna={tomaActiva ? consignaToma(corosToma, mine ? (mine.countIn ? -1 : mine.chorus) : -1) : null}
+          consigna={tomaActiva ? consignaToma(corosToma, mine ? (mine.countIn ? -1 : mine.chorus) : -1) : turnoCuatros ? TEXTO_TURNO[turnoCuatros] : null}
           keyValue={baseKey ? key : null}
           minor={base.mode === 'minor'}
           oirGuia={oirGuia}
-          onOirGuia={() => setOirGuia((v) => !v)}
+          onOirGuia={() => { setMelodiaApp(null); setOirGuia((v) => !v); }}
         />
       )}
 
@@ -644,7 +653,7 @@ export function PlayAlong() {
               : undefined
           }
           toma={tomaTema} sonando={melodiaApp?.quien === 'motivo'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'motivo', notas: n } : null); }} />
-        <CuatrosAlternados chart={chart} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} toma={tomaTema} sonando={melodiaApp?.quien === 'cuatros'} enLoop={!!loopValid} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'cuatros', notas: n } : null); }} />
+        <CuatrosAlternados chart={chart} turno={turnoCuatros} toma={tomaTema} sonando={melodiaApp?.quien === 'cuatros'} enLoop={!!loopValid} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'cuatros', cuatros: n } : null); }} />
         <RetosSolo
           key={selected.id}
           toma={tomaTema}

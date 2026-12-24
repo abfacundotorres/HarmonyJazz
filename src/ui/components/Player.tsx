@@ -14,6 +14,8 @@ export interface PlayerProps {
   tempo: number;
   onTempo: (t: number) => void;
   melody?: MelNote[];
+  /** Una melodía por vuelta, en lugar de `melody`. */
+  melodias?: MelNote[][];
   style?: Style;
   /** Mostrar la opción de escuchar la línea notada. */
   allowMelody?: boolean;
@@ -39,7 +41,7 @@ export interface PlayerControl {
   start: (choruses: number) => Promise<boolean>;
 }
 
-export function Player({ chart, tempo, onTempo, melody, style: initialStyle = 'swing', allowMelody, oirLinea, defaultMetronome, owner, onPlayingChange, controlRef, label, href }: PlayerProps) {
+export function Player({ chart, tempo, onTempo, melody, melodias, style: initialStyle = 'swing', allowMelody, oirLinea, defaultMetronome, owner, onPlayingChange, controlRef, label, href }: PlayerProps) {
   const autoId = useId();
   const id = owner ?? autoId;
   const [settings, setSettings] = useSettings();
@@ -72,7 +74,7 @@ export function Player({ chart, tempo, onTempo, melody, style: initialStyle = 's
   // límite de coros de una toma completa: se mantiene si el motor se reinicia por un cambio en vivo
   const limit = useRef<number | null>(null);
   const opts = (): PlayOptions => ({
-    chart, tempo, swing: settings.swing, style, countIn, melody, mix: mixSuena, owner: id, ramp, label, href,
+    chart, tempo, swing: settings.swing, style, countIn, melody, melodias, mix: mixSuena, owner: id, ramp, label, href,
     ...(limit.current ? { choruses: limit.current, onEnd: () => { limit.current = null; setPlaying(false); } } : {}),
   });
   const optsRef = useRef(opts);
@@ -119,7 +121,7 @@ export function Player({ chart, tempo, onTempo, melody, style: initialStyle = 's
       return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tempo, settings.swing, mixSuena, style, chart, melody, rampOn, rampStep, rampEvery, rampMax]);
+  }, [tempo, settings.swing, mixSuena, style, chart, melody, melodias, rampOn, rampStep, rampEvery, rampMax]);
 
   // detener al desmontar
   useEffect(() => () => {
