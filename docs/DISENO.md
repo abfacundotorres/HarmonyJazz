@@ -184,9 +184,9 @@ El botón ▶ del teclado del editor toca la grilla que se está armando (en con
 
 ## Seguridad y privacidad
 
-- **Sin red:** la app no hace peticiones a terceros. Una CSP (meta tag, sólo en el build) lo impone: `connect-src 'self'`, sin scripts inline, `object-src 'none'`. `abcjs` trae URLs de soundfonts que no se usan; la CSP las deja inertes.
+- **Sin red:** la app no hace peticiones a terceros, salvo `api.github.com` si el usuario conecta «Sincronizar». Una CSP (meta tag, sólo en el build) lo impone: `connect-src 'self' https://api.github.com`, sin scripts inline, `object-src 'none'`. `abcjs` trae URLs de soundfonts que no se usan; la CSP las deja inertes.
 - **Audio local:** el micrófono se analiza en el dispositivo; no se graba ni se envía. Se libera al apagarlo.
-- **Datos en el dispositivo:** configuración, registro de práctica, tempos dominados y temas propios, en `localStorage`. Sin cuentas, cookies ni rastreo.
+- **Datos en el dispositivo:** configuración, registro de práctica, tempos dominados y temas propios, en `localStorage`. Sin cuentas propias, cookies ni rastreo. Con «Sincronizar», además en un repositorio privado del usuario; la clave queda en `localStorage` (`hj:sync-clave`), fuera de las copias.
 - **Entrada de usuario:** la progresión propia pasa por un parser estricto; el código propio no usa `innerHTML` ni `eval`.
 - **CI/CD:** permisos mínimos (`contents: read`); `pages: write` e `id-token: write` sólo en el job de deploy.
 - **Pendiente:** las acciones de GitHub están fijadas por etiqueta (`@v4`), no por SHA de commit; `frame-ancestors` no se puede fijar desde un meta tag en GitHub Pages.
@@ -220,7 +220,7 @@ El botón ▶ del teclado del editor toca la grilla que se está armando (en con
 - La detección de altura es monofónica y necesita auriculares para no confundirse con el acompañamiento.
 
 ## Estética vintage y créditos
-- **Identidad:** insignia circular azul y dorada con una trompa y el pentagrama adentro, dada por el usuario (original reducido en `docs/logo/logo-1024.jpg`). Los íconos (`public/icon-192.png`, `icon-512.png`, `apple-touch-icon.png` y `icon-maskable-512.png`, éste con el logo más chico para la zona segura) salen de recortar esa imagen y pasarla a 96 colores para que pesen poco. Misma marca en la cabecera. `background_color` = `#f8f4e8` (el beige de la imagen, para que el arranque no tenga saltos) y `theme_color` = `#ecdfc0`.
+- **Identidad:** retrato ilustrado en azules y crema, dado por el usuario (original reducido en `docs/logo/logo-1024.jpg`). Los íconos (`public/logo-192.png`, `logo-512.png`, `logo-apple-180.png` y `logo-maskable-512.png`, éste con la figura más chica para que ningún recorte del lanzador corte la cabeza) salen de esa imagen a 256 colores. Misma marca en la cabecera. `background_color` = `#1b5582` (el azul del fondo) y `theme_color` = `#ecdfc0`. Al cambiar el logo, cambiar también el nombre de los archivos: así Chrome nota el ícono nuevo en la app instalada.
 - **Tipografía:** DM Serif Display (OFL 1.1, paquete `@fontsource`, se sirve desde el propio sitio y el service worker la guarda) para títulos, marca y cifras grandes; el resto sigue en sans del sistema.
 - **Paleta:** claro = papel beige y tinta marrón (acento `#7d4f0c`, contraste verificado con axe); oscuro = "club de noche" marrón cálido con latón. Textura de papel con ruido SVG en data-URI (permitido por la CSP). Tarjetas con doble filete; cabecera con filete doble.
 - **Créditos:** pantalla propia `#/creditos` (enlace en el pie) con licencias de sonido, tipografía y programas. Antes abría un archivo suelto y daba pantalla blanca porque el service worker respondía **toda** navegación con `index.html`; ahora cada pedido recibe su propio archivo (test e2e de regresión en `e2e/creditos.spec.ts`).

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plegable } from '../components/Plegable';
 import { ActualizarCard } from '../components/ActualizarCard';
 import { BackupCard } from '../components/BackupCard';
+import { SincronizarCard } from '../components/Sincronizar';
 import { ThemeCard } from '../components/ThemeCard';
 import { ATRIL_SIZE, clampAtrilSize } from '../../state/atril';
 import { usePersistent } from '../../state/storage';
@@ -182,6 +183,8 @@ export function More() {
       </Plegable>
 
       <ActualizarCard />
+
+      <SincronizarCard />
 
       <BackupCard />
     </div>

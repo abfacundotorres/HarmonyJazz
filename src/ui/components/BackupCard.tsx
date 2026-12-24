@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { applyLocal, backupFileName, buildBackup, collectLocal, daysSinceBackup, hasData, markBackup, parseBackup, summarize, Summary } from '../../state/backup';
+import { olvidarBase } from '../../state/sync';
 import { compartirArchivo, estadoProteccion, pedirProteccion, type Proteccion, puedeCompartirArchivo } from '../../state/persist';
 import { getBlob, listTracks, normalizeMeta, saveMeta } from '../../transcribe/audioStore';
 
@@ -81,6 +82,7 @@ export function BackupCard({ onSaved }: { onSaved?: () => void } = {}) {
           'Los audios de Transcribir no viajan en la copia: sus pasajes se recuperan sólo para los audios que ya estén cargados acá.\n\n¿Seguir?',
       );
       if (!ok) return;
+      olvidarBase(localStorage);
       const n = applyLocal(localStorage, parsed.data);
       const dropped = parsed.dropped?.length ? ` Se ignoraron datos dañados de la copia: ${parsed.dropped.join(', ')}.` : '';
       let back = 0;
@@ -102,7 +104,7 @@ export function BackupCard({ onSaved }: { onSaved?: () => void } = {}) {
     <section className="card" id="copia">
       <h2 className="h3like">Copia de seguridad</h2>
       <p className="muted small">
-        Tus temas, frases, progreso y ajustes viven sólo en este navegador. Si se borran los datos del sitio o cambiás de celular, se pierden: guardá una copia de vez en cuando.
+        Tus temas, frases, progreso y ajustes viven en este navegador. Si se borran los datos del sitio o cambiás de celular, se pierden: guardá una copia de vez en cuando.
         {info && hasData(info) ? ` Hoy tenés ${info.tunes} temas, ${info.phrases} frases y ${info.audios} audios.` : ''}
       </p>
       {prot === 'si' && <p className="muted small" role="status">🔒 Datos protegidos: el navegador no los borra si falta espacio.</p>}
