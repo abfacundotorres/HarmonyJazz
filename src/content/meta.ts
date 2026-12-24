@@ -206,6 +206,8 @@ export interface Item {
 
 const tocar = (id: string, extra: string) => `#/playalong?p=${encodeURIComponent(id)}${extra}`;
 
+const concierto = (ids: string[]) => `#/concierto?temas=${ids.map(encodeURIComponent).join(',')}`;
+
 /** Qué hacer en cada paso, pensado para que quede en la memoria, y con qué se abre el Play-along. */
 const COMO: Record<string, { que: string; extra: string }> = {
   forma: { que: 'Seguí una versión con la grilla a la vista. Después decí en voz alta dónde empieza cada parte y cuántos compases tiene, sólo con los comienzos a la vista.', extra: '&estudio=1&memo=pistas' },
@@ -313,12 +315,12 @@ export function armarSesion(m: Meta, { rep, tunes, flojos, hoy, largo, retos, to
     if (n !== null) {
       out.push({
         tipo: 'concierto', tema: sabidos[0].id!, titulo: `Miniconcierto: ${sabidos.length} temas`,
-        que: `${sabidos.map((t) => t.titulo).join(', ')}. De corrido, de memoria y sin repetir nada, como en vivo: para alguien, o con el celular grabando. Presentá cada tema y contá vos el tempo.`,
-        href: tocar(sabidos[0].id!, '&memo=oculto'),
+        que: `${sabidos.map((t) => t.titulo).join(', ')}. De corrido, de memoria y sin repetir nada, como en vivo. Se abren en orden y se graban; al final marcás qué se te cayó y vuelve en frío.`,
+        href: concierto(sabidos.map((t) => t.id!)),
       });
     } else if (sabidos.length >= 2 && (largo >= 60 || !a)) {
       const [x, y] = [sabidos[hoy % sabidos.length], sabidos[(hoy + 1) % sabidos.length]];
-      out.push({ tipo: 'set', tema: x.id!, titulo: `Dos seguidos: ${x.titulo} y ${y.titulo}`, que: 'Como en una jam: contá vos el tempo, melodía, solo y melodía, y pasá al otro sin parar ni corregir.', href: tocar(x.id!, '&memo=oculto') });
+      out.push({ tipo: 'set', tema: x.id!, titulo: `Dos seguidos: ${x.titulo} y ${y.titulo}`, que: 'Como en una jam: melodía, solo y melodía, y pasás al otro sin parar ni corregir.', href: concierto([x.id!, y.id!]) });
     }
   }
   return out;

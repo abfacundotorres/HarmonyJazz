@@ -241,6 +241,9 @@ describe('la meta guardada', () => {
       meta: { temas: ['Misty'], inicio: 100, semanas: 60, frio: { a: { d: 5, i: 3 } } },
     });
   });
+  it('el modo concierto', () => {
+    expect(sanitizeKey('concierto', { temas: [{ id: 'a', vueltas: 99, bpm: 5 }, { id: 'a', vueltas: 2 }, 7, {}], pausa: 7, ultimo: { d: 1, n: 2 } })).toEqual({ temas: [{ id: 'a', vueltas: 2 }], pausa: 10, grabar: true });
+  });
   it('la escucha, el comienzo de cada tema y las tomas', () => {
     expect(sanitizeKey('meta', { meta: { temas: ['A'], inicio: 1, semanas: 3, escucha: { A: { v: [' x ', 5, 'x'], d: [3, 3, 'y'] }, B: 7, C: {} }, empezo: { A: 4.5, B: 'z' } } })).toEqual({
       meta: { temas: ['A'], inicio: 1, semanas: 3, frio: {}, escucha: { A: { v: ['x'], d: [3] } }, empezo: { A: 4 } },

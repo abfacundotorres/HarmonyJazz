@@ -4,6 +4,7 @@ import type { Library } from '../content/library';
 import type { Repertorio } from '../content/repertorio';
 import type { Meta } from '../content/meta';
 import type { Tomas } from '../content/tomas';
+import { CONCIERTO_VACIO, type Concierto } from '../content/concierto';
 import { bumpSeen, dayNum, type Seen } from '../state/progress';
 import { EMPTY_MONTH, type MonthPlan } from '../content/monthPlan';
 import { temasDeRepertorio } from './repertorioTemas';
@@ -50,6 +51,8 @@ export interface TemaEstudio {
 export const useTemaEstudio = () => usePersistent<TemaEstudio>('temaestudio', {});
 /** Días de la primera toma y de la de ahora de cada tema. */
 export const useTomas = () => usePersistent<Tomas>('tomas', {});
+/** Modo concierto: la última lista, la pausa entre temas y cómo salió el último. */
+export const useConcierto = () => usePersistent<Concierto>('concierto', CONCIERTO_VACIO);
 /** Mi meta: los temas para saber de memoria y sus repasos en frío (vacío si no hay ninguna). */
 export const useMeta = () => usePersistent<{ meta?: Meta }>('meta', {});
 /** Retos de solo logrados (id → día) y el historial de medidas de tus tomas por tema. */

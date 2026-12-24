@@ -1,4 +1,5 @@
 import { freqToMidi } from '../theory/notes';
+import { crearGrabadora } from './grabar';
 import { detectPitchAmplio, MUESTRAS_AMPLIO, NoteTracker } from './yin';
 
 export interface PitchFrame {
@@ -58,36 +59,14 @@ export async function listen(
   };
   raf = requestAnimationFrame(tick);
 
-  // grabación de audio (MediaRecorder): independiente de la detección de notas
-  let rec: MediaRecorder | null = null;
-  let chunks: Blob[] = [];
-  const startRecording = () => {
-    if (rec || typeof MediaRecorder === 'undefined') return;
-    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported?.(t));
-    chunks = [];
-    try {
-      rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    } catch {
-      rec = null;
-      return;
-    }
-    rec.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
-    rec.start(1000);
-  };
-  const stopRecording = () =>
-    new Promise<Blob | null>((res) => {
-      const r = rec;
-      rec = null;
-      if (!r || r.state === 'inactive') return res(chunks.length ? new Blob(chunks, { type: r?.mimeType }) : null);
-      r.onstop = () => res(chunks.length ? new Blob(chunks, { type: r.mimeType }) : null);
-      r.stop();
-    });
+  // grabación de audio: independiente de la detección de notas
+  const grabadora = crearGrabadora(stream);
 
   return {
-    startRecording,
-    stopRecording,
+    startRecording: grabadora.empezar,
+    stopRecording: grabadora.terminar,
     stop: () => {
-      if (rec && rec.state !== 'inactive') rec.stop();
+      void grabadora.terminar();
       stopped = true;
       cancelAnimationFrame(raf);
       stream.getTracks().forEach((t) => t.stop());

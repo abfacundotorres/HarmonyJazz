@@ -257,3 +257,10 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - Escucha: versiones por título (texto o enlace) y tres días distintos de escucha antes de dejar de pedirla. `VERSIONES` sólo trae intérprete, disco y año. «Hoy sin trompeta» arma otra sesión.
 - Comparación: `ComparaTomas.tsx`; los días en la clave `tomas` y el audio en IndexedDB (`almacenToma`), fuera de la copia de seguridad.
 - El solo entra también en sesiones de 20 minutos, día por medio, con el reto que trabaja lo más flojo de las últimas tomas (`diagnosticar`). Cada dos temas aprendidos aparece un miniconcierto (`conciertoPendiente`).
+
+## Modo concierto
+
+- Pantalla `#/concierto` (`Concierto.tsx`, reglas en `content/concierto.ts`): toca una lista de temas de corrido, sin grilla, con una pausa para presentar. `?temas=id,id` la abre armada; así la usa Mi meta.
+- Graba un audio por tema (`pitch/grabar.ts`), que incluye su presentación. No se hace un solo archivo: convertir a WAV una hora de audio agota la memoria del celular.
+- Los temas que se cayeron vuelven al día siguiente a los repasos en frío (`cerrarConcierto`).
+- En Temas, el contenido de cada tarjeta se dibuja recién al abrirla. Con 500 temas la pantalla armaba 74 000 elementos; eso hacía fallar «respeta el máximo de Mis temas».

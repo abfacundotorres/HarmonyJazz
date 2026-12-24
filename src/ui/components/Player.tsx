@@ -6,6 +6,7 @@ import { VOLUME } from '../../state/volume';
 import { useSettings } from '../hooks';
 import { Ecualizador } from './Ecualizador';
 import { NumberField } from './NumberField';
+import { useSonido } from '../sonido';
 import { usePosition } from '../usePosition';
 import { useWakeLock } from '../wakeLock';
 
@@ -130,20 +131,7 @@ export function Player({ chart, tempo, onTempo, melody, melodias, style: initial
 
   const [error, setError] = useState<string | null>(null);
 
-  // los instrumentos reales (~3 MB) se piden al abrir la pantalla, para que ▶ no espere
-  useEffect(() => {
-    engine.preload();
-  }, []);
-  useEffect(() => engine.setVolume(settings.volume), [settings.volume]);
-  useEffect(() => engine.setMixer(settings.mixer), [settings.mixer]);
-  useEffect(() => engine.setBassKit(settings.bass), [settings.bass]);
-  useEffect(() => engine.setPianoKit(settings.piano), [settings.piano]);
-  useEffect(() => engine.setDrumKit(settings.drums), [settings.drums]);
-  useEffect(() => {
-    const touch = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-    const mode = settings.output === 'auto' ? (touch ? 'phone' : 'normal') : settings.output;
-    engine.setOutputMode(mode);
-  }, [settings.output]);
+  useSonido(settings);
   const [samples, setSamples] = useState(engine.samples);
   useEffect(() => {
     const id = setInterval(() => setSamples(engine.samples), 300);

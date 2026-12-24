@@ -343,6 +343,7 @@ test.describe('Temas: estados, orden y tema en estudio', () => {
   test('un tema terminado hace tiempo avisa que toca repasarlo', async ({ page }) => {
     await preparar(page);
     await page.goto('/#/repertorio');
+    await page.getByRole('region', { name: 'Tema listo' }).locator('summary').first().click();
     await expect(page.getByRole('region', { name: 'Tema listo' })).toContainText('Toca repasarlo');
   });
 

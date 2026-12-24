@@ -52,6 +52,7 @@ export function Repertorio() {
         <header>
           <h2>Temas</h2>
           <button onClick={() => setCargarSenal((n) => n + 1)}>＋ Cargar un tema</button>
+          <a className="button" href="#/concierto">Modo concierto</a>
         </header>
         <p className="muted">
           Siete pasos por tema; con los siete queda <b>terminado</b> y la app avisa cuándo repasarlo. Cargar temas y tu colección: más abajo.
@@ -119,6 +120,8 @@ function TemaCard({ t, avance: a, hoy, delMes, enEstudio, diasSinTocar, tempoTem
   // la tarjeta arranca plegada (una fila por tema) salvo la del tema en estudio o la pedida por la dirección
   const pedido = query.get('t') === t.id;
   const [tarjeta, setTarjeta] = useState(enEstudio || pedido);
+  // lo de adentro se dibuja recién al abrirla: con cientos de temas, armar todo plegado hacía lenta la pantalla
+  const [vista, setVista] = useState(tarjeta);
   const [abierto, setAbierto] = useState(pedido);
   const n = logrados(a);
   const sig = siguientePaso(a);
@@ -127,7 +130,7 @@ function TemaCard({ t, avance: a, hoy, delMes, enEstudio, diasSinTocar, tempoTem
   return (
     <section className="card tema" aria-label={t.name}>
       <details className="tema-det" open={tarjeta} onToggle={(e) => e.target === e.currentTarget && setTarjeta((e.target as HTMLDetailsElement).open)}>
-        <summary>
+        <summary onClick={() => setVista(true)}>
           <span className="tema-linea">
             <b className="tema-nombre">{t.name}</b>
             <span className={`estado estado-${estado}`}>{ESTADO_TXT[estado]}</span>
@@ -140,6 +143,7 @@ function TemaCard({ t, avance: a, hoy, delMes, enEstudio, diasSinTocar, tempoTem
           </small>
           <progress max={PASOS.length} value={n} aria-label={`Pasos logrados de ${t.name}`} />
         </summary>
+        {vista && <>
         <p className="small">{a && a.ultimo > 0 ? `Lo tocaste ${hace(hoy - a.ultimo)}.` : 'Todavía no lo tocaste.'}</p>
         {diasSinTocar !== undefined && (
           <p className="small" role="status">
@@ -196,6 +200,7 @@ function TemaCard({ t, avance: a, hoy, delMes, enEstudio, diasSinTocar, tempoTem
       </details>
         <RetosTema id={t.id} name={t.name} avance={a} />
         <ComparaTomas id={t.id} name={t.name} />
+        </>}
       </details>
     </section>
   );
