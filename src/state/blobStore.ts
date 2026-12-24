@@ -16,7 +16,8 @@ export interface Almacen {
 
 const KEY = 'actual';
 
-export function crearAlmacen(base: string, tabla: string): Almacen {
+/** `clave`: para guardar más de un archivo en la misma base (cada clave es uno). */
+export function crearAlmacen(base: string, tabla: string, clave = KEY): Almacen {
   const abrir = (): Promise<IDBDatabase> =>
     new Promise((res, rej) => {
       if (typeof indexedDB === 'undefined') return rej(new Error('Este navegador no guarda archivos.'));
@@ -40,11 +41,11 @@ export function crearAlmacen(base: string, tabla: string): Almacen {
     }
   };
   return {
-    guardar: (a) => con('readwrite', (s) => s.put({ name: a.name, type: a.type, blob: a.blob }, KEY)),
-    borrar: () => con('readwrite', (s) => s.delete(KEY)),
+    guardar: (a) => con('readwrite', (s) => s.put({ name: a.name, type: a.type, blob: a.blob }, clave)),
+    borrar: () => con('readwrite', (s) => s.delete(clave)),
     leer: async () => {
       try {
-        const r = (await con('readonly', (s) => s.get(KEY))) as Partial<Archivo> | undefined;
+        const r = (await con('readonly', (s) => s.get(clave))) as Partial<Archivo> | undefined;
         return r && r.blob instanceof Blob && typeof r.name === 'string' ? { name: r.name, type: typeof r.type === 'string' ? r.type : '', blob: r.blob } : null;
       } catch {
         return null;
@@ -55,3 +56,6 @@ export function crearAlmacen(base: string, tabla: string): Almacen {
 
 /** La colección de temas elegida en Play-along → Mi colección. */
 export const almacenColeccion = crearAlmacen('harmonyjazz-coleccion', 'coleccion');
+
+/** Las dos tomas de un tema que se comparan: la primera y la de ahora. */
+export const almacenToma = (tema: string, cual: 'primera' | 'ahora') => crearAlmacen('harmonyjazz-tomas', 'tomas', `${cual}:${tema}`);

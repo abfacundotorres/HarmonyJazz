@@ -12,6 +12,7 @@ import {
   barLen, beatsPerBar, Chart, keyInterval, parseChart, semitoneInterval, sliceChart, transposeChart,
 } from '../../theory/chart';
 import { Atril } from '../components/Atril';
+import { GuardarParaComparar } from '../components/ComparaTomas';
 import { TakeAudio } from '../components/TakeAudio';
 import { ChordBoard, CurrentChord } from '../components/ChordInfo';
 import { FichaAcordes } from '../components/FichaAcordes';
@@ -576,6 +577,7 @@ export function PlayAlong() {
               ? <span className="muted small">✓ «Grabado completo» marcado en Mi repertorio{detalleDe(rep[selected.id], PASO_GRABADO).bpm ? ` (${detalleDe(rep[selected.id], PASO_GRABADO).bpm} bpm)` : ''}</span>
               : <button onClick={() => setRep((r) => logrado(r, selected.id, PASO_GRABADO, dayNum(), { bpm: tempo, key: baseKey ? key : undefined }))}>✓ Marcar «Grabado completo» en Mi repertorio ({tempo} bpm)</button>
           )}
+          {esTemaRep && snapshot.current?.id === selected.id && <GuardarParaComparar key={selected.id} id={selected.id} blob={takeAudio} />}
         </TakeAudio>
       )}
       {!recording && ataques.length > 0 && <DesviosToma ataques={ataques} onLoop={(c) => { setLoop([c, c]); setPending(null); }} />}

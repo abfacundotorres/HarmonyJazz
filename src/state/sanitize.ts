@@ -10,7 +10,7 @@ import { cleanCustom } from '../audio/metroVoices';
 import { cleanMixer } from '../audio/mixer';
 import { isMemoriaModo } from '../content/memoria';
 import { BPM } from '../content/repertorio';
-import { LARGOS_SESION, MAX_TEMAS_META, SEMANAS } from '../content/meta';
+import { LARGOS_SESION, MAX_TEMAS_META, MAX_TEXTO_VERSION, MAX_VERSIONES, SEMANAS } from '../content/meta';
 import { CONCERT_KEYS } from '../theory/chart';
 import { VOLUME } from './volume';
 import { THEME_IDS } from '../ui/themes';
@@ -277,6 +277,19 @@ export const sanitizeRepertorio: Sanitizer = (raw) => {
   return out;
 };
 
+/** Días de las tomas para comparar de cada tema. */
+export const sanitizeTomas: Sanitizer = (raw) => {
+  if (!isObj(raw)) return null;
+  const out: Record<string, { primera?: number; ahora?: number }> = {};
+  for (const [id, t] of Object.entries(raw).slice(0, 300)) {
+    if (id.length > 80 || !isObj(t)) continue;
+    const primera = num(t.primera, 0, 100000);
+    const ahora = num(t.ahora, 0, 100000);
+    if (primera !== undefined || ahora !== undefined) out[id] = { ...(primera !== undefined ? { primera: Math.floor(primera) } : {}), ...(ahora !== undefined ? { ahora: Math.floor(ahora) } : {}) };
+  }
+  return out;
+};
+
 /** Mi meta: títulos, plazo, última sesión y repasos en frío. Sin lista o sin día de inicio válidos, no hay meta. */
 export const sanitizeMeta: Sanitizer = (raw) => {
   if (!isObj(raw)) return null;
@@ -294,12 +307,30 @@ export const sanitizeMeta: Sanitizer = (raw) => {
       if (d !== undefined && i !== undefined) frio[id] = { d: Math.floor(d), i: Math.round(i) };
     }
   }
+  const escucha: Record<string, { v: string[]; d: number[] }> = {};
+  if (isObj(m.escucha)) {
+    for (const [t, e] of Object.entries(m.escucha).slice(0, 100)) {
+      if (t.length > 80 || !isObj(e)) continue;
+      const v = Array.isArray(e.v) ? e.v.flatMap((x) => (typeof x === 'string' && x.trim() ? [x.trim().slice(0, MAX_TEXTO_VERSION)] : [])).slice(0, MAX_VERSIONES) : [];
+      const d = Array.isArray(e.d) ? e.d.flatMap((x) => num(x, 0, 100000) ?? []).map(Math.floor).slice(-30) : [];
+      if (v.length || d.length) escucha[t] = { v: [...new Set(v)], d: [...new Set(d)] };
+    }
+  }
+  const empezo: Record<string, number> = {};
+  if (isObj(m.empezo)) {
+    for (const [t, x] of Object.entries(m.empezo).slice(0, 100)) {
+      const d = num(x, 0, 100000);
+      if (t.length <= 80 && d !== undefined) empezo[t] = Math.floor(d);
+    }
+  }
+  const concierto = num(m.concierto, 0, MAX_TEMAS_META);
   const sesion = num(m.sesion, 0, 100000);
   const largo = LARGOS_SESION.find((l) => l === m.largo);
   return {
     meta: {
       temas, inicio: Math.floor(inicio), semanas: Math.round(num(m.semanas, SEMANAS.min, SEMANAS.max) ?? 12), frio,
-      ...(sesion !== undefined ? { sesion: Math.floor(sesion) } : {}), ...(largo ? { largo } : {}),
+      ...(sesion !== undefined ? { sesion: Math.floor(sesion) } : {}), ...(largo ? { largo } : {}), ...(concierto !== undefined ? { concierto: Math.floor(concierto) } : {}),
+      ...(Object.keys(escucha).length ? { escucha } : {}), ...(Object.keys(empezo).length ? { empezo } : {}),
     },
   };
 };
@@ -361,6 +392,7 @@ export const SANITIZERS: Record<string, Sanitizer> = {
   temaestudio: sanitizeTemaEstudio,
   retossolo: sanitizeRetosSolo,
   meta: sanitizeMeta,
+  tomas: sanitizeTomas,
   solos: sanitizeSolos,
 };
 
