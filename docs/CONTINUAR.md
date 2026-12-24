@@ -240,3 +240,9 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - `Avance.retos` (`content/repertorio.ts`, `lograrReto`): por tema, id del reto → último día, mejor tempo y su tonalidad. No tilda pasos. Validado en `sanitizeRepertorio`. La clave general `retossolo` se sigue llenando (vale para las progresiones que no están en el repertorio).
 - UI: `RetosTema.tsx` (tarjeta de cada tema) enlaza a `#/playalong?p=<id>&reto=<id>`; `RetosSolo.tsx` anota sólo si la toma es de la forma entera.
 - La toma (`Take`) lleva el id del tema y si fue la forma completa: no se evalúa contra otro tema.
+
+## Cuatros con la app: variedad
+- `content/cuatros.ts`: turnos de 2, 4 u 8; empieza la app o el usuario; estilos `lineas`, `riff`, `arpegios`, `bebop`, `aire` y `mezcla` (cada turno cambia). Las frases siguen el acorde que suena en cada nota (antes, sólo el primero del compás) y respetan 3/4 y 6/8.
+- Frases nuevas en cada vuelta: `generarVueltas` (8) → `PlayOptions.melodias` en el motor. Con turnos impares (blues de 12) `empiezaLaApp` alterna quién abre cada vuelta.
+- El atril muestra de quién es el turno. Cambiar de tema o tonalidad apaga el motivo y los cuatros.
+- Sin verificar: cómo suenan las frases a oído; sólo se midieron reglas (arranque, cierre, registro, saltos, cromatismos que resuelven).

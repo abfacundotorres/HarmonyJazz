@@ -1553,3 +1553,10 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .cerrar-ventana button { min-height: 44px; }
 .retos-lista { display: grid; gap: 6px; padding-left: 1.4em; }
 .retos-lista button { width: 100%; text-align: left; }
+/* en el celular, con el coro a la vista, «Cerrar» no se sale de la cabecera del atril */
+@media (max-width: 400px) {
+  .atril-top { gap: 5px; }
+  .atril-top > button { padding-left: .5em; padding-right: .5em; }
+  .atril-top .atril-beats { gap: 4px; }
+  .atril-top .atril-beats i { width: .7rem; height: .7rem; }
+}
