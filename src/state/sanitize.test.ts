@@ -222,3 +222,15 @@ describe('sordina', () => {
     expect(sanitizeKey('settings', { sordina: 'otra' })).toEqual({});
   });
 });
+
+describe('los retos de solo guardados en cada tema', () => {
+  it('conserva los válidos y descarta o recorta lo dañado', () => {
+    const r = sanitizeKey('repertorio', {
+      'u:a': { hechos: [1], ultimo: 3, inicio: 2, retos: { guide: { dia: 5.7, bpm: 120.4, key: 'F' }, final: { dia: 6, bpm: 9999, key: 'H' }, 'MAL ID': { dia: 1 }, pocas: { bpm: 100 }, registro: 7 } },
+    });
+    expect(r).toEqual({ 'u:a': { hechos: [1], ultimo: 3, inicio: 2, retos: { guide: { dia: 5, bpm: 120, key: 'F' }, final: { dia: 6, bpm: 320 } } } });
+  });
+  it('sin retos válidos no agrega el campo', () => {
+    expect(sanitizeKey('repertorio', { 'u:a': { hechos: [], ultimo: 3, inicio: 2, retos: 'x' } })).toEqual({ 'u:a': { hechos: [], ultimo: 3, inicio: 2 } });
+  });
+});

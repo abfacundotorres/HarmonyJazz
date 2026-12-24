@@ -8,6 +8,7 @@ import { useMonth, usePersistentLibrary, useReading, useRepertorio, useRoute, us
 import { MisTemas } from '../components/MisTemas';
 import { QueEstudiar } from '../components/QueEstudiar';
 import { MapaTonalidades } from '../components/MapaTonalidades';
+import { RetosTema } from '../components/RetosTema';
 import { TemaEjercicios } from '../components/TemaEjercicios';
 import { progresionDeTema } from '../progresionDeTema';
 import { temasDeRepertorio } from '../repertorioTemas';
@@ -192,6 +193,7 @@ function TemaCard({ t, avance: a, hoy, delMes, enEstudio, diasSinTocar, tempoTem
         </ol>
         <Ejercicios id={t.id} lib={lib} abrir={query.get('t') === t.id} ex={query.get('t') === t.id ? query.get('ex') : null} k={query.get('t') === t.id ? query.get('k') : null} />
       </details>
+        <RetosTema id={t.id} name={t.name} avance={a} />
       </details>
     </section>
   );

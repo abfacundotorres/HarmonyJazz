@@ -178,10 +178,13 @@ export const RETOS: Reto[] = [
   },
 ];
 
+/** Cuántos retos están logrados (sólo cuentan los que existen). */
+export const cuantosLogrados = (logrados: Record<string, unknown>) => RETOS.filter((r) => Object.hasOwn(logrados, r.id)).length;
+
 export const retoPorId = (id: string) => RETOS.find((r) => r.id === id);
 
 /** Primer reto que todavía no se logró (null si están todos). */
-export function retoActual(logrados: Record<string, number>): Reto | null {
+export function retoActual(logrados: Record<string, unknown>): Reto | null {
   return RETOS.find((r) => !(r.id in logrados)) ?? null;
 }
 

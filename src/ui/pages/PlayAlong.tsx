@@ -46,7 +46,7 @@ import { Transcription } from '../components/Transcription';
 import { navigate, useSolos, useReading, usePersistentLibrary, useRepertorio, useRoute, useSettings, useTemaEstudio, useTemasDeRepertorio } from '../hooks';
 import { todosLosTemas } from '../todosLosTemas';
 import { consignaToma } from '../../content/toma';
-import { detalleDe, logrado, PASO_GRABADO, PASOS } from '../../content/repertorio';
+import { detalleDe, logrado, lograrReto, PASO_GRABADO, PASOS } from '../../content/repertorio';
 import { COROS_TOMA_INICIAL } from '../../content/toma';
 import { dayNum } from '../../state/progress';
 import { TomaCompleta } from '../components/TomaCompleta';
@@ -62,6 +62,10 @@ const ON_LATENCY_MS = 85;
 const OFF_LATENCY_MS = 90;
 
 interface Take {
+  /** Tema de la toma: no se evalúa contra otro si se cambia de tema después. */
+  id: string;
+  /** ¿Se grabó la forma entera (no un tramo en loop)? */
+  completa: boolean;
   chart: Chart;
   keyValue: string | null;
   mode?: 'major' | 'minor';
@@ -82,11 +86,11 @@ export function PlayAlong() {
   // sin un tema pedido en la dirección, se abre el que se está estudiando ahora (si hay)
   const [temaEstudio, setTemaEstudio] = useTemaEstudio();
   const selected = all.find((p) => p.id === (query.get('p') ?? temaEstudio.id)) ?? PROGRESSIONS[0];
-  const selectedIdRef = useRef(selected.id);
-  selectedIdRef.current = selected.id;
   const esEstudio = temaEstudio.id === selected.id;
 
-  const [estudioAbierto, setEstudioAbierto] = useState(query.get('estudio') === '1');
+  const [estudioAbierto, setEstudioAbierto] = useState(query.get('estudio') === '1' || !!query.get('reto'));
+  // «Practicarlo» de un reto (?reto=…): abre «Retos de solo» en ese reto
+  const [retoPedido] = useState(() => ({ tema: selected.id, reto: query.get('reto') ?? undefined }));
   // aviso de «Copiar a Mis temas» (aparte del de la biblioteca, para no repetirlo ni abrir esa sección)
   const [dpMsg, setDpMsg] = useState<string | null>(null);
   const [shift, setShift] = useState(0);
@@ -165,6 +169,7 @@ export function PlayAlong() {
   // llegar desde Mi repertorio (?toma=1) deja la tarjeta de la toma a la vista
   useEffect(() => {
     if (query.get('toma') === '1') document.querySelector('.toma')?.scrollIntoView({ block: 'center' });
+    else if (query.get('reto')) document.getElementById('retos-solo')?.scrollIntoView({ block: 'start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [atril, setAtril] = useState(false);
@@ -262,7 +267,7 @@ export function PlayAlong() {
     setCount(0);
     setTake(null);
     setTakeAudio(null);
-    snapshot.current = { chart: playChart, keyValue: baseKey ? key : null, mode: base.mode, tempo };
+    snapshot.current = { id: selected.id, completa: !loopValid, chart: playChart, keyValue: baseKey ? key : null, mode: base.mode, tempo };
     setRecording(true);
   };
   // sólo usa referencias y setters: se puede llamar desde el aviso de «terminó la toma» sin que quede un estado viejo
@@ -279,9 +284,12 @@ export function PlayAlong() {
       setTake({ ...snap, choruses });
       // las medidas del mejor chorus quedan en el historial del tema (de ahí sale el diagnóstico)
       const mejor = mejorChorus(choruses);
-      if (mejor) setSolos((h) => agregarToma(h, selectedIdRef.current, medir(mejor, snap.chart), dayNum()));
+      if (mejor) setSolos((h) => agregarToma(h, snap.id, medir(mejor, snap.chart), dayNum()));
     }
   };
+
+  // la última toma, sólo si es de este tema
+  const tomaTema = take?.id === selected.id ? take : null;
 
   // ---- toma completa: melodía, solo, melodía, con el micrófono y el acompañamiento a la vez ----
   const micRef = useRef<{ ensure: () => Promise<boolean> } | null>(null);
@@ -550,7 +558,7 @@ export function PlayAlong() {
       )}
       {takeAudio && !recording && (
         <TakeAudio blob={takeAudio} name={selected.name} onDiscard={() => setTakeAudio(null)}>
-          {esTemaRep && (
+          {esTemaRep && snapshot.current?.id === selected.id && (
             grabadoHecho
               ? <span className="muted small">✓ «Grabado completo» marcado en Mi repertorio{detalleDe(rep[selected.id], PASO_GRABADO).bpm ? ` (${detalleDe(rep[selected.id], PASO_GRABADO).bpm} bpm)` : ''}</span>
               : <button onClick={() => setRep((r) => logrado(r, selected.id, PASO_GRABADO, dayNum(), { bpm: tempo, key: baseKey ? key : undefined }))}>✓ Marcar «Grabado completo» en Mi repertorio ({tempo} bpm)</button>
@@ -628,15 +636,29 @@ export function PlayAlong() {
             esTemaRep
               ? () => {
                   const i = PASOS.findIndex((p) => p.id === 'improvisar');
-                  if (i < 0 || rep[selected.id]?.hechos.includes(i)) return null;
-                  setRep((r) => logrado(r, selected.id, i, dayNum(), { bpm: tempo, key: baseKey ? key : undefined }));
-                  return `Verificado: marqué «${PASOS[i].titulo}» en Mi repertorio (${tempo} bpm).`;
+                  if (i < 0 || !tomaTema || rep[selected.id]?.hechos.includes(i)) return null;
+                  if (!tomaTema.completa) return `Fue sobre un tramo en loop: para marcar «${PASOS[i].titulo}» en Mi repertorio, grabá la forma entera.`;
+                  setRep((r) => logrado(r, selected.id, i, dayNum(), { bpm: tomaTema.tempo, key: tomaTema.keyValue ?? undefined }));
+                  return `Verificado: marqué «${PASOS[i].titulo}» en Mi repertorio (${tomaTema.tempo} bpm).`;
                 }
               : undefined
           }
-          toma={take} sonando={melodiaApp?.quien === 'motivo'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'motivo', notas: n } : null); }} />
-        <CuatrosAlternados chart={chart} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} toma={take} sonando={melodiaApp?.quien === 'cuatros'} enLoop={!!loopValid} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'cuatros', notas: n } : null); }} />
-        <RetosSolo toma={take} />
+          toma={tomaTema} sonando={melodiaApp?.quien === 'motivo'} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'motivo', notas: n } : null); }} />
+        <CuatrosAlternados chart={chart} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} toma={tomaTema} sonando={melodiaApp?.quien === 'cuatros'} enLoop={!!loopValid} onOir={(n) => { setOirGuia(false); setMelodiaApp(n ? { quien: 'cuatros', notas: n } : null); }} />
+        <RetosSolo
+          key={selected.id}
+          toma={tomaTema}
+          inicial={retoPedido.tema === selected.id ? retoPedido.reto : undefined}
+          tema={
+            esTemaRep
+              ? {
+                  nombre: selected.name,
+                  retos: rep[selected.id]?.retos ?? {},
+                  onLogrado: (reto) => tomaTema && setRep((r) => lograrReto(r, selected.id, reto, dayNum(), { bpm: tomaTema.tempo, key: tomaTema.keyValue ?? undefined })),
+                }
+              : undefined
+          }
+        />
         <LineaGuiaTones chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} compasActual={mine && !mine.countIn && mine.bar >= 0 ? mine.bar + (loopValid ? loopValid[0] : 0) : -1} notaActual={ci >= 0 ? ci + offset : -1} oir={oirGuia} onOir={() => { setMelodiaApp(null); setOirGuia((v) => !v); }} />
         <FichaAcordes chart={chart} layout={layout} />
         <EscalaContexto chart={chart} layout={layout} keyValue={baseKey ? key : null} minor={base.mode === 'minor'} />
