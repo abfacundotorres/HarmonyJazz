@@ -25,6 +25,7 @@ const PAGES = {
   curricula: () => import('./pages/Curricula').then((m) => ({ default: m.Curricula })),
   lineas: () => import('./pages/Lineas').then((m) => ({ default: m.Lineas })),
   repertorio: () => import('./pages/Repertorio').then((m) => ({ default: m.Repertorio })),
+  concierto: () => import('./pages/Concierto').then((m) => ({ default: m.Concierto })),
   mes: () => import('./pages/Month').then((m) => ({ default: m.Month })),
   plan: () => import('./pages/PlanDelDia').then((m) => ({ default: m.PlanDelDia })),
 };
@@ -41,6 +42,7 @@ const More = lazy(PAGES.mas);
 const Curricula = lazy(PAGES.curricula);
 const Lineas = lazy(PAGES.lineas);
 const Repertorio = lazy(PAGES.repertorio);
+const Concierto = lazy(PAGES.concierto);
 const Month = lazy(PAGES.mes);
 const PlanDelDia = lazy(PAGES.plan);
 const Metronome = lazy(PAGES.metronomo);
@@ -126,6 +128,7 @@ export function App() {
           {page === 'lineas' && <Lineas />}
           {page === 'playalong' && <PlayAlong />}
           {page === 'repertorio' && <Repertorio />}
+          {page === 'concierto' && <Concierto />}
           {page === 'lecciones' && <Lessons />}
           {page === 'escalas' && <Scales />}
           {page === 'vocabulario' && <Vocab />}

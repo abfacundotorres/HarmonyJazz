@@ -1578,3 +1578,17 @@ body:has(.barra-flotante) .app { padding-bottom: 96px; }
 .version { min-width: 0; overflow-wrap: anywhere; }
 .toma-comparada { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .toma-comparada audio { margin: 6px 0; }
+.concierto-lista { padding-left: 1.4em; display: grid; gap: 12px; margin: 14px 0; }
+ul.concierto-lista { list-style: none; padding: 0; }
+.concierto-tema { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.concierto-tema b { min-width: 0; overflow-wrap: anywhere; }
+.concierto-tema .row { flex: none; flex-wrap: nowrap; margin: 0; }
+.concierto select { width: 100%; min-height: 44px; }
+.concierto label { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.concierto-lista input[type="number"] { width: 5em; min-height: 44px; padding-left: 8px; padding-right: 4px; }
+.escenario { text-align: center; min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.escenario p, .escenario h2 { margin: 0; }
+.escenario h2 { font-size: 2.2rem; overflow-wrap: anywhere; }
+.escenario-dato { font-size: 1.3rem; }
+.escenario-cuenta { font-size: 4rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.escenario-parte { font-size: 2rem; font-weight: 700; }

@@ -14,7 +14,7 @@ test.describe('menú de pantallas', () => {
     await expect(barra(page).getByRole('link')).toHaveText([
       'Hoy', 'Plan del día', 'Mi mes', 'Currícula', 'Progreso',
       'Lecciones', 'Camino de líneas', 'Escalas', 'Técnica', 'Vocabulario',
-      'Play-along', 'Temas', 'Metrónomo',
+      'Play-along', 'Temas', 'Concierto', 'Metrónomo',
       'Transcribir', 'Oído', 'Afinador',
       'Ajustes', 'Créditos',
     ]);

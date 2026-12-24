@@ -9,6 +9,7 @@ import { FOCI } from '../content/focus';
 import { cleanCustom } from '../audio/metroVoices';
 import { cleanMixer } from '../audio/mixer';
 import { isMemoriaModo } from '../content/memoria';
+import { CONCIERTO_VACIO, MAX_TEMAS_CONCIERTO, PAUSAS, type TemaConcierto, VUELTAS_INICIAL, VUELTAS_TEMA } from '../content/concierto';
 import { BPM } from '../content/repertorio';
 import { LARGOS_SESION, MAX_TEMAS_META, MAX_TEXTO_VERSION, MAX_VERSIONES, SEMANAS } from '../content/meta';
 import { CONCERT_KEYS } from '../theory/chart';
@@ -277,6 +278,25 @@ export const sanitizeRepertorio: Sanitizer = (raw) => {
   return out;
 };
 
+/** Modo concierto: lista de temas (sin repetir), pausa, si graba y el último. */
+export const sanitizeConcierto: Sanitizer = (raw) => {
+  if (!isObj(raw)) return null;
+  const temas = new Map<string, TemaConcierto>();
+  for (const t of Array.isArray(raw.temas) ? raw.temas : []) {
+    if (!isObj(t) || temas.size >= MAX_TEMAS_CONCIERTO) continue;
+    const id = str(t.id, 80);
+    if (!id) continue;
+    const bpm = num(t.bpm, 40, 320);
+    temas.set(id, { id, vueltas: Math.round(num(t.vueltas, VUELTAS_TEMA.min, VUELTAS_TEMA.max) ?? VUELTAS_INICIAL), ...(bpm !== undefined ? { bpm: Math.round(bpm) } : {}) });
+  }
+  const u = isObj(raw.ultimo) ? [num(raw.ultimo.d, 0, 100000), num(raw.ultimo.n, 0, MAX_TEMAS_CONCIERTO), num(raw.ultimo.c, 0, MAX_TEMAS_CONCIERTO)] : [];
+  const [d, n, c] = u;
+  return {
+    temas: [...temas.values()], pausa: PAUSAS.find((p) => p === raw.pausa) ?? CONCIERTO_VACIO.pausa, grabar: raw.grabar !== false,
+    ...(d !== undefined && n !== undefined && c !== undefined ? { ultimo: { d, n, c } } : {}),
+  };
+};
+
 /** Días de las tomas para comparar de cada tema. */
 export const sanitizeTomas: Sanitizer = (raw) => {
   if (!isObj(raw)) return null;
@@ -393,6 +413,7 @@ export const SANITIZERS: Record<string, Sanitizer> = {
   retossolo: sanitizeRetosSolo,
   meta: sanitizeMeta,
   tomas: sanitizeTomas,
+  concierto: sanitizeConcierto,
   solos: sanitizeSolos,
 };
 
