@@ -5,7 +5,7 @@
 import { dayOfIso, type Log } from '../state/progress';
 import { FOCI, focusById, type FocusTask, type FocusWeek, SESSIONS_PER_WEEK, WEEKS } from './focus';
 import { repertoireWeeks } from './standards';
-import { type DailyPlan, isoDate, keyOfDay, type PlanBlock, WARMUPS } from './plan';
+import { type DailyPlan, isoDate, keyOfDay, type PlanBlock, UNO_BIEN, WARMUPS } from './plan';
 import { PROGRESSIONS } from './progressions';
 
 export interface MonthPlan {
@@ -104,7 +104,7 @@ export function buildMonthPlan(d: Date, mp: MonthPlan, session: number, repName:
   const repPick = pickFor(session);
   const warm = WARMUPS[(session - 1) % WARMUPS.length];
   const blocks: PlanBlock[] = [
-    { id: 'warm', title: 'Calentamiento y sonido', detail: warm, link: '#/escucha', linkLabel: 'Abrir afinador' },
+    { id: 'warm', title: 'Calentamiento y sonido', detail: [UNO_BIEN, ...warm], link: '#/escucha', linkLabel: 'Abrir afinador' },
     areaBlock(area, area === 'tech' ? 'Técnica' : 'Lenguaje', focus.title, focus.weeks[pick.week], pick, key, mp.rep),
     areaBlock('rep', 'Repertorio', repName, rep[repPick.week], repPick, key, mp.rep),
   ];

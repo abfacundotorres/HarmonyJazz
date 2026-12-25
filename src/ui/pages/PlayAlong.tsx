@@ -52,10 +52,11 @@ import { ListenPanel } from '../components/ListenPanel';
 import { MelodyPanel } from '../components/MelodyPanel';
 import { Player } from '../components/Player';
 import { Transcription } from '../components/Transcription';
-import { navigate, useSolos, useReading, usePersistentLibrary, useRepertorio, useRoute, useSettings, useTemaEstudio, useTemasDeRepertorio } from '../hooks';
+import { navigate, useMeta, useSolos, useReading, usePersistentLibrary, useRepertorio, useRoute, useSettings, useTemaEstudio, useTemasDeRepertorio } from '../hooks';
 import { todosLosTemas } from '../todosLosTemas';
 import { consignaToma } from '../../content/toma';
 import { detalleDe, logrado, lograrReto, PASO_GRABADO, PASOS } from '../../content/repertorio';
+import { dejarEn, tempoDe } from '../../content/meta';
 import { COROS_TOMA_INICIAL } from '../../content/toma';
 import { dayNum } from '../../state/progress';
 import { TomaCompleta } from '../components/TomaCompleta';
@@ -116,7 +117,17 @@ export function PlayAlong() {
   const baseKey = base.key;
   const key = query.get('k') ?? baseKey ?? 'C';
 
-  const [tempo, setTempo] = useState(selected.tempo);
+  // un paso de Mi meta (?etapa=…) sigue al tempo en que quedó la última vez, y el que se elija ahora queda para la próxima
+  const [{ meta }, setMeta] = useMeta();
+  const [etapa] = useState(() => {
+    const p = Number(query.get('etapa') ?? NaN);
+    return PASOS[p] ? { tema: selected.id, paso: p, bpm: tempoDe(meta, selected.id, p) } : null;
+  });
+  const [tempo, setTempo] = useState(etapa?.bpm ?? selected.tempo);
+  const elegirTempo = (n: number) => {
+    setTempo(n);
+    if (etapa?.tema === selected.id) setMeta((g) => (g.meta ? { meta: dejarEn(g.meta, etapa.tema, { p: etapa.paso, bpm: n }, dayNum()) } : g));
+  };
   const [loop, setLoop] = useState<[number, number] | null>(null);
   const [pending, setPending] = useState<number | null>(null);
 
@@ -498,7 +509,7 @@ export function PlayAlong() {
         <Player
           chart={playChart}
           tempo={tempo}
-          onTempo={setTempo}
+          onTempo={elegirTempo}
           style={base.style}
           melodias={melodiaApp?.quien === 'cuatros' && !loopValid ? melodiaApp.cuatros.melodias : undefined}
           melody={melodiaAppSonando ?? (oirGuia ? guiaMel : melody)}
@@ -556,7 +567,7 @@ export function PlayAlong() {
           pos={callada && mine ? { ...mine, bar: -1, beat: -1 } : mine}
           loop={loopValid}
           tempo={tempo}
-          onTempo={setTempo}
+          onTempo={elegirTempo}
           playing={!!mine && mine.chorus >= 0}
           onToggle={() => control.current?.toggle()}
           onClose={() => setAtril(false)}

@@ -7,7 +7,7 @@ import { dayNum } from '../../state/progress';
 import { midiName, prettyAcc } from '../../theory/notes';
 import { ExerciseCard } from '../components/ExerciseCard';
 import { RutinaGuiada } from '../components/RutinaGuiada';
-import { useMastery, useReading } from '../hooks';
+import { useMastery, useReading, useRoute } from '../hooks';
 
 const MINUTOS = [5, 10, 15, 20, 30, 45, 60];
 // concierto: de Do5 a Do7 (en la trompeta en Si♭ se lee un tono más arriba)
@@ -18,7 +18,9 @@ const NOTAS_GRAVES = Array.from({ length: 37 }, (_, i) => 28 + i);
 /** Técnica: rutina de calentamiento a medida, flexibilidad por armónicos y registro. */
 export function Tecnica() {
   const { view } = useReading();
-  const [minutos, setMinutos] = useState(20);
+  const { query } = useRoute();
+  // Mi meta la abre con lo que corresponde al largo de la sesión (?min=…)
+  const [minutos, setMinutos] = useState(() => MINUTOS.find((m) => String(m) === query.get('min')) ?? 20);
   // el foco cambia solo cada día; se puede elegir otro
   const [foco, setFoco] = useState(() => dayNum() % FOCOS_RUTINA.length);
   const [hechos, setHechos] = useState<Record<string, boolean>>({});

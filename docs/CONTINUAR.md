@@ -312,3 +312,10 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - Pedido del usuario: nada de pasos de dos minutos. `rutina(minutos, foco)` da notas largas y uno o más focos de 10 minutos o más (con 10 en total, 5 y 5); el foco rota por día y se puede elegir. El temporizador avisa y espera: «5 minutos más» o «Pasar al siguiente».
 - `armarSesion` reparte según `ENTRAN` (cortas y de fondo por largo). Lo que no entra rota por día; miniconcierto y primera toma tienen prioridad sin frenar el paso. Al sumar un tipo de ítem, ponerlo en `cortas` o en `extras`, nunca directo en la salida.
 - «Contar desde hoy» / «Volver a empezar hoy» (`reiniciarMeta`): plazo y día 1 desde hoy; quedan lista, versiones, repasos y logros. En Mi mes, «Volver a empezar hoy» lleva a la sesión 1.
+
+## Seguir donde quedó
+
+- `meta.donde[id]` guarda día, tempo de práctica con su paso (`p`, `bpm`) y una nota. El Play-along lo lee y lo escribe sólo si se abre con `?etapa=<paso>` (los ítems «paso» de Mi meta); el tempo de otro paso no se hereda. La nota se escribe en la barra de la sesión y se ve en todos los ítems que trabajan ese tema (`deTrabajo`).
+- Al sincronizar gana el registro del día más nuevo, entero. `FORMATO` pasó a 2: los dos equipos tienen que tener esta versión.
+- «Calentar» abre Técnica con `?min=` según `CALENTAR`: 5, 5, 10 o 15 minutos.
+- Vite queda en `~8.3`: la 8.4 junta el código en un archivo de entrada de 755 kB y supera el límite que controla `e2e/hoy.spec.ts`. Revisar la partición antes de subirla.

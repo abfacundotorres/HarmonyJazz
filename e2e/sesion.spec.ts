@@ -113,3 +113,36 @@ test('frases al doble donde el ii–V dura un compás', async ({ page }) => {
   await s.locator('li').filter({ has: page.locator('button', { hasText: 'al doble' }) }).first().locator('summary').click();
   await expect(s.locator('li svg').first()).toBeVisible();
 });
+
+test('sigue donde quedó: el tempo del paso y lo pendiente vuelven al otro día', async ({ page }) => {
+  await preparar(page, { ...base([3], 10), repertorio: { 'u:ideal': { hechos: [3], ultimo: HOY, inicio: HOY - 5 } } });
+  await page.goto('/#/hoy');
+  await page.getByRole('button', { name: 'Empezar la sesión' }).click();
+  const b = barra(page);
+  await expect(b).toContainText('My Ideal: la forma');
+  await expect(b).not.toContainText('donde lo dejaste');
+  await page.locator('.player input[type="range"]').first().fill('84');
+  await b.getByLabel('Qué quedó para la próxima').fill('el puente se me va');
+  await b.getByRole('button', { name: 'Terminar' }).click();
+  await expect(page.getByText('Quedó pendiente: «el puente se me va»').first()).toBeVisible();
+  expect((await leer(page, 'meta')).meta.donde['u:ideal']).toEqual({ d: HOY, p: 0, bpm: 84, nota: 'el puente se me va' });
+  await page.clock.setFixedTime(new Date(2026, 11, 29, 12));
+  await page.reload();
+  await page.getByRole('button', { name: 'Empezar la sesión' }).click();
+  await b.getByRole('button', { name: 'Me salió' }).click();
+  await expect(b).toContainText('Seguís en 84 bpm, donde lo dejaste.');
+  await expect(page.locator('.player input[type="range"]').first()).toHaveValue('84');
+  await expect(b.getByLabel('Qué quedó para la próxima')).toHaveValue('el puente se me va');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // la melodía a otro tempo no hereda el de la forma
+  await page.goto('/#/playalong?p=u%3Aideal&etapa=1');
+  await page.reload();
+  await expect(page.locator('.player input[type="range"]').first()).toHaveValue('120');
+});
+
+test('calentar abre la rutina con lo que corresponde al largo de la sesión', async ({ page }) => {
+  await preparar(page, base([0, 3], 40));
+  await page.goto('/#/hoy');
+  await page.getByRole('button', { name: 'Empezar la sesión' }).click();
+  await expect(page.getByLabel('Tiempo disponible')).toHaveValue('10');
+});

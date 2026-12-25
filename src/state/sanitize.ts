@@ -9,14 +9,14 @@ import { FOCI } from '../content/focus';
 import { cleanCustom } from '../audio/metroVoices';
 import { cleanMixer } from '../audio/mixer';
 import { isMemoriaModo } from '../content/memoria';
-import type { Item } from '../content/meta';
+import type { Donde, Item } from '../content/meta';
 import { PASOS } from '../content/repertorio';
 import { MAX_CAIDAS } from '../content/partes';
 import { MAX_ITEMS_SESION } from '../content/sesion';
 import { MAX_FRASES_TEMA } from '../content/frasesTema';
 import { CONCIERTO_VACIO, MAX_TEMAS_CONCIERTO, PAUSAS, type TemaConcierto, VUELTAS_INICIAL, VUELTAS_TEMA } from '../content/concierto';
 import { BPM } from '../content/repertorio';
-import { LARGOS_SESION, MAX_TEMAS_META, MAX_TEXTO_VERSION, MAX_VERSIONES, SEMANAS } from '../content/meta';
+import { LARGOS_SESION, MAX_NOTA, MAX_TEMAS_META, MAX_TEXTO_VERSION, MAX_VERSIONES, SEMANAS } from '../content/meta';
 import { CONCERT_KEYS } from '../theory/chart';
 import { VOLUME } from './volume';
 import { THEME_IDS } from '../ui/themes';
@@ -400,6 +400,17 @@ export const sanitizeMeta: Sanitizer = (raw) => {
       if (t.length <= 80 && d !== undefined) empezo[t] = Math.floor(d);
     }
   }
+  const donde: Record<string, Donde> = {};
+  if (isObj(m.donde)) {
+    for (const [id, x] of Object.entries(m.donde).slice(0, 300)) {
+      if (id.length > 80 || !isObj(x)) continue;
+      const d = num(x.d, 0, 100000);
+      const bpm = num(x.bpm, BPM.min, BPM.max);
+      const p = typeof x.p === 'number' && PASOS[x.p] ? x.p : undefined;
+      const nota = typeof x.nota === 'string' && x.nota.trim() ? x.nota.slice(0, MAX_NOTA) : undefined;
+      if (d !== undefined && (nota || (bpm && p !== undefined))) donde[id] = { d: Math.floor(d), ...(bpm && p !== undefined ? { p, bpm: Math.round(bpm) } : {}), ...(nota ? { nota } : {}) };
+    }
+  }
   const concierto = num(m.concierto, 0, MAX_TEMAS_META);
   const sesion = num(m.sesion, 0, 100000);
   const largo = LARGOS_SESION.find((l) => l === m.largo);
@@ -407,7 +418,7 @@ export const sanitizeMeta: Sanitizer = (raw) => {
     meta: {
       temas, inicio: Math.floor(inicio), semanas: Math.round(num(m.semanas, SEMANAS.min, SEMANAS.max) ?? 12), frio,
       ...(sesion !== undefined ? { sesion: Math.floor(sesion) } : {}), ...(largo ? { largo } : {}), ...(concierto !== undefined ? { concierto: Math.floor(concierto) } : {}),
-      ...(Object.keys(escucha).length ? { escucha } : {}), ...(Object.keys(empezo).length ? { empezo } : {}),
+      ...(Object.keys(escucha).length ? { escucha } : {}), ...(Object.keys(empezo).length ? { empezo } : {}), ...(Object.keys(donde).length ? { donde } : {}),
     },
   };
 };

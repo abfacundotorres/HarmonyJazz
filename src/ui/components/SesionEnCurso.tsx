@@ -1,4 +1,5 @@
-import type { Item, Meta } from '../../content/meta';
+import { useState } from 'react';
+import { dejarEn, deTrabajo, type Item, MAX_NOTA, type Meta, tempoDe } from '../../content/meta';
 import { rearmar, type SesionGuiada, terminada, vigente } from '../../content/sesion';
 import { dayNum } from '../../state/progress';
 import { useMeta, useRoute } from '../hooks';
@@ -28,12 +29,15 @@ function Paso({ s, item, meta }: { s: SesionGuiada; item: Item; meta: Meta }) {
   };
   const y = (f: () => unknown) => () => { f(); ir(s, s.i + 1); };
   const paso = item.paso !== undefined;
+  // al tempo con que se llega: moverlo ahora no cambia el aviso
+  const [bpm] = useState(() => (item.tema && item.tipo === 'paso' && paso ? tempoDe(meta, item.tema, item.paso!) : null));
   const propio = item.tipo === 'frio' || item.tipo === 'escuchar';
   return (
     <section className="card sesionbar" aria-label="Sesión en curso">
       <span className="lbl">Paso {s.i + 1} de {s.items.length}</span>
       <h2 className="h3like">{item.titulo}</h2>
       <p className="small">{item.que}</p>
+      {bpm && <p className="small">Seguís en {bpm} bpm, donde lo dejaste.</p>}
       {item.tipo === 'escuchar' && item.actual && <Versiones titulo={item.actual} meta={meta} setMeta={(f) => setGuardada((g) => (g.meta ? { meta: f(g.meta) } : g))} />}
       <div className="row">
         {!aca && item.href && <button className="primary" onClick={() => ir(s, s.i)}>Ir al paso</button>}
@@ -47,6 +51,12 @@ function Paso({ s, item, meta }: { s: SesionGuiada; item: Item; meta: Meta }) {
         {paso && <button onClick={y(() => anotar.pasoListo(item))}>Ya me sale</button>}
         <button className={aca && !propio ? 'primary' : ''} onClick={seguir}>{propio ? 'Saltar' : ultimo ? 'Terminar' : 'Siguiente'}</button>
       </div>
+      {deTrabajo(item) && (
+        <label className="block small">
+          Qué quedó para la próxima
+          <input type="text" value={meta.donde?.[item.tema!]?.nota ?? ''} maxLength={MAX_NOTA} placeholder="Ej.: el puente se me va" onChange={(e) => { const nota = e.target.value; setGuardada((g) => (g.meta ? { meta: dejarEn(g.meta, item.tema!, { nota }, s.dia) } : g)); }} />
+        </label>
+      )}
       <div className="row sesionbar-pie">
         {s.i > 0 && <button onClick={() => ir(s, s.i - 1)}>← Anterior</button>}
         <button onClick={() => dejar(s)}>Dejar por ahora</button>

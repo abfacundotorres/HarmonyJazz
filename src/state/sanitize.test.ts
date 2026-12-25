@@ -251,6 +251,10 @@ describe('la meta guardada', () => {
     expect(sanitizeKey('tomas', { a: { primera: 5.2 }, b: { ahora: 'x' }, c: 3 })).toEqual({ a: { primera: 5 } });
   });
   it('sin lista o sin inicio no hay meta', () => {
+    expect(sanitizeKey('meta', { meta: { temas: ['A'], inicio: 1, semanas: 3, donde: { a: { d: 5, p: 3, bpm: 72, nota: 'x' }, b: { d: 5, bpm: 72 }, c: { d: 5, nota: ' ' }, d: { d: 5, p: 99, bpm: 9999, nota: 'y' }, e: 4 } } })).toMatchObject({
+      meta: { donde: { a: { d: 5, p: 3, bpm: 72, nota: 'x' }, d: { d: 5, nota: 'y' } } },
+    });
+    expect(Object.keys((sanitizeKey('meta', { meta: { temas: ['A'], inicio: 1, donde: { b: { d: 5, bpm: 72 }, c: { d: 5, nota: ' ' } } } }) as { meta: object }).meta)).not.toContain('donde');
     expect(sanitizeKey('meta', { meta: { temas: 'x', inicio: 1 } })).toEqual({});
     expect(sanitizeKey('meta', { meta: { temas: [] } })).toEqual({});
   });
