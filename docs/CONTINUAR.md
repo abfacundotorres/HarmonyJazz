@@ -306,3 +306,9 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - Las huellas (`huella` en las pistas; tamaño y tipo en el audio) evitan volver a subir o bajar lo mismo. Si el otro equipo cambió la ficha y acá no se bajó, se juntan pasajes, marcadores y apuntes.
 - Tope: 200 MB por audio. Al sacar un audio se borra la rama; GitHub libera el lugar cuando quiere.
 - Sin verificar: contra GitHub real y en un celular real.
+
+## Pocas cosas y con tiempo
+
+- Pedido del usuario: nada de pasos de dos minutos. `rutina(minutos, foco)` da notas largas y uno o más focos de 10 minutos o más (con 10 en total, 5 y 5); el foco rota por día y se puede elegir. El temporizador avisa y espera: «5 minutos más» o «Pasar al siguiente».
+- `armarSesion` reparte según `ENTRAN` (cortas y de fondo por largo). Lo que no entra rota por día; miniconcierto y primera toma tienen prioridad sin frenar el paso. Al sumar un tipo de ítem, ponerlo en `cortas` o en `extras`, nunca directo en la salida.
+- «Contar desde hoy» / «Volver a empezar hoy» (`reiniciarMeta`): plazo y día 1 desde hoy; quedan lista, versiones, repasos y logros. En Mi mes, «Volver a empezar hoy» lleva a la sesión 1.

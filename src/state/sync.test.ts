@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { diaConTema, type Meta } from '../content/meta';
 import { fusionar } from './fusion';
 import { ARCHIVO, claveValida, FORMATO, interpretar, type Pedir } from './nube';
 import { conectar, desconectar, enPalabras, olvidarBase, sincronizar } from './sync';
@@ -184,6 +185,15 @@ describe('fusión', () => {
     const d = (min: number, done: string[]) => ({ log: { '2026-01-01': { done, minutes: min } }, ear: { i: { n: min, ok: min, d: 5 } } });
     expect(fusionar(d(10, ['a']), d(25, ['a', 'b']), d(30, ['a', 'c']))).toEqual({ log: { '2026-01-01': { done: ['a', 'b', 'c'], minutes: 45 } }, ear: { i: { n: 45, ok: 45, d: 5 } } });
     expect(fusionar(null, d(25, []), d(30, [])).ear).toEqual({ i: { n: 30, ok: 30, d: 5 } });
+  });
+  it('volver a empezar la meta no se deshace al sincronizar, ni siquiera la primera vez', () => {
+    const vieja = { meta: { meta: { temas: ['Misty'], inicio: 10, semanas: 3, frio: {}, empezo: { Misty: 10 } } } };
+    const nueva = { meta: { meta: { temas: ['Misty'], inicio: 12, semanas: 3, frio: {} } } };
+    for (const [b, l, r] of [[vieja, nueva, vieja], [vieja, vieja, nueva], [null, nueva, vieja]] as const) {
+      const m = (fusionar(b, l, r) as { meta: { meta: Meta } }).meta.meta;
+      expect(m.inicio).toBe(12);
+      expect(diaConTema(m, 'Misty', 12)).toBeNull();
+    }
   });
   it('sesión, plan del mes y retos se toman enteros, los más nuevos; el inicio es el primero', () => {
     const b = { sesionhoy: { sesion: { t: 1, i: 0 } }, month: { startDay: 1, tech: 'a' }, repertorio: { x: { inicio: 50, retos: { r: { dia: 1, bpm: 90 } } } } };

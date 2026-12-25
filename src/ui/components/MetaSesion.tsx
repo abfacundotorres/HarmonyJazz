@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   agregarTemaMeta, agregarVersion, diaConTema, DIAS_PARA_VOLVER, diasSinSesion, escuchado, escuchaDe, estadoMeta, faltanParaConcierto, ETAPAS_TEMA, etapaDe, type Item, type LargoSesion, largoSugerido, LARGOS_SESION, MAX_TEMAS_META,
-  MAX_TEXTO_VERSION, MAX_VERSIONES, type Meta, metaNueva, primeroMeta, quitarTemaMeta, quitarVersion, RITMO_MINIMO, SEMANAS, SEMANAS_POR_TEMA, semanasSugeridas, VERSIONES,
+  MAX_TEXTO_VERSION, MAX_VERSIONES, type Meta, metaNueva, primeroMeta, quitarTemaMeta, reiniciarMeta, sinEstrenar, quitarVersion, RITMO_MINIMO, SEMANAS, SEMANAS_POR_TEMA, semanasSugeridas, VERSIONES,
 } from '../../content/meta';
 import { TEMAS_ESTUDIO } from '../../content/estudio';
 import { PASOS } from '../../content/repertorio';
@@ -54,7 +54,13 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
     if (i.paso !== undefined) setAviso(`«${PASOS[i.paso].titulo}» quedó logrado en Mi repertorio.`);
   };
   // la sesión guiada: un botón y se recorre sola
-  const [{ sesion }] = useSesion();
+  const [{ sesion }, setSesion] = useSesion();
+  const reiniciar = () => {
+    setMeta((m) => reiniciarMeta(m, hoy));
+    setSesion({ sesion: undefined });
+    setAviso('Listo: hoy es el día 1.');
+  };
+  const nada = sinEstrenar(meta, rep, tunes);
   const { ir } = useMoverSesion();
   const guiada = vigente(sesion, hoy, Date.now());
   const empezarSesion = () => ir(nuevaSesion(items, largo, hoy, Date.now()), 0);
@@ -72,6 +78,7 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
           : e.porTema >= RITMO_MINIMO ? `Quedan ${e.diasQuedan} días: un tema cada ${e.porTema}, más o menos.`
           : `Quedan ${e.diasQuedan} días y no alcanzan para los ${total - e.sabidos} que faltan. Mejor ${e.alcanzan <= 1 ? 'cerrar bien uno' : `cerrar bien ${e.alcanzan}`} que dejar todos a medias, o sumá semanas.`}
       </p>
+      {nada && meta.inicio < hoy && <p className="small">Todavía no arrancaste. <button onClick={reiniciar}>Contar desde hoy</button></p>}
       {paraConcierto !== null && <p className="small">{paraConcierto === 1 ? 'Falta un tema' : `Faltan ${paraConcierto} temas`} para tu próximo miniconcierto.</p>}
       {e.actual && (
         <p className="small">
@@ -120,7 +127,7 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
           </li>
         ))}
       </ol>
-      <ListaMeta meta={meta} setMeta={setMeta} dejar={dejar} temas={e.temas} actual={e.actual?.titulo ?? null} />
+      <ListaMeta meta={meta} setMeta={setMeta} dejar={dejar} reiniciar={reiniciar} temas={e.temas} actual={e.actual?.titulo ?? null} />
       <AvisosCalendario minutos={largo} hasta={meta.inicio + meta.semanas * 7} />
     </section>
   );
@@ -160,8 +167,8 @@ export function Versiones({ titulo, meta, setMeta }: { titulo: string; meta: Met
 }
 
 /** Los temas de la meta: cuál va ahora, agregar, quitar, plazo. */
-function ListaMeta({ meta, setMeta, dejar, temas, actual }: {
-  meta: Meta; setMeta: (f: (m: Meta) => Meta) => void; dejar: () => void; temas: { titulo: string; id: string | null; sabido: boolean }[]; actual: string | null;
+function ListaMeta({ meta, setMeta, dejar, reiniciar, temas, actual }: {
+  meta: Meta; setMeta: (f: (m: Meta) => Meta) => void; dejar: () => void; reiniciar: () => void; temas: { titulo: string; id: string | null; sabido: boolean }[]; actual: string | null;
 }) {
   const [nuevo, setNuevo] = useState('');
   return (
@@ -196,6 +203,7 @@ function ListaMeta({ meta, setMeta, dejar, temas, actual }: {
       {meta.semanas < semanasSugeridas(temas.length) && (
         <p><button onClick={() => setMeta((m) => ({ ...m, semanas: semanasSugeridas(m.temas.length) }))}>Pasar a tres semanas por tema ({semanasSugeridas(temas.length)})</button></p>
       )}
+      <p><button onClick={() => window.confirm('¿Contar los días desde hoy? El plazo vuelve a empezar entero; tu lista, los repasos y lo que ya lograste quedan.') && reiniciar()}>Volver a empezar hoy</button></p>
       <p><button onClick={() => window.confirm('¿Dejar la meta? Se borran la lista, las versiones y los repasos en frío; los pasos de tus temas quedan como están.') && dejar()}>Dejar la meta</button></p>
     </details>
   );

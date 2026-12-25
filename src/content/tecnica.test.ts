@@ -54,9 +54,16 @@ describe('técnica', () => {
 });
 
 describe('rutina guiada', () => {
+  it('pocas cosas con tiempo: de 15 minutos en adelante ningún foco baja de diez, y todos entran rotando', () => {
+    for (const m of [15, 20, 30, 45, 60]) for (const f of [0, 1, 2]) expect(Math.min(...rutina(m, f).slice(1).map((p) => p.minutos)), `${m}`).toBeGreaterThanOrEqual(10);
+    expect(rutina(20).map((p) => [p.id, p.minutos])).toEqual([['largas', 5], ['flex', 15]]);
+    expect(rutina(5).map((p) => p.id)).toEqual(['largas']);
+    expect(rutina(10, 2).map((p) => [p.id, p.minutos])).toEqual([['largas', 5], ['frase', 5]]);
+    expect(rutina(45, 2).map((p) => p.id)).toEqual(['largas', 'frase', 'flex', 'escalas']);
+  });
   it('intercala descansos entre pasos y no los pone al principio ni al final', () => {
     const t = secuenciaGuiada(rutina(15));
-    expect(t).toHaveLength(5 + 4);
+    expect(t.map((x) => x.id)).toEqual(['largas', 'descanso-1', 'flex']);
     expect(t[0].descanso).toBe(false);
     expect(t[t.length - 1].descanso).toBe(false);
     expect(t.filter((x) => x.descanso).every((x) => x.segundos === DESCANSO_SEG)).toBe(true);

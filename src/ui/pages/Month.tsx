@@ -176,6 +176,7 @@ export function Month() {
             <a className="button primary" href="#/plan">Ir al plan</a>
             <a className="button" href="#/curricula">Currícula</a>
             <button onClick={() => setEditing(true)}>Cambiar los focos</button>
+            {session > 1 && <button onClick={() => window.confirm('¿Volver a la sesión 1 desde hoy? Los focos y tu progreso quedan igual.') && setMp({ ...mp, startDay: dayNum(today), ajuste: undefined })}>Volver a empezar hoy</button>}
           </div>
         </section>
       )}

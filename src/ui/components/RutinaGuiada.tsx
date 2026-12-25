@@ -27,13 +27,15 @@ function avisar(ctx: AudioContext | null, fin: boolean) {
   }
 }
 
-/** Temporizador de la rutina: pasa solo de un paso al siguiente, con descansos cortos y un aviso en cada cambio. */
+/** Temporizador de la rutina: avisa cuando se cumple cada paso y espera; los descansos sí pasan solos. */
 export function RutinaGuiada({ pasos }: { pasos: PasoRutina[] }) {
   const tramos = secuenciaGuiada(pasos);
   const [idx, setIdx] = useState(0);
   const [resta, setResta] = useState(tramos[0]?.segundos ?? 0);
   const [corre, setCorre] = useState(false);
   const [fin, setFin] = useState(false);
+  // se cumplió el tiempo de un paso: no se corta, espera a que decidas
+  const [cumplido, setCumplido] = useState(false);
   const ctx = useRef<AudioContext | null>(null);
   const hasta = useRef(0);
   const clave = tramos.map((t) => `${t.id}:${t.segundos}`).join('|');
@@ -45,6 +47,7 @@ export function RutinaGuiada({ pasos }: { pasos: PasoRutina[] }) {
     setResta(tramos[0]?.segundos ?? 0);
     setCorre(false);
     setFin(false);
+    setCumplido(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave]);
 
@@ -53,14 +56,13 @@ export function RutinaGuiada({ pasos }: { pasos: PasoRutina[] }) {
     const t = setInterval(() => {
       const falta = (hasta.current - Date.now()) / 1000;
       if (falta > 0) return setResta(falta);
-      if (idx + 1 >= tramos.length) {
-        avisar(ctx.current, true);
+      avisar(ctx.current, idx + 1 >= tramos.length);
+      if (!tramos[idx].descanso) {
         setCorre(false);
-        setFin(true);
+        setCumplido(true);
         setResta(0);
         return;
       }
-      avisar(ctx.current, false);
       hasta.current = Date.now() + tramos[idx + 1].segundos * 1000;
       setIdx(idx + 1);
       setResta(tramos[idx + 1].segundos);
@@ -87,7 +89,23 @@ export function RutinaGuiada({ pasos }: { pasos: PasoRutina[] }) {
     setCorre(true);
     void base;
   };
+  const correr = (segundos: number) => {
+    hasta.current = Date.now() + segundos * 1000;
+    setResta(segundos);
+    setCumplido(false);
+    setCorre(true);
+  };
+  const pasar = () => {
+    if (idx + 1 >= tramos.length) {
+      setCumplido(false);
+      setFin(true);
+      return;
+    }
+    setIdx(idx + 1);
+    correr(tramos[idx + 1].segundos);
+  };
   const saltar = () => {
+    if (cumplido) return pasar();
     if (idx + 1 >= tramos.length) return;
     setIdx(idx + 1);
     setResta(tramos[idx + 1].segundos);
@@ -96,6 +114,7 @@ export function RutinaGuiada({ pasos }: { pasos: PasoRutina[] }) {
   const reiniciar = () => {
     setCorre(false);
     setFin(false);
+    setCumplido(false);
     setIdx(0);
     setResta(tramos[0].segundos);
   };
@@ -106,7 +125,7 @@ export function RutinaGuiada({ pasos }: { pasos: PasoRutina[] }) {
     <div className="rutina-guiada">
       <h3>Temporizador guiado</h3>
       <p className="muted small">
-        Pasa solo de un paso al siguiente y avisa con un pitido y vibración. Entre pasos hay {tramos.find((x) => x.descanso)?.segundos ?? 0} s de descanso (se suman a los minutos de arriba: en total {mmss(total)}).
+        Avisa con un pitido y vibración cuando se cumple el tiempo, pero no te corta: seguís con cinco minutos más o pasás al siguiente. {tramos.some((x) => x.descanso) && <>Entre pasos hay {tramos.find((x) => x.descanso)?.segundos} s de descanso (en total {mmss(total)}).</>}
       </p>
       {fin ? (
         <p role="status"><b>Terminaste la rutina.</b> Buen trabajo: descansá los labios.</p>
@@ -114,12 +133,18 @@ export function RutinaGuiada({ pasos }: { pasos: PasoRutina[] }) {
         <>
           <p aria-live="polite"><b>{t.titulo}</b> · paso {idx + 1} de {tramos.length}</p>
           <p className="timer" role="timer" aria-label="Tiempo que falta del tramo" style={{ fontSize: '2.2rem', margin: '.2rem 0' }}>{mmss(resta)}</p>
+          {cumplido && <p role="status">Se cumplió el tiempo. Si todavía no sale como querés, quedate.</p>}
           <p className="muted small">{t.que}</p>
         </>
       )}
       <div className="row">
-        {!corre ? <button className="primary" onClick={empezar}>{fin ? 'Empezar de nuevo' : resta < tramos[idx].segundos ? 'Seguir' : 'Empezar la rutina'}</button> : <button onClick={() => setCorre(false)}>Pausar</button>}
-        <button onClick={saltar} disabled={fin || idx + 1 >= tramos.length}>Saltar este tramo</button>
+        {cumplido ? (
+          <>
+            <button className="primary" onClick={() => correr(300)}>5 minutos más</button>
+            <button onClick={pasar}>{idx + 1 >= tramos.length ? 'Terminar' : 'Pasar al siguiente'}</button>
+          </>
+        ) : !corre ? <button className="primary" onClick={empezar}>{fin ? 'Empezar de nuevo' : resta < tramos[idx].segundos ? 'Seguir' : 'Empezar la rutina'}</button> : <button onClick={() => setCorre(false)}>Pausar</button>}
+        {!cumplido && <button onClick={saltar} disabled={fin || idx + 1 >= tramos.length}>Saltar este tramo</button>}
         <button onClick={reiniciar}>Reiniciar</button>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { flexEn, POSICIONES, anotarGrave, anotarRegistro, EJERCICIOS_PEDAL, MAX_FILAS_REGISTRO, pedalLick, PATRONES_FLEX, resumenGrave, resumenRegistro, rutina, type FilaRegistro } from '../../content/tecnica';
+import { flexEn, FOCOS_RUTINA, POSICIONES, anotarGrave, anotarRegistro, EJERCICIOS_PEDAL, MAX_FILAS_REGISTRO, pedalLick, PATRONES_FLEX, resumenGrave, resumenRegistro, rutina, type FilaRegistro } from '../../content/tecnica';
 import { parseLine } from '../../content/licks';
 import { parseChart } from '../../theory/chart';
 import { usePersistent } from '../../state/storage';
@@ -9,7 +9,7 @@ import { ExerciseCard } from '../components/ExerciseCard';
 import { RutinaGuiada } from '../components/RutinaGuiada';
 import { useMastery, useReading } from '../hooks';
 
-const MINUTOS = [5, 10, 15, 20, 30];
+const MINUTOS = [5, 10, 15, 20, 30, 45, 60];
 // concierto: de Do5 a Do7 (en la trompeta en Si♭ se lee un tono más arriba)
 const NOTAS_REGISTRO = Array.from({ length: 25 }, (_, i) => 72 + i);
 // la más grave: de Mi1 a Mi3 de concierto (de los contrapedales a la nota más baja normal)
@@ -18,9 +18,11 @@ const NOTAS_GRAVES = Array.from({ length: 37 }, (_, i) => 28 + i);
 /** Técnica: rutina de calentamiento a medida, flexibilidad por armónicos y registro. */
 export function Tecnica() {
   const { view } = useReading();
-  const [minutos, setMinutos] = useState(10);
+  const [minutos, setMinutos] = useState(20);
+  // el foco cambia solo cada día; se puede elegir otro
+  const [foco, setFoco] = useState(() => dayNum() % FOCOS_RUTINA.length);
   const [hechos, setHechos] = useState<Record<string, boolean>>({});
-  const pasos = useMemo(() => rutina(minutos), [minutos]);
+  const pasos = useMemo(() => rutina(minutos, foco), [minutos, foco]);
   const [patron, setPatron] = useState(PATRONES_FLEX[0].id);
   const [posicion, setPosicion] = useState(0);
   const [mastery] = useMastery();
@@ -44,13 +46,18 @@ export function Tecnica() {
     <div className="page tecnica">
       <section className="card">
         <h2>Rutina de calentamiento</h2>
-        <p className="muted small">Elegí cuánto tiempo tenés y la app reparte los minutos entre los pasos. Podés tildar cada paso cuando lo termines o usar el temporizador guiado de más abajo.</p>
+        <p className="muted small">Pocas cosas y con tiempo para hacerlas bien: notas largas y un foco. Desde media hora entra otro. Lo que hoy no va, va otro día.</p>
         <label>
           Tiempo disponible
           <select value={minutos} onChange={(e) => { setMinutos(Number(e.target.value)); setHechos({}); }}>
             {MINUTOS.map((m) => <option key={m} value={m}>{m} minutos</option>)}
           </select>
         </label>
+        <div className="row" role="group" aria-label="Foco de hoy">
+          {FOCOS_RUTINA.map((f, i) => (
+            <button key={f.id} className={foco === i ? 'on' : ''} aria-pressed={foco === i} disabled={minutos <= 5} onClick={() => { setFoco(i); setHechos({}); }}>{f.titulo}</button>
+          ))}
+        </div>
         <ol className="rutina">
           {pasos.map((s) => (
             <li key={s.id}>
