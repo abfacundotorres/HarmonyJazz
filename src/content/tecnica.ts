@@ -110,33 +110,29 @@ export interface PasoRutina {
   href: string;
 }
 
-const BASE: { id: string; titulo: string; peso: number; que: string; href: string }[] = [
-  { id: 'respirar', titulo: 'Respiración y buzzing', peso: 10, que: 'Aire largo y relajado; zumbido de labios sin boquilla y con ella, sin presionar.', href: '#/tecnica' },
-  { id: 'largas', titulo: 'Notas largas', peso: 20, que: 'Notas sostenidas y parejas en el registro medio; el afinador te muestra cuánto se mueven.', href: '#/escucha' },
-  { id: 'flex', titulo: 'Flexibilidad', peso: 25, que: 'Ligaduras por armónicos, despacio y sin forzar.', href: '#/tecnica' },
-  { id: 'escalas', titulo: 'Escalas', peso: 20, que: 'Una escala en las doce tonalidades, o la que toque hoy.', href: '#/escalas' },
-  { id: 'frase', titulo: 'Una frase por las 12 tonalidades', peso: 25, que: 'Una frase del Vocabulario por las doce, de corrido.', href: '#/vocabulario' },
+type Base = Omit<PasoRutina, 'minutos'>;
+const ENTRADA: Base = { id: 'largas', titulo: 'Entrar en calor: notas largas', que: 'Respirá hondo, un poco de zumbido y después notas largas en el registro medio, parejas y sin apuro. El afinador muestra cuánto se mueven.', href: '#/escucha' };
+/** Lo que se trabaja a fondo: uno por vez, y va rotando. */
+export const FOCOS_RUTINA: Base[] = [
+  { id: 'flex', titulo: 'Flexibilidad', que: 'Un solo ejercicio de armónicos por varias posiciones, despacio. Descansá tanto como tocás.', href: '#/tecnica' },
+  { id: 'escalas', titulo: 'Escalas', que: 'Una sola escala, lenta, hasta que salga pareja. Recién después cambiá de tonalidad o de tempo.', href: '#/escalas' },
+  { id: 'frase', titulo: 'Una frase', que: 'Una sola frase del Vocabulario: primero que salga en una tonalidad, después la llevás a otras. Las que entren, bien.', href: '#/vocabulario' },
 ];
+/** Con menos que esto por foco no se llega a trabajar: se hacen menos cosas. */
+export const MINIMO_FOCO = 10;
 
-/** La rutina para `minutos` minutos (de 5 a 60): cada paso lleva su parte, sin pasos de menos de un minuto y sumando justo el total. */
-export function rutina(minutos: number): PasoRutina[] {
+/** La rutina para `minutos` minutos (de 5 a 60): notas largas y pocos focos con tiempo de verdad, desde `foco` (los demás van otro día). */
+export function rutina(minutos: number, foco = 0): PasoRutina[] {
   const total = Math.max(5, Math.min(60, Math.round(minutos)));
-  const pesos = BASE.reduce((a, b) => a + b.peso, 0);
-  const min = BASE.map((b) => Math.max(1, Math.floor((total * b.peso) / pesos)));
-  let falta = total - min.reduce((a, b) => a + b, 0);
-  // lo que sobra o falta se reparte de a un minuto empezando por los pasos de más peso
-  const orden = BASE.map((_, i) => i).sort((a, b) => BASE[b].peso - BASE[a].peso);
-  for (let k = 0; falta !== 0 && k < 1000; k++) {
-    const i = orden[k % orden.length];
-    if (falta > 0) {
-      min[i]++;
-      falta--;
-    } else if (min[i] > 1) {
-      min[i]--;
-      falta++;
-    }
-  }
-  return BASE.map((b, i) => ({ id: b.id, titulo: b.titulo, minutos: min[i], que: b.que, href: b.href }));
+  const entrada = total < 15 ? 5 : total < 40 ? Math.max(5, Math.round(total / 4)) : 10;
+  const queda = total - entrada;
+  // con 10 minutos entran 5 y 5; de ahí para arriba, ningún foco baja del mínimo
+  const n = queda <= 0 ? 0 : Math.max(1, Math.min(FOCOS_RUTINA.length, Math.floor(queda / MINIMO_FOCO)));
+  const focos = Array.from({ length: n }, (_, k) => {
+    const f = FOCOS_RUTINA[(((foco + k) % FOCOS_RUTINA.length) + FOCOS_RUTINA.length) % FOCOS_RUTINA.length];
+    return { ...f, minutos: Math.floor(queda / n) + (k < queda % n ? 1 : 0) };
+  });
+  return [{ ...ENTRADA, minutos: entrada }, ...focos];
 }
 
 /** Un tramo de la rutina guiada: un paso o un descanso entre pasos. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agregarTemaMeta, agregarVersion, anotarFrio, diaConTema, empezar, escuchado, escuchaDe, etapaDe, pasoDeMeta, quitarVersion, semanasSugeridas, VERSIONES, armarSesion, type Contexto, estadoMeta, idDeTitulo, largoSugerido, type Meta, conciertoPendiente, faltanParaConcierto, metaNueva, paraFrio, primeroMeta, quitarTemaMeta, TEMAS_INICIALES } from './meta';
+import { agregarTemaMeta, agregarVersion, anotarFrio, diaConTema, empezar, escuchado, escuchaDe, etapaDe, pasoDeMeta, quitarVersion, semanasSugeridas, VERSIONES, armarSesion, type Contexto, estadoMeta, idDeTitulo, largoSugerido, type Meta, conciertoPendiente, faltanParaConcierto, metaNueva, paraFrio, primeroMeta, quitarTemaMeta, reiniciarMeta, sinEstrenar, TEMAS_INICIALES } from './meta';
 import { RETOS } from './retosSolo';
 
 const HOY = 20000;
@@ -55,9 +55,19 @@ describe('la sesión', () => {
   it('crece con el tiempo que hay', () => {
     const rep = { 'u:tema0': av([0]) };
     expect(tipos({ rep, largo: 10 })).toEqual(['frio', 'paso']);
-    expect(tipos({ rep, largo: 20 })).toEqual(['calentar', 'frio', 'paso', 'solo']);
-    expect(tipos({ rep, largo: 20, hoy: HOY + 1 })).toEqual(['calentar', 'frio', 'paso']);
-    expect(tipos({ rep, largo: 40, flojos: { 'u:tema0': [3] } })).toEqual(['calentar', 'frio', 'flojos', 'paso', 'solo']);
+    expect([0, 1, 2].map((k) => tipos({ rep, largo: 20, hoy: HOY + k }))).toEqual([['calentar', 'frio', 'solo'], ['calentar', 'frio', 'paso'], ['calentar', 'frio', 'paso']]);
+    expect(tipos({ rep, largo: 40 })).toEqual(['calentar', 'frio', 'paso', 'solo']);
+    expect(tipos({ rep, largo: 60, flojos: { 'u:tema0': [3] } })).toHaveLength(5);
+  });
+  it('nunca amontona: a cada cosa de fondo le tocan al menos diez minutos, y lo que no entra aparece otro día', () => {
+    const reps: Contexto['rep'][] = [{}, { 'u:tema0': av([0, 1, 3]) }, { 'u:tema0': av([0, 1, 2, 3, 4, 5]), 'u:tema1': av([0, 1, 3]) }, { 'u:tema0': av([0, 1, 2, 3, 4, 5]), 'u:tema1': av([0, 1, 2, 3, 4, 5]) }];
+    for (const rep of reps) {
+      const flojos = { 'u:tema0': [1], 'u:tema1': [2], 'u:tema2': [2] };
+      for (const [largo, max] of [[10, 2], [20, 3], [40, 5], [60, 6]] as const) for (let k = 0; k < 30; k++) expect(tipos({ rep, flojos, largo, hoy: HOY + k }).length).toBeLessThanOrEqual(max);
+      const vistos = (largo: 20 | 40) => new Set(Array.from({ length: 30 }, (_, k) => tipos({ rep, flojos, largo, hoy: HOY + k })).flat());
+      expect([...vistos(20)].sort()).toEqual([...vistos(40)].sort());
+      expect(vistos(20)).toContain('paso');
+    }
   });
   it('una prueba en frío ya hecha hoy no se reemplaza por otra', () => {
     const rep = { 'u:tema0': av([0]), 'u:tema1': av([0]) };
@@ -75,18 +85,23 @@ describe('la sesión', () => {
   });
   it('el solo propone el primer reto que falta en ese tema', () => {
     const rep = { 'u:tema0': { ...av([0]), retos: { respiro: { dia: 1 } } } };
-    expect(armarSesion(escuchada(), ctx({ rep, largo: 40 })).find((i) => i.tipo === 'solo')?.href).toContain('reto=guide');
+    expect(armarSesion(escuchada(), ctx({ rep, largo: 60 })).find((i) => i.tipo === 'solo')?.href).toContain('reto=guide');
   });
   it('en una sesión larga con dos temas sabidos se graba y se tocan seguidos', () => {
     const rep = { 'u:tema0': av([0, 1, 2, 3, 4, 5]), 'u:tema1': av([0, 1, 2, 3, 4, 5, 6]) };
-    expect(tipos({ rep, largo: 60 })).toEqual(['calentar', 'frio', 'frio', 'paso', 'solo', 'forma', 'grabar', 'concierto']);
-    expect(tipos({ rep, largo: 60 }, { ...escuchada(), concierto: 2 })).toEqual(['calentar', 'frio', 'frio', 'paso', 'solo', 'forma', 'grabar', 'set']);
+    const largo = tipos({ rep, largo: 60 });
+    expect(largo).toHaveLength(6);
+    expect(largo.slice(0, 4)).toEqual(['calentar', 'frio', 'frio', 'paso']);
+    expect(largo[5]).toBe('concierto');
+    const dias = Array.from({ length: 4 }, (_, k) => tipos({ rep, largo: 60, hoy: HOY + k }, { ...escuchada(), concierto: 2 }));
+    expect(new Set(dias.flat())).toEqual(new Set(['calentar', 'frio', 'paso', 'solo', 'forma', 'grabar', 'set']));
   });
-  it('seguir la forma alterna por día en las sesiones de 20 y necesita saber las fundamentales', () => {
+  it('seguir la forma aparece algunos días en las sesiones de 20 y necesita saber las fundamentales', () => {
     const rep = { 'u:tema0': av([0, 1, 3]) };
     const hay = (hoy: number, r = rep) => armarSesion(escuchada(), ctx({ rep: r, largo: 20, hoy })).some((i) => i.tipo === 'forma');
-    expect(hay(HOY) !== hay(HOY + 1)).toBe(true);
-    expect([HOY, HOY + 1].some((h) => hay(h, { 'u:tema0': av([0, 3]) }))).toBe(false);
+    const dias = Array.from({ length: 12 }, (_, k) => HOY + k);
+    expect(dias.some((h) => hay(h)) && !dias.every((h) => hay(h))).toBe(true);
+    expect(dias.some((h) => hay(h, { 'u:tema0': av([0, 3]) }))).toBe(false);
   });
   it('con todos aprendidos sigue habiendo qué tocar, aun con diez minutos', () => {
     const rep = Object.fromEntries(tunes.map((t) => [t.id, av([0, 1, 2, 3, 4, 5, 6], HOY)]));
@@ -153,8 +168,18 @@ describe('escucha y primera toma', () => {
     expect(armarSesion(m, ctx({ rep: { 'u:tema0': av([0, 1, 3]) } })).map((i) => i.tipo)).not.toContain('primera');
     expect(armarSesion(metaNueva(HOY), ctx()).map((i) => i.tipo)).not.toContain('primera');
   });
-  it('un tema recién sabido pide su toma de cierre en una sesión normal', () => {
-    expect(tipos({ rep: { 'u:tema0': av([0, 1, 2, 3, 4, 5], HOY) } })).toEqual(['calentar', 'paso', 'solo', 'grabar']);
+  it('un tema recién sabido pide su toma de cierre en los días siguientes', () => {
+    expect(Array.from({ length: 9 }, (_, k) => tipos({ hoy: HOY + k, rep: { 'u:tema0': av([0, 1, 2, 3, 4, 5], HOY) } })).flat()).toContain('grabar');
+  });
+  it('volver a empezar cuenta desde hoy sin perder la lista, las versiones ni los repasos', () => {
+    const m = { ...empezar(agregarVersion(metaNueva(HOY - 1), 'Misty', 'A'), 'My Ideal', HOY - 1), sesion: HOY - 1, largo: 40 as const };
+    expect(sinEstrenar(m, {}, tunes)).toBe(true);
+    expect(sinEstrenar(escuchado(m, 'My Ideal', HOY - 1), {}, tunes)).toBe(false);
+    expect(sinEstrenar(m, { 'u:tema0': av([3]) }, tunes)).toBe(false);
+    const r = reiniciarMeta(m, HOY);
+    expect(r).toMatchObject({ inicio: HOY, largo: 40, temas: m.temas, escucha: m.escucha });
+    expect(diaConTema(r, 'My Ideal', HOY)).toBeNull();
+    expect(estadoMeta(r, {}, tunes, HOY).diasQuedan).toBe(168);
   });
   it('las versiones no se repiten, tienen tope y se quitan', () => {
     let m = agregarVersion(agregarVersion(metaNueva(HOY), 'Misty', ' A '), 'Misty', 'A');
@@ -173,7 +198,7 @@ describe('escucha y primera toma', () => {
 
 describe('improvisar y tocar en vivo', () => {
   it('el solo trabaja lo más flojo de las tomas, salvo que ya esté logrado en ese tema', () => {
-    const solo = (retos: Record<string, { dia: number }>) => armarSesion(escuchada(), ctx({ largo: 40, retoFlojo: 'final', rep: { 'u:tema0': { ...av([0]), retos } } })).find((i) => i.tipo === 'solo')!;
+    const solo = (retos: Record<string, { dia: number }>) => armarSesion(escuchada(), ctx({ largo: 60, retoFlojo: 'final', rep: { 'u:tema0': { ...av([0]), retos } } })).find((i) => i.tipo === 'solo')!;
     expect(solo({}).href).toContain('reto=final');
     expect(solo({}).que).toContain('lo más flojo');
     expect(solo({ final: { dia: 1 } }).href).toContain('reto=respiro');

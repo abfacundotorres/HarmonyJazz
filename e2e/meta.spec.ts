@@ -142,3 +142,15 @@ test('con dos temas aprendidos toca un miniconcierto, y al hacerlo queda anotado
   await expect(meta(page)).toContainText('Faltan 2 temas para tu próximo miniconcierto');
   expect((await leer(page, 'meta')).meta.concierto).toBe(2);
 });
+
+test('si se empezó la meta y ese día no se estudió, se cuenta desde hoy sin perder la lista', async ({ page }) => {
+  await preparar(page, { meta: { meta: { temas: ['Misty', 'Oleo'], inicio: HOY - 1, semanas: 6, frio: {}, largo: 20, sesion: HOY - 1, empezo: { Misty: HOY - 1 } } } });
+  await page.goto('/#/hoy');
+  await expect(meta(page)).toContainText('Quedan 41 días');
+  await meta(page).getByRole('button', { name: 'Contar desde hoy' }).click();
+  await expect(meta(page)).toContainText('Quedan 42 días');
+  await expect(meta(page).getByRole('button', { name: 'Contar desde hoy' })).toHaveCount(0);
+  expect((await leer(page, 'meta')).meta).toMatchObject({ temas: ['Misty', 'Oleo'], inicio: HOY });
+  await meta(page).getByText('Mis temas de la meta').click();
+  await expect(meta(page).getByRole('button', { name: 'Volver a empezar hoy' })).toBeVisible();
+});
