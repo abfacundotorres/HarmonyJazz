@@ -29,7 +29,8 @@ const API = `https://api.github.com/repos/${REPO_DATOS}`;
 
 export const claveValida = (s: string) => /^github_pat_[A-Za-z0-9_]{20,300}$/.test(s);
 
-async function pedir(f: Pedir, clave: string, ruta: string, init: RequestInit = {}, accept = 'application/vnd.github+json'): Promise<Response> {
+/** Un pedido al repositorio de datos; los errores comunes salen ya en palabras. */
+export async function pedir(f: Pedir, clave: string, ruta: string, init: RequestInit = {}, accept = 'application/vnd.github+json'): Promise<Response> {
   let r: Response;
   try {
     r = await f(API + ruta, { ...init, cache: 'no-store', headers: { Accept: accept, Authorization: `Bearer ${clave}` } });
@@ -52,12 +53,12 @@ export async function comprobar(f: Pedir, clave: string): Promise<void> {
   if (j.private !== true) throw new ErrorSync('El repositorio de datos es público: cualquiera podría ver tus datos. Volvelo privado en GitHub antes de sincronizar.');
 }
 
-const aBase64 = (texto: string) => {
-  const b = new TextEncoder().encode(texto);
+export const bytesABase64 = (b: Uint8Array) => {
   let s = '';
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
   return btoa(s);
 };
+const aBase64 = (texto: string) => bytesABase64(new TextEncoder().encode(texto));
 const deBase64 = (b64: string) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
 
 export function interpretar(texto: string): Nube {

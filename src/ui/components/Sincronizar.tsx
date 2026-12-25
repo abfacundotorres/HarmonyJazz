@@ -102,7 +102,7 @@ export function SincronizarCard() {
         </>
       )}
       <p className="muted small" role="status">{msg || (conectado ? cuando(ultimaSync(localStorage)) : '')}</p>
-      <p className="muted small">No viajan los audios, sus pasajes ni las tomas grabadas, y cada equipo conserva su volumen, su mezcla y su tamaño de atril. Si editás el mismo tema en los dos, quedan las dos versiones.</p>
+      <p className="muted small">Los audios se mandan uno por uno desde <a href="#/transcribir">Transcribir</a>, con sus pasajes y pistas separadas. Las tomas grabadas no viajan, y cada equipo conserva su volumen, su mezcla y su tamaño de atril. Si editás el mismo tema en los dos, quedan las dos versiones.</p>
     </section>
   );
 }
