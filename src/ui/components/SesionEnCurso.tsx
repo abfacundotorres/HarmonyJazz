@@ -54,7 +54,7 @@ function Paso({ s, item, meta }: { s: SesionGuiada; item: Item; meta: Meta }) {
       {deTrabajo(item) && (
         <label className="block small">
           Qué quedó para la próxima
-          <input value={meta.donde?.[item.tema!]?.nota ?? ''} maxLength={MAX_NOTA} placeholder="Ej.: el puente se me va" onChange={(e) => { const nota = e.target.value; setGuardada((g) => (g.meta ? { meta: dejarEn(g.meta, item.tema!, { nota }, s.dia) } : g)); }} />
+          <input type="text" value={meta.donde?.[item.tema!]?.nota ?? ''} maxLength={MAX_NOTA} placeholder="Ej.: el puente se me va" onChange={(e) => { const nota = e.target.value; setGuardada((g) => (g.meta ? { meta: dejarEn(g.meta, item.tema!, { nota }, s.dia) } : g)); }} />
         </label>
       )}
       <div className="row sesionbar-pie">

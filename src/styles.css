@@ -1615,6 +1615,7 @@ ul.concierto-lista { list-style: none; padding: 0; }
 .sesionbar button, .empezar-sesion button { min-height: 44px; }
 .sesionbar-pie { margin-top: 8px; }
 .sesionbar-pie button { background: none; border-color: transparent; color: var(--muted); padding-left: 4px; }
+.sesionbar label input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; }
 .pistones.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
 .pistones .key { min-height: 44px; white-space: nowrap; }
 .syncfila { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
