@@ -8,7 +8,7 @@ import { sanitizeKey } from './sanitize';
 export const REPO_DATOS = 'abfacundotorres/harmonyjazz-datos';
 export const ARCHIVO = 'datos.json';
 /** Subirlo cuando los datos sumen campos: un equipo con la app vieja los borraría al sincronizar, así que se le pide actualizar. */
-export const FORMATO = 1;
+export const FORMATO = 2;
 
 export interface Nube {
   rev: number;

@@ -28,7 +28,7 @@ function entero(p: readonly string[]): string | null {
   if (p.length === 2 && clave === 'sesionhoy') return 't';
   if (p.length === 2 && clave === 'concierto' && p[1] === 'ultimo') return 'd';
   if (p.length === 4 && clave === 'repertorio' && tercero === 'retos') return 'dia';
-  if (p.length === 4 && clave === 'meta' && tercero === 'frio') return 'd';
+  if (p.length === 4 && clave === 'meta' && (tercero === 'frio' || tercero === 'donde')) return 'd';
   return null;
 }
 /** Contadores: lo hecho en cada equipo se suma. */

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   agregarTemaMeta, agregarVersion, diaConTema, DIAS_PARA_VOLVER, diasSinSesion, escuchado, escuchaDe, estadoMeta, faltanParaConcierto, ETAPAS_TEMA, etapaDe, type Item, type LargoSesion, largoSugerido, LARGOS_SESION, MAX_TEMAS_META,
-  MAX_TEXTO_VERSION, MAX_VERSIONES, type Meta, metaNueva, primeroMeta, quitarTemaMeta, reiniciarMeta, sinEstrenar, quitarVersion, RITMO_MINIMO, SEMANAS, SEMANAS_POR_TEMA, semanasSugeridas, VERSIONES,
+  MAX_TEXTO_VERSION, MAX_VERSIONES, type Meta, metaNueva, notaDe, primeroMeta, quitarTemaMeta, reiniciarMeta, sinEstrenar, quitarVersion, RITMO_MINIMO, SEMANAS, SEMANAS_POR_TEMA, semanasSugeridas, VERSIONES,
 } from '../../content/meta';
 import { TEMAS_ESTUDIO } from '../../content/estudio';
 import { PASOS } from '../../content/repertorio';
@@ -107,6 +107,7 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
           <li key={`${i.tipo}:${i.tema ?? ''}:${i.paso ?? ''}`}>
             <b>{i.titulo}</b>
             <p className="small">{i.que}</p>
+            {notaDe(meta, i) && <p className="small">Quedó pendiente: «{notaDe(meta, i)}»</p>}
             {i.tipo === 'escuchar' && i.actual && <Versiones key={i.actual} titulo={i.actual} meta={meta} setMeta={setMeta} />}
             <div className="row">
               {i.tipo === 'escuchar' && i.actual && (

@@ -27,7 +27,17 @@ export interface Meta {
   empezo?: Record<string, number>;
   /** Con cuántos temas fue el último miniconcierto. */
   concierto?: number;
+  /** Dónde se dejó cada tema (por id), para seguir desde ahí. */
+  donde?: Record<string, Donde>;
 }
+/** Día, tempo de práctica con el paso en que se usó, y lo que quedó por resolver en palabras propias. */
+export interface Donde {
+  d: number;
+  p?: number;
+  bpm?: number;
+  nota?: string;
+}
+export const MAX_NOTA = 200;
 export interface Escucha {
   v: string[];
   d: number[];
@@ -193,6 +203,22 @@ export const diaConTema = (m: Meta, titulo: string, hoy: number): number | null 
   return d === undefined ? null : Math.max(1, hoy - d + 1);
 };
 
+// ---------- seguir donde quedó ----------
+
+/** Anota el tempo o lo que quedó pendiente de un tema. */
+export const dejarEn = (m: Meta, id: string, x: Pick<Donde, 'p' | 'bpm' | 'nota'>, dia: number): Meta => ({ ...m, donde: { ...m.donde, [id]: { ...m.donde?.[id], ...x, d: dia } } });
+/** El tempo en que se dejó un paso de un tema; el de otro paso no sirve de punto de partida. */
+export const tempoDe = (m: Meta | undefined, id: string, paso: number): number | null => {
+  const x = m?.donde?.[id];
+  return x?.p === paso && x.bpm ? x.bpm : null;
+};
+/** Los ítems en que se trabaja un tema: los que pueden dejar algo pendiente. */
+export const deTrabajo = (i: Item) => !!i.tema && (['paso', 'flojos', 'solo', 'forma', 'primera', 'grabar', 'frio'] as Item['tipo'][]).includes(i.tipo);
+export const notaDe = (m: Meta, i: Item): string => (deTrabajo(i) && m.donde?.[i.tema!]?.nota?.trim()) || '';
+
+/** Minutos de calentamiento según el largo de la sesión: lo demás es para el tema. */
+export const CALENTAR: Record<LargoSesion, number> = { 10: 5, 20: 5, 40: 10, 60: 15 };
+
 // ---------- la sesión ----------
 
 export interface Item {
@@ -270,7 +296,7 @@ export function armarSesion(m: Meta, { rep, tunes, flojos, hoy, largo, retos, to
   const extras: Item[] = [];
   let paso1: Item | null = null;
   if (largo >= 20) {
-    inicio.push({ tipo: 'calentar', titulo: 'Calentar', que: 'Notas largas suaves y ligaduras; cerrá bajando a los pedales sin forzar.', href: '#/tecnica' });
+    inicio.push({ tipo: 'calentar', titulo: 'Calentar', que: 'Notas largas suaves y ligaduras; cerrá bajando a los pedales sin forzar.', href: `#/tecnica?min=${CALENTAR[largo]}` });
   }
 
   // en frío, antes de tocar otra cosa: recordar es lo que fija el tema
@@ -303,7 +329,7 @@ export function armarSesion(m: Meta, { rep, tunes, flojos, hoy, largo, retos, to
     const paso = pasoDeMeta(rep, a.id);
     if (paso !== null) {
       const c = COMO[PASOS[paso].id];
-      paso1 = { tipo: 'paso', tema: a.id, actual: a.titulo, paso, titulo: `${a.titulo}: ${PASOS[paso].titulo.toLowerCase()}`, que: c.que, href: tocar(a.id, c.extra) };
+      paso1 = { tipo: 'paso', tema: a.id, actual: a.titulo, paso, titulo: `${a.titulo}: ${PASOS[paso].titulo.toLowerCase()}`, que: c.que, href: tocar(a.id, `${c.extra}&etapa=${paso}`) };
     }
   }
 

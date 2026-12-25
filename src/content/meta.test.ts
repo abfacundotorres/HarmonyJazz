@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agregarTemaMeta, agregarVersion, anotarFrio, diaConTema, empezar, escuchado, escuchaDe, etapaDe, pasoDeMeta, quitarVersion, semanasSugeridas, VERSIONES, armarSesion, type Contexto, estadoMeta, idDeTitulo, largoSugerido, type Meta, conciertoPendiente, faltanParaConcierto, metaNueva, paraFrio, primeroMeta, quitarTemaMeta, reiniciarMeta, sinEstrenar, TEMAS_INICIALES } from './meta';
+import { agregarTemaMeta, agregarVersion, anotarFrio, diaConTema, empezar, escuchado, escuchaDe, etapaDe, pasoDeMeta, quitarVersion, semanasSugeridas, VERSIONES, armarSesion, type Contexto, estadoMeta, idDeTitulo, largoSugerido, type Meta, conciertoPendiente, faltanParaConcierto, metaNueva, paraFrio, primeroMeta, quitarTemaMeta, reiniciarMeta, sinEstrenar, dejarEn, notaDe, tempoDe, TEMAS_INICIALES } from './meta';
 import { RETOS } from './retosSolo';
 
 const HOY = 20000;
@@ -180,6 +180,18 @@ describe('escucha y primera toma', () => {
     expect(r).toMatchObject({ inicio: HOY, largo: 40, temas: m.temas, escucha: m.escucha });
     expect(diaConTema(r, 'My Ideal', HOY)).toBeNull();
     expect(estadoMeta(r, {}, tunes, HOY).diasQuedan).toBe(168);
+  });
+  it('sigue donde quedó: el tempo vale para el mismo paso y la nota para todo lo que trabaje ese tema', () => {
+    const m = dejarEn(dejarEn(escuchada(), 'u:tema0', { p: 3, bpm: 72 }, HOY - 1), 'u:tema0', { nota: ' el puente ' }, HOY);
+    expect(tempoDe(m, 'u:tema0', 3)).toBe(72);
+    expect(tempoDe(m, 'u:tema0', 0)).toBeNull();
+    expect(tempoDe(m, 'u:tema1', 3)).toBeNull();
+    const items = armarSesion(m, ctx({ largo: 40, tomas }));
+    expect(items[0].href).toBe('#/tecnica?min=10');
+    expect(notaDe(m, items[0])).toBe('');
+    const paso = items.find((i) => i.tipo === 'paso')!;
+    expect(paso.href).toContain('etapa=3');
+    expect(notaDe(m, paso)).toBe('el puente');
   });
   it('las versiones no se repiten, tienen tope y se quitan', () => {
     let m = agregarVersion(agregarVersion(metaNueva(HOY), 'Misty', ' A '), 'Misty', 'A');

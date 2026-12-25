@@ -41,6 +41,8 @@ export function tuneOfWeek(d: Date) {
   return TUNES[Math.floor(dayNumber(d) / 7) % TUNES.length];
 }
 
+/** Va primero en el calentamiento: tres ejercicios apurados no sirven. */
+export const UNO_BIEN = 'Notas largas y uno de estos, con tiempo. Los otros vuelven otro día.';
 export const WARMUPS: PlanItem[][] = [
   [P.BUZZ_GLISSANDO, P.LONG_TONES_DYNAMICS, P.LIP_SLURS_POSITIONS],
   [P.LONG_TONES_LOW, P.FLEX_HARMONICS, P.LIP_BENDING],
@@ -109,7 +111,7 @@ export function buildPlan(d: Date, focusLessonId?: string, phrases: Lick[] = [],
   const focus = focuses[n % focuses.length];
 
   const blocks: PlanBlock[] = [
-    { id: 'warm', title: 'Calentamiento y sonido', detail: warm, link: '#/escucha', linkLabel: 'Abrir afinador' },
+    { id: 'warm', title: 'Calentamiento y sonido', detail: [UNO_BIEN, ...warm], link: '#/escucha', linkLabel: 'Abrir afinador' },
     focus,
     {
       id: 'tune',
