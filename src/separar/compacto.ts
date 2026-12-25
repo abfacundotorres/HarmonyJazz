@@ -37,7 +37,7 @@ const respiro = () => new Promise((r) => setTimeout(r, 0));
 async function codificar(canales: Int16Array[], sampleRate: number, avance: Avance, corte?: AbortSignal): Promise<{ demora: number; paquetes: Uint8Array[] }> {
   const paquetes: Uint8Array[] = [];
   let demora = DEMORA;
-  let falla: Error | null = null;
+  const estado: { falla: Error | null } = { falla: null };
   const enc = new AudioEncoder({
     output: (c, m) => {
       const d = m?.decoderConfig?.description;
@@ -49,7 +49,7 @@ async function codificar(canales: Int16Array[], sampleRate: number, avance: Avan
       c.copyTo(x);
       paquetes.push(x);
     },
-    error: (e) => (falla = e),
+    error: (e) => (estado.falla = e),
   });
   try {
     enc.configure({ codec: 'opus', sampleRate: OPUS, numberOfChannels: canales.length, bitrate: canales.length === 2 ? 128000 : 96000 });
@@ -58,7 +58,7 @@ async function codificar(canales: Int16Array[], sampleRate: number, avance: Avan
     const n = rs.largo(canales[0].length) + 1920;
     for (let i = 0; i < n; i += OPUS) {
       if (corte?.aborted) throw new DOMException('Cancelado', 'AbortError');
-      if (falla) throw falla;
+      if (estado.falla) throw estado.falla;
       const m = Math.min(OPUS, n - i);
       const data = new Float32Array(m * canales.length);
       canales.forEach((x, c) => rs.tramo(x, i, data.subarray(c * m, (c + 1) * m), 1 / 32768));
@@ -66,10 +66,10 @@ async function codificar(canales: Int16Array[], sampleRate: number, avance: Avan
       enc.encode(a);
       a.close();
       avance(i / n);
-      do await respiro(); while (enc.encodeQueueSize > 8 && !falla);
+      do await respiro(); while (enc.encodeQueueSize > 8 && !estado.falla);
     }
     await enc.flush();
-    if (falla) throw falla;
+    if (estado.falla) throw estado.falla;
   } finally {
     if (enc.state !== 'closed') enc.close();
   }
@@ -119,12 +119,12 @@ async function decodificar(b: Uint8Array, p: PistaCompacta, sampleRate: number, 
   const rs = remuestreo(OPUS, sampleRate);
   const n48 = remuestreo(sampleRate, OPUS).largo(largo) + 64;
   const crudo = Array.from({ length: p.canales }, () => new Float32Array(n48));
-  let falla: Error | null = null;
+  const estado: { falla: Error | null } = { falla: null };
   let pos = -p.demora;
   const dec = new AudioDecoder({
     output: (a) => {
       const n = a.numberOfFrames;
-      if (a.sampleRate !== OPUS) falla = new Error(SIN_CODEC);
+      if (a.sampleRate !== OPUS) estado.falla = new Error(SIN_CODEC);
       const t = new Float32Array(n);
       for (let c = 0; c < p.canales; c++) {
         a.copyTo(t, { planeIndex: Math.min(c, a.numberOfChannels - 1), format: 'f32-planar' });
@@ -135,7 +135,7 @@ async function decodificar(b: Uint8Array, p: PistaCompacta, sampleRate: number, 
       pos += n;
       a.close();
     },
-    error: (e) => (falla = e),
+    error: (e) => (estado.falla = e),
   });
   try {
     dec.configure({ codec: 'opus', sampleRate: OPUS, numberOfChannels: p.canales });
@@ -147,12 +147,12 @@ async function decodificar(b: Uint8Array, p: PistaCompacta, sampleRate: number, 
       o += l + 2;
       if (i % 100 === 0) {
         avance(i / p.paquetes);
-        do await respiro(); while (dec.decodeQueueSize > 200 && !falla);
-        if (falla) throw falla;
+        do await respiro(); while (dec.decodeQueueSize > 200 && !estado.falla);
+        if (estado.falla) throw estado.falla;
       }
     }
     await dec.flush();
-    if (falla) throw falla;
+    if (estado.falla) throw estado.falla;
   } finally {
     if (dec.state !== 'closed') dec.close();
   }
