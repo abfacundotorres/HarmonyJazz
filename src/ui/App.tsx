@@ -12,6 +12,7 @@ import { Today } from './pages/Today';
 // Cada pantalla viaja en su propio archivo: Hoy abre sin esperar al motor de audio ni a las partituras.
 const PAGES = {
   progreso: () => import('./pages/Progress').then((m) => ({ default: m.Progress })),
+  entrenar: () => import('./pages/Entrenar').then((m) => ({ default: m.Entrenar })),
   playalong: () => import('./pages/PlayAlong').then((m) => ({ default: m.PlayAlong })),
   lecciones: () => import('./pages/Lessons').then((m) => ({ default: m.Lessons })),
   escalas: () => import('./pages/Scales').then((m) => ({ default: m.Scales })),
@@ -31,6 +32,7 @@ const PAGES = {
   plan: () => import('./pages/PlanDelDia').then((m) => ({ default: m.PlanDelDia })),
 };
 const Progress = lazy(PAGES.progreso);
+const Entrenar = lazy(PAGES.entrenar);
 const PlayAlong = lazy(PAGES.playalong);
 const Lessons = lazy(PAGES.lecciones);
 const Scales = lazy(PAGES.escalas);
@@ -130,6 +132,7 @@ export function App() {
           {page === 'mes' && <Month />}
           {page === 'curricula' && <Curricula />}
           {page === 'lineas' && <Lineas />}
+          {page === 'entrenar' && <Entrenar />}
           {page === 'playalong' && <PlayAlong />}
           {page === 'repertorio' && <Repertorio />}
           {page === 'concierto' && <Concierto />}

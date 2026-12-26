@@ -37,7 +37,7 @@ export const testLoose = base.extend({
 
 export { expect };
 
-export const ROUTES = ['#/hoy', '#/plan', '#/mes', '#/curricula', '#/progreso', '#/mas', '#/playalong', '#/repertorio', '#/concierto', '#/metronomo', '#/lecciones', '#/lineas', '#/lecciones/guide-tones', '#/escalas', '#/tecnica', '#/vocabulario', '#/transcribir', '#/oido', '#/escucha'];
+export const ROUTES = ['#/hoy', '#/plan', '#/mes', '#/curricula', '#/progreso', '#/mas', '#/entrenar', '#/entrenar?que=eco', '#/entrenar?que=reflejos', '#/entrenar?que=lectura', '#/entrenar?que=pulso', '#/entrenar?que=forma', '#/entrenar?que=chequeo', '#/playalong', '#/repertorio', '#/concierto', '#/metronomo', '#/lecciones', '#/lineas', '#/lecciones/guide-tones', '#/escalas', '#/tecnica', '#/vocabulario', '#/transcribir', '#/oido', '#/escucha'];
 
 /** Segundos de un texto "m:ss.s". */
 export const secs = (txt: string) => {

@@ -27,6 +27,7 @@ function entero(p: readonly string[]): string | null {
   if (p.length === 1) return ({ month: 'startDay', temaestudio: '', metro: '', solista: '', memoria: '', arreglo: '', earset: '' } as Record<string, string>)[clave] ?? null;
   if (p.length === 2 && clave === 'sesionhoy') return 't';
   if (p.length === 2 && clave === 'concierto' && p[1] === 'ultimo') return 'd';
+  if (p.length === 3 && clave === 'formas') return 'd';
   if (p.length === 4 && clave === 'repertorio' && tercero === 'retos') return 'dia';
   if (p.length === 4 && clave === 'meta' && (tercero === 'frio' || tercero === 'donde')) return 'd';
   return null;
@@ -34,17 +35,18 @@ function entero(p: readonly string[]): string | null {
 /** Contadores: lo hecho en cada equipo se suma. */
 const suma = (p: readonly string[]) => {
   const campo = p[p.length - 1];
-  return (p[0] === 'log' && campo === 'minutes') || (p[0] === 'ear' && (campo === 'n' || campo === 'ok')) || (p[0] === 'seen' && campo === 'n');
+  return (p[0] === 'log' && campo === 'minutes') || ((p[0] === 'ear' || p[0] === 'reflejos') && (campo === 'n' || campo === 'ok')) || (p[0] === 'seen' && campo === 'n');
 };
 /** El día en que algo empezó: vale el primero. */
 // el comienzo de la meta es al revés: el más nuevo es un «volver a empezar» y no se deshace
 const elMenor = (p: readonly string[]) => (p[p.length - 1] === 'inicio' && p[0] !== 'meta') || p[2] === 'empezo' || p[2] === 'logros';
 /** Números de preferencia (no son marcas): no se toma el mayor. */
-const preferencia = (p: readonly string[]) => p[0] === 'settings' || p[0] === 'concierto' || p[0] === 'library' || p[0] === 'phrases' || p[p.length - 1] === 'semanas' || p[p.length - 1] === 'largo';
+const preferencia = (p: readonly string[]) => p[0] === 'settings' || p[0] === 'concierto' || p[0] === 'library' || p[0] === 'phrases' || p[0] === 'entrenar' || p[p.length - 1] === 'semanas' || p[p.length - 1] === 'largo';
 
 const claveDe = (x: unknown, p: readonly string[]): string => {
   if (!esObj(x)) return JSON.stringify(x);
   if (typeof x.id === 'string') return x.id;
+  if (p[0] === 'entrenar' && p[1] === 'chequeos') return String(x.d);
   if (p[0] === 'registro') return `${x.day}${x.grave === true ? 'g' : ''}`;
   return JSON.stringify(Object.keys(x).sort().map((k) => [k, x[k]]));
 };
