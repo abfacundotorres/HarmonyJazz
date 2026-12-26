@@ -255,6 +255,7 @@ describe('la meta guardada', () => {
       meta: { donde: { a: { d: 5, p: 3, bpm: 72, nota: 'x' }, d: { d: 5, nota: 'y' } } },
     });
     expect(Object.keys((sanitizeKey('meta', { meta: { temas: ['A'], inicio: 1, donde: { b: { d: 5, bpm: 72 }, c: { d: 5, nota: ' ' } } } }) as { meta: object }).meta)).not.toContain('donde');
+    expect(sanitizeKey('meta', { meta: { temas: ['A'], inicio: 1, semanas: 3, dias: [5, 3, 'x', 5], logros: { a: { 3: 9.5, 99: 1, 0: 'x' }, b: 4 }, tardo: { a: 21, b: 'x' }, revision: 8 } })).toMatchObject({ meta: { dias: [3, 5], logros: { a: { 3: 9 } }, tardo: { a: 21 }, revision: 8 } });
     expect(sanitizeKey('meta', { meta: { temas: 'x', inicio: 1 } })).toEqual({});
     expect(sanitizeKey('meta', { meta: { temas: [] } })).toEqual({});
   });

@@ -16,6 +16,7 @@ import { MAX_ITEMS_SESION } from '../content/sesion';
 import { MAX_FRASES_TEMA } from '../content/frasesTema';
 import { CONCIERTO_VACIO, MAX_TEMAS_CONCIERTO, PAUSAS, type TemaConcierto, VUELTAS_INICIAL, VUELTAS_TEMA } from '../content/concierto';
 import { BPM } from '../content/repertorio';
+import { MAX_DIAS } from '../content/semana';
 import { LARGOS_SESION, MAX_NOTA, MAX_TEMAS_META, MAX_TEXTO_VERSION, MAX_VERSIONES, SEMANAS } from '../content/meta';
 import { CONCERT_KEYS } from '../theory/chart';
 import { VOLUME } from './volume';
@@ -411,6 +412,23 @@ export const sanitizeMeta: Sanitizer = (raw) => {
       if (d !== undefined && (nota || (bpm && p !== undefined))) donde[id] = { d: Math.floor(d), ...(bpm && p !== undefined ? { p, bpm: Math.round(bpm) } : {}), ...(nota ? { nota } : {}) };
     }
   }
+  const dias = Array.isArray(m.dias) ? [...new Set(m.dias.flatMap((x) => num(x, 0, 100000) ?? []).map(Math.floor))].sort((a, b) => a - b).slice(-MAX_DIAS) : [];
+  let logros: Record<string, Record<number, number>> | undefined;
+  if (isObj(m.logros)) {
+    logros = {};
+    for (const [id, l] of Object.entries(m.logros).slice(0, 300)) {
+      if (id.length > 80 || !isObj(l)) continue;
+      logros[id] = Object.fromEntries(PASOS.flatMap((_, i) => { const d = num(l[i], 0, 100000); return d === undefined ? [] : [[i, Math.floor(d)]]; }));
+    }
+  }
+  const tardo: Record<string, number> = {};
+  if (isObj(m.tardo)) {
+    for (const [id, x] of Object.entries(m.tardo).slice(0, 300)) {
+      const d = num(x, 1, 5000);
+      if (id.length <= 80 && d !== undefined) tardo[id] = Math.round(d);
+    }
+  }
+  const revision = num(m.revision, 0, 100000);
   const concierto = num(m.concierto, 0, MAX_TEMAS_META);
   const sesion = num(m.sesion, 0, 100000);
   const largo = LARGOS_SESION.find((l) => l === m.largo);
@@ -419,6 +437,7 @@ export const sanitizeMeta: Sanitizer = (raw) => {
       temas, inicio: Math.floor(inicio), semanas: Math.round(num(m.semanas, SEMANAS.min, SEMANAS.max) ?? 12), frio,
       ...(sesion !== undefined ? { sesion: Math.floor(sesion) } : {}), ...(largo ? { largo } : {}), ...(concierto !== undefined ? { concierto: Math.floor(concierto) } : {}),
       ...(Object.keys(escucha).length ? { escucha } : {}), ...(Object.keys(empezo).length ? { empezo } : {}), ...(Object.keys(donde).length ? { donde } : {}),
+      ...(dias.length ? { dias } : {}), ...(logros ? { logros } : {}), ...(Object.keys(tardo).length ? { tardo } : {}), ...(revision !== undefined ? { revision: Math.floor(revision) } : {}),
     },
   };
 };

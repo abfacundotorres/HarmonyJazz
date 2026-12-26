@@ -38,7 +38,7 @@ const suma = (p: readonly string[]) => {
 };
 /** El día en que algo empezó: vale el primero. */
 // el comienzo de la meta es al revés: el más nuevo es un «volver a empezar» y no se deshace
-const elMenor = (p: readonly string[]) => (p[p.length - 1] === 'inicio' && p[0] !== 'meta') || p[2] === 'empezo';
+const elMenor = (p: readonly string[]) => (p[p.length - 1] === 'inicio' && p[0] !== 'meta') || p[2] === 'empezo' || p[2] === 'logros';
 /** Números de preferencia (no son marcas): no se toma el mayor. */
 const preferencia = (p: readonly string[]) => p[0] === 'settings' || p[0] === 'concierto' || p[0] === 'library' || p[0] === 'phrases' || p[p.length - 1] === 'semanas' || p[p.length - 1] === 'largo';
 

@@ -29,6 +29,11 @@ export interface Meta {
   concierto?: number;
   /** Dónde se dejó cada tema (por id), para seguir desde ahí. */
   donde?: Record<string, Donde>;
+  /** Para la revisión semanal (`semana.ts`): días con sesión, qué día se logró cada paso por tema (id), cuántos días llevó cada tema terminado y cuándo se vio la última revisión. */
+  dias?: number[];
+  logros?: Record<string, Record<number, number>>;
+  tardo?: Record<string, number>;
+  revision?: number;
 }
 /** Día, tempo de práctica con el paso en que se usó, y lo que quedó por resolver en palabras propias. */
 export interface Donde {
@@ -58,7 +63,7 @@ export const TEMAS_INICIALES = [
   'My Ideal', 'There Will Never Be Another You', 'Misty', 'Oleo', 'Everything Happens to Me', 'All the Things You Are', 'My One and Only Love', 'Body and Soul',
 ];
 
-export const metaNueva = (dia: number, temas: readonly string[] = TEMAS_INICIALES): Meta => ({ temas: [...temas], inicio: dia, semanas: semanasSugeridas(temas.length), frio: {} });
+export const metaNueva = (dia: number, temas: readonly string[] = TEMAS_INICIALES): Meta => ({ temas: [...temas], inicio: dia, semanas: semanasSugeridas(temas.length), frio: {}, logros: {} });
 
 /** Grabaciones para escuchar de los temas de arranque: sólo intérprete, disco y año. */
 export const VERSIONES: Record<string, string[]> = {
@@ -214,7 +219,8 @@ export const tempoDe = (m: Meta | undefined, id: string, paso: number): number |
 };
 /** Los ítems en que se trabaja un tema: los que pueden dejar algo pendiente. */
 export const deTrabajo = (i: Item) => !!i.tema && (['paso', 'flojos', 'solo', 'forma', 'primera', 'grabar', 'frio'] as Item['tipo'][]).includes(i.tipo);
-export const notaDe = (m: Meta, i: Item): string => (deTrabajo(i) && m.donde?.[i.tema!]?.nota?.trim()) || '';
+export const notaDeTema = (m: Meta, id: string): string => m.donde?.[id]?.nota?.trim() ?? '';
+export const notaDe = (m: Meta, i: Item): string => (deTrabajo(i) ? notaDeTema(m, i.tema!) : '');
 
 /** Minutos de calentamiento según el largo de la sesión: lo demás es para el tema. */
 export const CALENTAR: Record<LargoSesion, number> = { 10: 5, 20: 5, 40: 10, 60: 15 };
@@ -392,7 +398,7 @@ export const sinEstrenar = (m: Meta, rep: Repertorio, tunes: readonly Tema[]) =>
   !Object.keys(m.frio).length && !Object.values(m.escucha ?? {}).some((x) => x.d.length) && !m.temas.some((t) => rep[idDeTitulo(t, tunes) ?? '']?.ultimo >= m.inicio);
 /** Cuenta los días desde hoy: el plazo entero y el día 1 del tema. Quedan la lista, las versiones, los repasos y lo logrado. */
 export function reiniciarMeta(m: Meta, hoy: number): Meta {
-  const { sesion: _s, empezo: _e, ...queda } = m;
+  const { sesion: _s, empezo: _e, revision: _r, ...queda } = m;
   return { ...queda, inicio: hoy };
 }
 
