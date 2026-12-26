@@ -5,7 +5,8 @@ import { byDay, type LongNote, trend } from '../../state/longnotes';
 import { anguloAguja, estado, lectura, notaMostrada, Suavizador } from '../../pitch/afinador';
 import { Velocimetro } from '../components/Velocimetro';
 import { freqToMidi, midiName } from '../../theory/notes';
-import { useReading, useSettings } from '../hooks';
+import { useReading, useRoute, useSettings } from '../hooks';
+import { MapaAfinacion } from '../components/MapaAfinacion';
 import { minRmsDe } from '../../pitch/sordina';
 import { SordinaSelect } from '../components/SordinaSelect';
 import { useWakeLock } from '../wakeLock';
@@ -14,6 +15,7 @@ import { usePersistent } from '../../state/storage';
 /** Afinador + medidor de estabilidad para notas largas. */
 export function Listen() {
   const { view } = useReading();
+  const { query } = useRoute();
   const [settings, setSettings] = useSettings();
   const ajusteRef = useRef(settings.sordina);
   ajusteRef.current = settings.sordina;
@@ -181,6 +183,8 @@ export function Listen() {
           </table>
         )}
       </section>
+
+      <MapaAfinacion rows={saved.rows} abierta={query.get('mapa') === '1'} />
 
       <Evolution rows={saved.rows} onClear={() => setSaved({ rows: [] })} />
     </div>

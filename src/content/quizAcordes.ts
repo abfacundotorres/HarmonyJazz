@@ -49,7 +49,7 @@ export function acordesSeguidos(chart: Chart): AcordeEnCompas[] {
 const SUFIJOS = ['m7', '7', 'maj7', 'm7b5'];
 
 /** Alternativas verosímiles al acorde correcto: otra calidad sobre la misma raíz y la misma calidad en raíces de movimientos comunes. */
-function parecidos(c: Chord): Chord[] {
+export function parecidos(c: Chord): Chord[] {
   const out: Chord[] = [];
   for (const s of SUFIJOS) {
     try {

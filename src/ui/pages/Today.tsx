@@ -9,6 +9,7 @@ import { phraseNames, showable } from '../progressItems';
 import { MetaSesion } from '../components/MetaSesion';
 import { SincronizarHoy } from '../components/Sincronizar';
 import { TemaEnEstudio } from '../components/TemaEnEstudio';
+import { usePasoActual } from '../sesionGuiada';
 import { backupDue, useToday } from './PlanDelDia';
 
 // la partitura y el reproductor se traen recién cuando hay un patrón elegido: Hoy abre liviana
@@ -23,6 +24,7 @@ export function Today() {
   const [due] = useState(backupDue);
   const [estudio] = useTemaEstudio();
   const [{ meta }] = useMeta();
+  const paso = usePasoActual();
   const [verEstudio, setVerEstudio] = useState(false);
   // sin casilleros: con el plan del mes activo, un día cuenta como sesión si se abrió Hoy ese día
   const [mp] = useMonth();
@@ -41,6 +43,9 @@ export function Today() {
   const [pl] = usePersistent<PhraseLibrary>('phrases', { phrases: [] });
   const temasRep = useTemasDeRepertorio();
   const pendientes = useMemo(() => showable(dueItems(mastery, seen, dayNum(today), 300), phraseNames(pl.phrases), temasRep).length, [mastery, seen, today, pl, temasRep]);
+
+  // durante un paso que se hace acá (escuchar) alcanza con la barra de la sesión
+  if (paso) return <div className="page today hoy-simple" />;
 
   return (
     <div className="page today hoy-simple">

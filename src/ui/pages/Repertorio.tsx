@@ -13,6 +13,7 @@ import { RetosTema } from '../components/RetosTema';
 import { TemaEjercicios } from '../components/TemaEjercicios';
 import { progresionDeTema } from '../progresionDeTema';
 import { temasDeRepertorio } from '../repertorioTemas';
+import { usePasoActual } from '../sesionGuiada';
 
 const hace = (d: number) => (d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`);
 
@@ -30,6 +31,7 @@ export function Repertorio() {
   const [flojos] = usePersistent<Flojos>('flojos', {});
   // «＋ Cargar un tema» (o ?cargar=1 desde el Play-along): abre Mis temas y lo lleva a la vista
   const [cargarSenal, setCargarSenal] = useState(0);
+  const paso = usePasoActual();
   const hoy = dayNum();
   const today = useMemo(() => new Date(), []);
   const { temas, delMes } = useMemo(() => temasDeRepertorio(lib, mp, today), [lib, mp, today]);
@@ -45,6 +47,9 @@ export function Repertorio() {
     for (const t of temas) c[estadoTema(rep[t.id])]++;
     return c;
   }, [temas, rep]);
+
+  // en el paso «Cargar» de la sesión sólo está lo que hace falta para cargarlo
+  if (paso?.tipo === 'cargar') return <div className="page repertorio"><MisTemas buscar={query.get('buscar') ?? ''} cargarSenal={0} /></div>;
 
   return (
     <div className="page repertorio">
@@ -164,6 +169,7 @@ function TemaCard({ t, avance: a, hoy, delMes, enEstudio, diasSinTocar, tempoTem
           {enEstudio && <button onClick={onDejar}>Dejar de estudiarlo</button>}
           <button onClick={() => setRep((r) => tocado(r, t.id, dayNum()))}>Lo toqué hoy</button>
         </div>
+        <p className="small">Entrenarlo: <a href={`#/entrenar?que=forma&t=${encodeURIComponent(t.id)}`}>reconstruir la forma</a> · <a href={`#/entrenar?que=reflejos&t=${encodeURIComponent(t.id)}`}>reflejos con sus acordes</a></p>
       <details className="pasos-det" open={abierto} onToggle={(e) => e.target === e.currentTarget && setAbierto((e.target as HTMLDetailsElement).open)}>
         <summary>Los {PASOS.length} pasos{estado === 'terminado' ? ' (completos)' : ''}</summary>
         {(res.mejorBpm !== null || res.tonalidades.length > 0) && (

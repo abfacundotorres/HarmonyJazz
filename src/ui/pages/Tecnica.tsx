@@ -8,6 +8,7 @@ import { midiName, prettyAcc } from '../../theory/notes';
 import { ExerciseCard } from '../components/ExerciseCard';
 import { RutinaGuiada } from '../components/RutinaGuiada';
 import { useMastery, useReading, useRoute } from '../hooks';
+import { usePasoActual } from '../sesionGuiada';
 
 const MINUTOS = [5, 10, 15, 20, 30, 45, 60];
 // concierto: de Do5 a Do7 (en la trompeta en Si♭ se lee un tono más arriba)
@@ -22,7 +23,11 @@ export function Tecnica() {
   // Mi meta la abre con lo que corresponde al largo de la sesión (?min=…)
   const [minutos, setMinutos] = useState(() => MINUTOS.find((m) => String(m) === query.get('min')) ?? 20);
   // el foco cambia solo cada día; se puede elegir otro
-  const [foco, setFoco] = useState(() => dayNum() % FOCOS_RUTINA.length);
+  const enSesion = !!usePasoActual();
+  const [todo, setTodo] = useState(false);
+  const corta = enSesion && !todo;
+  // en la sesión, calentar es notas largas y flexibilidad: el resto del tiempo es para el tema
+  const [foco, setFoco] = useState(() => (enSesion ? 0 : dayNum() % FOCOS_RUTINA.length));
   const [hechos, setHechos] = useState<Record<string, boolean>>({});
   const pasos = useMemo(() => rutina(minutos, foco), [minutos, foco]);
   const [patron, setPatron] = useState(PATRONES_FLEX[0].id);
@@ -48,18 +53,18 @@ export function Tecnica() {
     <div className="page tecnica">
       <section className="card">
         <h2>Rutina de calentamiento</h2>
-        <p className="muted small">Pocas cosas y con tiempo para hacerlas bien: notas largas y un foco. Desde media hora entra otro. Lo que hoy no va, va otro día.</p>
-        <label>
+        {!corta && <p className="muted small">Pocas cosas y con tiempo para hacerlas bien: notas largas y un foco. Desde media hora entra otro. Lo que hoy no va, va otro día.</p>}
+        {!corta && <label>
           Tiempo disponible
           <select value={minutos} onChange={(e) => { setMinutos(Number(e.target.value)); setHechos({}); }}>
             {MINUTOS.map((m) => <option key={m} value={m}>{m} minutos</option>)}
           </select>
-        </label>
-        <div className="row" role="group" aria-label="Foco de hoy">
+        </label>}
+        {!corta && <div className="row" role="group" aria-label="Foco de hoy">
           {FOCOS_RUTINA.map((f, i) => (
             <button key={f.id} className={foco === i ? 'on' : ''} aria-pressed={foco === i} disabled={minutos <= 5} onClick={() => { setFoco(i); setHechos({}); }}>{f.titulo}</button>
           ))}
-        </div>
+        </div>}
         <ol className="rutina">
           {pasos.map((s) => (
             <li key={s.id}>
@@ -70,7 +75,7 @@ export function Tecnica() {
             </li>
           ))}
         </ol>
-        <RutinaGuiada pasos={pasos} />
+        {corta ? <details><summary>Temporizador</summary><RutinaGuiada pasos={pasos} /></details> : <RutinaGuiada pasos={pasos} />}
       </section>
 
       <section className="card">
@@ -124,7 +129,8 @@ export function Tecnica() {
         <ExerciseCard key={ep.id} id={`pedal:${ep.id}`} title={ep.nombre} description={ep.ayuda} chart={pedalChart} notes={pedalNotas} keyValue={null} mode="major" tempo={ep.tempo} />
       </section>
 
-      <section className="card">
+      {corta && <p><button onClick={() => setTodo(true)}>Ver toda la pantalla de Técnica</button></p>}
+      {!corta && <section className="card">
         <h2>Registro</h2>
         <p className="muted small">Anotá la nota más aguda (y más abajo la más grave) que te salió <b>limpia y sin forzar</b> hoy. Sirve para ver cómo evoluciona, no para competir con vos: un día malo no cuenta en contra.</p>
         <label>
@@ -162,7 +168,7 @@ export function Tecnica() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

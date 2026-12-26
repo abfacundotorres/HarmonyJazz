@@ -43,7 +43,8 @@ export function ColeccionPanel({
   const caja = useRef<HTMLDetailsElement>(null);
   // llegar con una búsqueda (desde «Qué estudiar») deja la colección a la vista
   useEffect(() => {
-    if (consultaInicial) caja.current?.scrollIntoView({ block: 'start' });
+    // en la sesión guiada no: taparía la barra que dice qué paso es
+    if (consultaInicial && !document.querySelector('.sesionbar')) caja.current?.scrollIntoView({ block: 'start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -11,6 +11,7 @@ import { blobToWav } from '../../pitch/wav';
 import { dayNum } from '../../state/progress';
 import { type Chart, keyInterval, parseChart, transposeChart } from '../../theory/chart';
 import { GuardarParaComparar } from '../components/ComparaTomas';
+import { FichasJam } from '../components/FichasJam';
 import { NumberField } from '../components/NumberField';
 import { useConcierto, useMeta, usePersistentLibrary, useReading, useRepertorio, useRoute, useSettings } from '../hooks';
 import { useSonido } from '../sonido';
@@ -52,6 +53,7 @@ export function Concierto() {
     const propios = (lib.tunes ?? []).map((t) => validateTune(t)).filter((t): t is UserTune => typeof t !== 'string');
     return new Map(todosLosTemas(propios).map((p) => [p.id, p]));
   }, [lib]);
+  const propios = useMemo(() => [...temas.values()].filter((p) => p.category === 'Mis temas'), [temas]);
   const sabidos = useMemo(() => [...temas.keys()].filter((id) => sabido(rep, id)), [temas, rep]);
 
   // lo que se pidió en la dirección (?temas=a,b), si no la última lista y, si no hay, todo lo aprendido
@@ -325,6 +327,7 @@ export function Concierto() {
         <p><label><input type="checkbox" checked={!!conf.otroTono} onChange={(e) => setConf((c) => ({ ...c, otroTono: e.target.checked }))} /> También en otra tonalidad (difícil)</label></p>
         <button className="primary" disabled={!sorteables.length || abriendo} onClick={simular}>Que me pidan un tema</button>
       </section>
+      <FichasJam temas={propios} abierta={query.get('fichas') === '1'} />
     </div>
   );
 }

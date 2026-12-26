@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { diaConTema, type Meta } from '../content/meta';
 import { fusionar } from './fusion';
+import { sanitizeKey } from './sanitize';
 import { ARCHIVO, claveValida, FORMATO, interpretar, type Pedir } from './nube';
 import { conectar, desconectar, enPalabras, olvidarBase, sincronizar } from './sync';
 
@@ -205,6 +206,18 @@ describe('fusión', () => {
     const f = (rows: unknown[]) => ({ registro: { rows } });
     expect(fusionar(null, f([{ day: 3, midi: 80 }, { day: 3, midi: 50, grave: true }]), f([{ day: 1, midi: 70 }, { day: 3, midi: 82 }, { day: 3, midi: 47, grave: true }]))).toEqual(
       f([{ day: 1, midi: 70 }, { day: 3, midi: 82 }, { day: 3, midi: 47, grave: true }]));
+  });
+  it('Entrenar: los reflejos se suman, las tandas y chequeos se juntan, y de cada parte vale la prueba más nueva', () => {
+    const base = { reflejos: { x: { n: 4, ok: 2, d: 1, ms: 900 } }, entrenar: { eco: 3, hist: [{ d: 1, que: 'eco', pct: 50 }] }, formas: { t: { '0-7': { d: 1, i: 7 } } } };
+    const a = { reflejos: { x: { n: 6, ok: 4, d: 2, ms: 800 } }, entrenar: { eco: 2, hist: [...base.entrenar.hist, { d: 2, que: 'eco', pct: 60 }], chequeos: [{ d: 2, eco: 60 }] }, formas: { t: { '0-7': { d: 2, i: 14 } } } };
+    const b = { reflejos: { x: { n: 5, ok: 2, d: 3, ms: 1200 } }, entrenar: { eco: 3, hist: [...base.entrenar.hist, { d: 3, que: 'pulso', pct: 70 }] }, formas: { t: { '0-7': { d: 3, i: 1 } } } };
+    const f = fusionar(base, a, b) as typeof a;
+    expect(f.reflejos.x).toMatchObject({ n: 7, ok: 4, d: 3 });
+    expect(f.entrenar.hist.map((x) => x.d)).toEqual([1, 2, 3]);
+    expect(f.entrenar).toMatchObject({ eco: 2, chequeos: [{ d: 2, eco: 60 }] });
+    // en el otro equipo falló después: vuelve a un día, no se queda con la espera larga
+    expect(f.formas.t['0-7']).toEqual({ d: 3, i: 1 });
+    for (const k of Object.keys(f)) expect(sanitizeKey(k, f[k as keyof typeof f])).toEqual(f[k as keyof typeof f]);
   });
   it('una clave que falta entera no cuenta como borrada', () => {
     expect(fusionar({ flojos: { a: [1] } }, {}, { flojos: { a: [1] } })).toEqual({ flojos: { a: [1] } });

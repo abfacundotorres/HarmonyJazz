@@ -122,6 +122,7 @@ test('sigue donde quedó: el tempo del paso y lo pendiente vuelven al otro día'
   await expect(b).toContainText('My Ideal: la forma');
   await expect(b).not.toContainText('donde lo dejaste');
   await page.locator('.player input[type="range"]').first().fill('84');
+  await b.getByText('Anotar algo para la próxima').click();
   await b.getByLabel('Qué quedó para la próxima').fill('el puente se me va');
   await b.getByRole('button', { name: 'Terminar' }).click();
   await verSesion(page);
@@ -145,5 +146,10 @@ test('calentar abre la rutina con lo que corresponde al largo de la sesión', as
   await preparar(page, base([0, 3], 40));
   await page.goto('/#/hoy');
   await page.getByRole('button', { name: 'Empezar la sesión' }).click();
+  // a la vista, sólo lo de calentar: ni elegir minutos ni anotar el registro
+  await expect(page.getByRole('heading', { name: 'Flexibilidad: ligaduras por armónicos' })).toBeVisible();
+  await expect(page.getByLabel('Tiempo disponible')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Registro' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ver toda la pantalla de Técnica' }).click();
   await expect(page.getByLabel('Tiempo disponible')).toHaveValue('10');
 });

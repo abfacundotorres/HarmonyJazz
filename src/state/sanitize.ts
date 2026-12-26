@@ -3,6 +3,7 @@
  * de seguridad ajena o estar dañado: nada de eso debe dejar la app en blanco. Cada validador devuelve el dato limpio
  * (con sólo lo válido) o null si no sirve y hay que descartarlo.
  */
+import { MAX_CHEQUEOS, MAX_TANDAS, PRUEBAS } from '../content/entrenar';
 import { SOLISTA_IDS } from '../transcribe/solista';
 import { SORDINA_IDS } from '../pitch/sordina';
 import { FOCI } from '../content/focus';
@@ -214,6 +215,48 @@ export const sanitizeEar: Sanitizer = (raw) => {
   return out;
 };
 
+/** Reflejos: como el oído, más la demora media en ms. */
+export const sanitizeReflejos: Sanitizer = (raw) => {
+  const base = sanitizeEar(raw) as Record<string, object> | null;
+  return base && Object.fromEntries(Object.entries(base).map(([id, v]) => [id, { ...v, ms: Math.round(num(((raw as Record<string, unknown>)[id] as Record<string, unknown>).ms, 0, 600000) ?? 0) }]));
+};
+/** Entrenar: niveles, tandas y chequeos. */
+export const sanitizeEntrenar: Sanitizer = (raw) => {
+  if (!isObj(raw)) return null;
+  const out: Record<string, unknown> = {};
+  const [eco, lectura] = [num(raw.eco, 1, 5), num(raw.lectura, 1, 4)];
+  if (eco !== undefined) out.eco = Math.round(eco);
+  if (lectura !== undefined) out.lectura = Math.round(lectura);
+  const que = PRUEBAS.map(([p]) => p);
+  const lista = (x: unknown, max: number) => (Array.isArray(x) ? x.slice(-max).filter(isObj) : []);
+  const hist = lista(raw.hist, MAX_TANDAS).flatMap((r) => {
+    const [d, pct, n, q] = [num(r.d, 0, 1e6), num(r.pct, 0, 100), num(r.n, 1, 9), oneOf(r.que, que)];
+    return d === undefined || pct === undefined || !q ? [] : [{ d: Math.round(d), que: q, pct: Math.round(pct), ...(n === undefined ? {} : { n: Math.round(n) }) }];
+  });
+  if (hist.length) out.hist = hist;
+  const chequeos = lista(raw.chequeos, MAX_CHEQUEOS).flatMap((r) => {
+    const d = num(r.d, 0, 1e6);
+    const v = que.flatMap((p) => { const x = num(r[p], 0, 100); return x === undefined ? [] : [[p, Math.round(x)]]; });
+    return d === undefined || !v.length ? [] : [{ d: Math.round(d), ...Object.fromEntries(v) }];
+  });
+  if (chequeos.length) out.chequeos = chequeos;
+  return out;
+};
+/** Partes de cada tema reconstruidas de memoria: día y espera. */
+export const sanitizeFormas: Sanitizer = (raw) => {
+  if (!isObj(raw)) return null;
+  const out: Record<string, Record<string, { d: number; i: number }>> = {};
+  for (const [tema, ps] of Object.entries(raw).slice(0, 600)) {
+    if (tema.length > 60 || !isObj(ps)) continue;
+    const l = Object.entries(ps).slice(0, 64).flatMap(([k, v]) => {
+      const [d, i] = isObj(v) ? [num(v.d, 0, 1e6), num(v.i, 1, 365)] : [];
+      return !/^\d{1,3}-\d{1,3}$/.test(k) || d === undefined || i === undefined ? [] : [[k, { d: Math.round(d), i: Math.round(i) }] as const];
+    });
+    if (l.length) out[tema] = Object.fromEntries(l);
+  }
+  return out;
+};
+
 /** Ajustes de la pantalla Oído (qué ejercicio y con qué opciones). */
 export const sanitizeEarSet: Sanitizer = (raw) => {
   if (!isObj(raw)) return null;
@@ -284,7 +327,7 @@ export const sanitizeRepertorio: Sanitizer = (raw) => {
   return out;
 };
 
-const TIPOS_ITEM: ReadonlySet<string> = new Set<Item['tipo']>(['forma', 'concierto', 'escuchar', 'primera', 'mental', 'oido', 'calentar', 'frio', 'cargar', 'flojos', 'paso', 'solo', 'set', 'grabar']);
+const TIPOS_ITEM: ReadonlySet<string> = new Set<Item['tipo']>(['forma', 'concierto', 'escuchar', 'primera', 'mental', 'oido', 'entrenar', 'calentar', 'frio', 'cargar', 'flojos', 'paso', 'solo', 'set', 'grabar']);
 /** La sesión guiada: si algo no cierra, se descarta entera (se arma otra con un toque). */
 export const sanitizeSesion: Sanitizer = (raw) => {
   const s = isObj(raw) ? raw.sesion : undefined;
@@ -493,6 +536,9 @@ export const SANITIZERS: Record<string, Sanitizer> = {
   registro: sanitizeRegistro,
   ear: sanitizeEar,
   earset: sanitizeEarSet,
+  reflejos: sanitizeReflejos,
+  entrenar: sanitizeEntrenar,
+  formas: sanitizeFormas,
   camino: sanitizeCamino,
   curricula: sanitizeCurricula,
   repertorio: sanitizeRepertorio,

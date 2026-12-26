@@ -228,7 +228,7 @@ export const CALENTAR: Record<LargoSesion, number> = { 10: 5, 20: 5, 40: 10, 60:
 // ---------- la sesión ----------
 
 export interface Item {
-  tipo: 'forma' | 'concierto' | 'escuchar' | 'primera' | 'mental' | 'oido' | 'calentar' | 'frio' | 'cargar' | 'flojos' | 'paso' | 'solo' | 'set' | 'grabar';
+  tipo: 'forma' | 'concierto' | 'escuchar' | 'primera' | 'mental' | 'oido' | 'entrenar' | 'calentar' | 'frio' | 'cargar' | 'flojos' | 'paso' | 'solo' | 'set' | 'grabar';
   titulo: string;
   que: string;
   /** Adónde lleva (la escucha no lleva a ningún lado: es fuera de la app). */
@@ -285,7 +285,11 @@ function sesionSinTrompeta(e: EstadoMeta, rep: Repertorio, hoy: number, largo: L
     const t = empezados[(hoy + k) % empezados.length];
     out.push({ tipo: 'mental', tema: t.id!, titulo: `De cabeza: ${t.titulo}`, que: 'Sin mirar, cantá la melodía moviendo los dedos y después decí los acordes en voz alta. Al final abrí la grilla y comprobá.', href: tocar(t.id!, '&memo=off') });
   }
-  if (largo >= 20 || !out.length) out.push({ tipo: 'oido', titulo: 'Oído', que: 'Progresiones o dictado de frases, unos minutos.', href: '#/oido' });
+  // un día oído y otro la forma: las dos cosas se pueden hacer en un colectivo
+  if (largo >= 20 && cuantos && hoy % 2) {
+    const t = empezados[hoy % empezados.length];
+    out.push({ tipo: 'entrenar', tema: t.id!, titulo: `Reconstruir ${t.titulo}`, que: 'Completá los acordes de una parte, de memoria. Una parte bien vale más que el tema entero a medias.', href: `#/entrenar?que=forma&t=${encodeURIComponent(t.id!)}` });
+  } else if (largo >= 20 || !out.length) out.push({ tipo: 'oido', titulo: 'Oído', que: 'Progresiones o dictado de frases, unos minutos.', href: '#/oido' });
   return out;
 }
 
@@ -353,6 +357,13 @@ export function armarSesion(m: Meta, { rep, tunes, flojos, hoy, largo, retos, to
   if (largo >= 20) {
     const t = [a, ...e.temas.filter((x) => x.sabido).reverse()].find((x) => x?.id && rep[x.id]?.hechos.includes(P.raices));
     if (t?.id) extras.push({ tipo: 'forma', tema: t.id, titulo: `Seguí la forma: ${t.titulo}`, que: 'La banda se calla sin avisar y vos seguís. Primero sólo fundamentales; cuando no te pierdas, improvisá. Tres vueltas.', href: tocar(t.id, '&silencios=1&memo=oculto') });
+  }
+
+  // con las guide tones ya sabidas, encontrarlas sin pensar y contestar de oído: es lo que se usa en un solo
+  if (largo >= 20 && a?.id && rep[a.id]?.hechos.includes(P.guide)) {
+    extras.push(Math.floor(hoy / 3) % 2
+      ? { tipo: 'entrenar', titulo: 'Eco', que: 'La app toca una frase y vos la contestás de oído. Una o dos tandas.', href: '#/entrenar?que=eco' }
+      : { tipo: 'entrenar', tema: a.id, titulo: `Reflejos sobre ${a.titulo}`, que: 'Los acordes del tema en orden: tocá la 3.ª o la 7.ª sin pensarla. Dos pasadas.', href: `#/entrenar?que=reflejos&t=${encodeURIComponent(a.id)}` });
   }
 
   // cerrar lo aprendido con una grabación y, con tiempo o con todo aprendido, tocar temas seguidos como en una jam
