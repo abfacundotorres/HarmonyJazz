@@ -23,6 +23,7 @@ export function Today() {
   const [due] = useState(backupDue);
   const [estudio] = useTemaEstudio();
   const [{ meta }] = useMeta();
+  const [verEstudio, setVerEstudio] = useState(false);
   // sin casilleros: con el plan del mes activo, un día cuenta como sesión si se abrió Hoy ese día
   const [mp] = useMonth();
   const [lib] = usePersistentLibrary();
@@ -52,12 +53,15 @@ export function Today() {
       )}
       {meta && <MetaSesion key={dayNum(today)} hoy={dayNum(today)} />}
       {estudio.id ? (
-        <>
-          <TemaEnEstudio />
-          <Suspense fallback={<p className="muted" role="status">Cargando…</p>}>
-            <PatronSobreTema />
-          </Suspense>
-        </>
+        // con meta, lo primero es la sesión: esto queda a un toque
+        meta && !verEstudio ? <p><button onClick={() => setVerEstudio(true)}>Ver el tema en estudio y qué tocar encima</button></p> : (
+          <>
+            <TemaEnEstudio />
+            <Suspense fallback={<p className="muted" role="status">Cargando…</p>}>
+              <PatronSobreTema />
+            </Suspense>
+          </>
+        )
       ) : meta ? null : (
         <section className="card vacio" aria-label="Sin tema elegido">
           <h2 className="h3like">¿Qué standard estás estudiando?</h2>

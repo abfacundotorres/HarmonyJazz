@@ -319,3 +319,10 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - Al sincronizar gana el registro del día más nuevo, entero. `FORMATO` pasó a 2: los dos equipos tienen que tener esta versión.
 - «Calentar» abre Técnica con `?min=` según `CALENTAR`: 5, 5, 10 o 15 minutos.
 - Vite queda en `~8.3`: la 8.4 junta el código en un archivo de entrada de 755 kB y supera el límite que controla `e2e/hoy.spec.ts`. Revisar la partición antes de subirla.
+
+## Hoy más simple, revisión semanal y ritmo real
+
+- Pedido del usuario: al abrir Hoy se ven el tema, el tiempo y «Empezar». La lista de la sesión, la semana, los temas con el plazo y los avisos van plegados; con meta, el tema en estudio y los patrones quedan detrás de un botón. En los e2e, `verSesion(page)` abre la lista.
+- `content/semana.ts`: `registrar` compara la meta con el repertorio (los pasos se marcan desde varias pantallas) y guarda en `meta` los días con sesión (`dias`), la fecha de cada paso (`logros`, 0 si no se sabe) y cuánto llevó cada tema terminado (`tardo`). Se ejecuta al abrir Hoy.
+- `revisar`: «trabado» son 5 días de práctica (no de calendario) sin un paso nuevo. El consejo sale, en orden, de la nota propia, los compases donde se mira la grilla, los marcados como flojos o el paso. Se abre sola cada 7 días hasta tocar «Listo». Los umbrales y los consejos son criterio propio.
+- `plazoReal`: desde dos temas terminados, el plazo se calcula con el promedio real; antes valen las tres semanas por tema. `FORMATO` pasó a 3.

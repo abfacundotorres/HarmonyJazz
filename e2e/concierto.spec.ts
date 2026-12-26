@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './helpers';
+import { expect, test, verSesion } from './helpers';
 
 const HOY = Math.floor(Date.now() / 86400000);
 const tema = (id: string, name: string) => ({ id, name, composer: '', key: 'C', mode: 'major', chart: 'Dm7 | G7', tempo: 320, style: 'swing' });
@@ -19,6 +19,7 @@ const filas = (page: Page) => page.getByRole('list', { name: 'Lista de temas' })
 test('desde Mi meta: toca los temas uno tras otro, los graba y lo que se cayó vuelve en frío', async ({ page }) => {
   await preparar(page, { concierto: { temas: [], pausa: 5, grabar: true } });
   await page.goto('/#/hoy');
+  await verSesion(page);
   await page.getByRole('link', { name: /Abrir: Miniconcierto/ }).click();
   await expect(filas(page)).toHaveCount(2);
   await page.getByRole('button', { name: 'Empezar el concierto' }).click();

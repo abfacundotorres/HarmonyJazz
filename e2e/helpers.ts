@@ -201,3 +201,10 @@ export async function abrirSeccion(page: Page, titulo: string) {
   if (!(await det.evaluate((d) => (d as HTMLDetailsElement).open))) await det.locator('summary').click();
   await expect(det).toHaveAttribute('open', '');
 }
+
+/** Hoy → Mi meta: la lista de la sesión arranca plegada. */
+export async function verSesion(page: Page) {
+  const d = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Qué incluye la sesión' }) });
+  await expect(d).toBeVisible();
+  if (!(await d.evaluate((x) => (x as HTMLDetailsElement).open))) await d.locator('summary').first().click();
+}

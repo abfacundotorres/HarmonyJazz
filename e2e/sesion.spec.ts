@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, sinAtrilAutomatico, test } from './helpers';
+import { expect, sinAtrilAutomatico, test, verSesion } from './helpers';
 
 const HOY = Math.floor(Date.UTC(2026, 11, 28) / 86400000);
 const F = 'Dm7 G7 | Cmaj7 | Dm7 | G7 | Cmaj7 | Cmaj7 | Dm7 | G7 | Em7 | A7 | Dm7 | G7 | Cmaj7 | A7 | Dm7 G7 | Cmaj7';
@@ -124,6 +124,7 @@ test('sigue donde quedó: el tempo del paso y lo pendiente vuelven al otro día'
   await page.locator('.player input[type="range"]').first().fill('84');
   await b.getByLabel('Qué quedó para la próxima').fill('el puente se me va');
   await b.getByRole('button', { name: 'Terminar' }).click();
+  await verSesion(page);
   await expect(page.getByText('Quedó pendiente: «el puente se me va»').first()).toBeVisible();
   expect((await leer(page, 'meta')).meta.donde['u:ideal']).toEqual({ d: HOY, p: 0, bpm: 84, nota: 'el puente se me va' });
   await page.clock.setFixedTime(new Date(2026, 11, 29, 12));

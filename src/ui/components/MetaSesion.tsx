@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   agregarTemaMeta, agregarVersion, diaConTema, DIAS_PARA_VOLVER, diasSinSesion, escuchado, escuchaDe, estadoMeta, faltanParaConcierto, ETAPAS_TEMA, etapaDe, type Item, type LargoSesion, largoSugerido, LARGOS_SESION, MAX_TEMAS_META,
   MAX_TEXTO_VERSION, MAX_VERSIONES, type Meta, metaNueva, notaDe, primeroMeta, quitarTemaMeta, reiniciarMeta, sinEstrenar, quitarVersion, RITMO_MINIMO, SEMANAS, SEMANAS_POR_TEMA, semanasSugeridas, VERSIONES,
@@ -6,6 +6,8 @@ import {
 import { TEMAS_ESTUDIO } from '../../content/estudio';
 import { PASOS } from '../../content/repertorio';
 import { nuevaSesion, terminada, vigente } from '../../content/sesion';
+import { plazoReal, registrar } from '../../content/semana';
+import { MiSemana } from './MiSemana';
 import { AvisosCalendario } from './AvisosCalendario';
 import { useMeta, usePersistentLibrary, useRepertorio } from '../hooks';
 import { useAnotar, useItemsSesion, useMoverSesion, useSesion } from '../sesionGuiada';
@@ -40,6 +42,10 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
   const tunes = useMemo(() => userTunes(lib), [lib]);
   const e = useMemo(() => estadoMeta(meta, rep, tunes, hoy), [meta, rep, tunes, hoy]);
   const items = useItemsSesion(meta, largo, sinTrompeta, hoy);
+  // lo logrado desde cualquier pantalla queda con su día, para la revisión y el ritmo; en una meta de antes, la primera revisión espera a juntar una semana
+  useEffect(() => {
+    if (registrar(meta, rep, tunes) !== meta) setMeta((m) => ({ ...registrar(m, rep, tunes), ...(m.logros ? {} : { revision: hoy }) }));
+  }, [meta, rep, tunes, setMeta, hoy]);
   const paraConcierto = faltanParaConcierto(meta, e);
   const dia = e.actual ? diaConTema(meta, e.actual.titulo, hoy) : null;
 
@@ -66,26 +72,33 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
   const empezarSesion = () => ir(nuevaSesion(items, largo, hoy, Date.now()), 0);
 
   const total = e.temas.length;
+  const real = plazoReal(meta, e, hoy);
+  const avance = (
+    <>
+      <progress max={Math.max(1, total)} value={e.sabidos} aria-label="Temas de la meta que ya sabés" />
+      {total > 0 && e.porTema !== null && (
+        <p className="small">
+          {e.diasQuedan === 0 ? 'Se cumplió el plazo. Podés sumar semanas más abajo y seguir donde estabas.'
+            : real ? `Quedan ${e.diasQuedan} días. Un tema te lleva unos ${real.ritmo}: a ese ritmo ${real.entran >= real.faltan ? `entran los ${real.faltan} que faltan` : real.entran === 0 ? 'no llegás a cerrar otro' : `${real.entran === 1 ? 'entra uno' : `entran ${real.entran}`} de los ${real.faltan} que faltan`}.`
+            : e.porTema >= RITMO_MINIMO ? `Quedan ${e.diasQuedan} días: un tema cada ${e.porTema}, más o menos.`
+            : `Quedan ${e.diasQuedan} días y no alcanzan para los ${total - e.sabidos} que faltan. Mejor ${e.alcanzan <= 1 ? 'cerrar bien uno' : `cerrar bien ${e.alcanzan}`} que dejar todos a medias, o sumá semanas.`}
+        </p>
+      )}
+      {real && real.entran < real.faltan && real.semanas > meta.semanas && <p><button onClick={() => setMeta((m) => ({ ...m, semanas: real.semanas }))}>Ajustar el plazo a mi ritmo ({real.semanas} semanas)</button></p>}
+      {paraConcierto !== null && <p className="small">{paraConcierto === 1 ? 'Falta un tema' : `Faltan ${paraConcierto} temas`} para tu próximo miniconcierto.</p>}
+    </>
+  );
   return (
     <section className="card meta" aria-label="Mi meta">
       <span className="lbl">Mi meta</span>
-      <h2 className="h3like">{e.sabidos} de {total} {total === 1 ? 'tema' : 'temas'} de memoria</h2>
-      <progress max={Math.max(1, total)} value={e.sabidos} aria-label="Temas de la meta que ya sabés" />
-      <p className="small">
-        {total === 0 ? 'La lista está vacía: agregá un tema más abajo.'
-          : e.porTema === null ? '¡Están todos! Ahora se trata de mantenerlos y tocarlos con otros.'
-          : e.diasQuedan === 0 ? 'Se cumplió el plazo. Podés sumar semanas más abajo y seguir donde estabas.'
-          : e.porTema >= RITMO_MINIMO ? `Quedan ${e.diasQuedan} días: un tema cada ${e.porTema}, más o menos.`
-          : `Quedan ${e.diasQuedan} días y no alcanzan para los ${total - e.sabidos} que faltan. Mejor ${e.alcanzan <= 1 ? 'cerrar bien uno' : `cerrar bien ${e.alcanzan}`} que dejar todos a medias, o sumá semanas.`}
-      </p>
-      {nada && meta.inicio < hoy && <p className="small">Todavía no arrancaste. <button onClick={reiniciar}>Contar desde hoy</button></p>}
-      {paraConcierto !== null && <p className="small">{paraConcierto === 1 ? 'Falta un tema' : `Faltan ${paraConcierto} temas`} para tu próximo miniconcierto.</p>}
-      {e.actual && (
+      <h2 className="h3like">{e.actual?.titulo ?? (total === 0 ? 'La lista está vacía' : '¡Están todos!')}</h2>
+      {e.actual ? (
         <p className="small">
-          <b>{e.actual.titulo}</b>, etapa {etapaDe(rep, e.actual.id) + 1} de {ETAPAS_TEMA.length}: {ETAPAS_TEMA[etapaDe(rep, e.actual.id)].titulo}{dia !== null && <> · día {dia}</>}.
+          Etapa {etapaDe(rep, e.actual.id) + 1} de {ETAPAS_TEMA.length}: {ETAPAS_TEMA[etapaDe(rep, e.actual.id)].titulo}{dia !== null && <> · día {dia}</>}.
           {dia !== null && dia > SEMANAS_POR_TEMA * 7 && ' Pasaron las tres semanas: seguí hasta que salga o, si se trabó, elegí otro con «Ahora» y volvé después.'}
         </p>
-      )}
+      ) : <p className="small">{total === 0 ? 'Agregá un tema en «Mis temas de la meta».' : 'Ahora se trata de mantenerlos y tocarlos con otros.'}</p>}
+      {nada && meta.inicio < hoy && <p className="small">Todavía no arrancaste. <button onClick={reiniciar}>Contar desde hoy</button></p>}
       <div className="meta-tiempo" role="group" aria-label="Cuánto tiempo tenés hoy">
         <span className="muted small">Hoy tengo</span>
         {LARGOS_SESION.map((n) => (
@@ -102,33 +115,39 @@ function Sesion({ meta, setMeta, dejar, hoy }: { meta: Meta; setMeta: (f: (m: Me
           <button className={guiada ? '' : 'primary'} onClick={empezarSesion}>{!guiada ? 'Empezar la sesión' : terminada(guiada) ? 'Hacer otra sesión' : 'Empezar de nuevo'}</button>
         </p>
       )}
-      <ol className="sesion" aria-label="La sesión de hoy">
-        {items.map((i) => (
-          <li key={`${i.tipo}:${i.tema ?? ''}:${i.paso ?? ''}`}>
-            <b>{i.titulo}</b>
-            <p className="small">{i.que}</p>
-            {notaDe(meta, i) && <p className="small">Quedó pendiente: «{notaDe(meta, i)}»</p>}
-            {i.tipo === 'escuchar' && i.actual && <Versiones key={i.actual} titulo={i.actual} meta={meta} setMeta={setMeta} />}
-            <div className="row">
-              {i.tipo === 'escuchar' && i.actual && (
-                escuchaDe(meta, i.actual).d.includes(hoy)
-                  ? <span className="small">✓ Escuchado hoy</span>
-                  : <button onClick={() => { setMeta((m) => escuchado(m, i.actual!, hoy)); setAviso(`Anotado: hoy escuchaste ${i.actual}.`); }}>Ya la escuché</button>
-              )}
-              {i.href && <a className="button" href={i.href} onClick={() => abrir(i)} aria-label={`${i.tipo === 'cargar' ? 'Buscar' : 'Abrir'}: ${i.titulo}`}>{i.tipo === 'cargar' ? 'Buscar' : 'Abrir'}</a>}
-              {i.tipo === 'frio' && (
-                <>
-                  <button onClick={() => frio(i, true)}>Me salió</button>
-                  <button onClick={() => frio(i, false)}>Me perdí</button>
-                </>
-              )}
-              {i.tipo === 'concierto' && <button onClick={() => { setMeta((m) => ({ ...m, sesion: hoy, concierto: e.sabidos })); setAviso('¡Bien! Anotá una sola cosa para mejorar y seguí con el tema que viene.'); }}>Lo hice</button>}
-              {i.paso !== undefined && <button onClick={() => pasoListo(i)}>Ya me sale</button>}
-            </div>
-          </li>
-        ))}
-      </ol>
-      <ListaMeta meta={meta} setMeta={setMeta} dejar={dejar} reiniciar={reiniciar} temas={e.temas} actual={e.actual?.titulo ?? null} />
+      {items.length > 0 && (
+        <details className="meta-lista">
+          <summary>Qué incluye la sesión ({items.length} {items.length === 1 ? 'paso' : 'pasos'})</summary>
+          <ol className="sesion" aria-label="La sesión de hoy">
+            {items.map((i) => (
+              <li key={`${i.tipo}:${i.tema ?? ''}:${i.paso ?? ''}`}>
+                <b>{i.titulo}</b>
+                <p className="small">{i.que}</p>
+                {notaDe(meta, i) && <p className="small">Quedó pendiente: «{notaDe(meta, i)}»</p>}
+                {i.tipo === 'escuchar' && i.actual && <Versiones key={i.actual} titulo={i.actual} meta={meta} setMeta={setMeta} />}
+                <div className="row">
+                  {i.tipo === 'escuchar' && i.actual && (
+                    escuchaDe(meta, i.actual).d.includes(hoy)
+                      ? <span className="small">✓ Escuchado hoy</span>
+                      : <button onClick={() => { setMeta((m) => escuchado(m, i.actual!, hoy)); setAviso(`Anotado: hoy escuchaste ${i.actual}.`); }}>Ya la escuché</button>
+                  )}
+                  {i.href && <a className="button" href={i.href} onClick={() => abrir(i)} aria-label={`${i.tipo === 'cargar' ? 'Buscar' : 'Abrir'}: ${i.titulo}`}>{i.tipo === 'cargar' ? 'Buscar' : 'Abrir'}</a>}
+                  {i.tipo === 'frio' && (
+                    <>
+                      <button onClick={() => frio(i, true)}>Me salió</button>
+                      <button onClick={() => frio(i, false)}>Me perdí</button>
+                    </>
+                  )}
+                  {i.tipo === 'concierto' && <button onClick={() => { setMeta((m) => ({ ...m, sesion: hoy, concierto: e.sabidos })); setAviso('¡Bien! Anotá una sola cosa para mejorar y seguí con el tema que viene.'); }}>Lo hice</button>}
+                  {i.paso !== undefined && <button onClick={() => pasoListo(i)}>Ya me sale</button>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      <MiSemana meta={meta} rep={rep} tunes={tunes} hoy={hoy} onVista={() => setMeta((m) => ({ ...m, revision: hoy }))} />
+      <ListaMeta meta={meta} setMeta={setMeta} dejar={dejar} reiniciar={reiniciar} temas={e.temas} actual={e.actual?.titulo ?? null} avance={avance} />
       <AvisosCalendario minutos={largo} hasta={meta.inicio + meta.semanas * 7} />
     </section>
   );
@@ -168,13 +187,14 @@ export function Versiones({ titulo, meta, setMeta }: { titulo: string; meta: Met
 }
 
 /** Los temas de la meta: cuál va ahora, agregar, quitar, plazo. */
-function ListaMeta({ meta, setMeta, dejar, reiniciar, temas, actual }: {
-  meta: Meta; setMeta: (f: (m: Meta) => Meta) => void; dejar: () => void; reiniciar: () => void; temas: { titulo: string; id: string | null; sabido: boolean }[]; actual: string | null;
+function ListaMeta({ meta, setMeta, dejar, reiniciar, temas, actual, avance }: {
+  meta: Meta; setMeta: (f: (m: Meta) => Meta) => void; dejar: () => void; reiniciar: () => void; temas: { titulo: string; id: string | null; sabido: boolean }[]; actual: string | null; avance: ReactNode;
 }) {
   const [nuevo, setNuevo] = useState('');
   return (
     <details className="meta-lista">
-      <summary>Mis temas de la meta</summary>
+      <summary>Mis temas de la meta ({temas.filter((t) => t.sabido).length} de {temas.length} de memoria)</summary>
+      {avance}
       <ul className="retos-filas">
         {temas.map((t) => (
           <li key={t.titulo}>
