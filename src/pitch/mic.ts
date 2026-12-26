@@ -8,6 +8,8 @@ export interface PitchFrame {
   freq: number | null;
   clarity: number;
   rms: number;
+  /** Volumen de los últimos milisegundos (512 muestras): deja ver dónde empieza cada nota, aunque se repita la altura. */
+  corto: number;
   time: number;
 }
 
@@ -17,6 +19,13 @@ export interface MicListener {
   startRecording: () => void;
   /** Termina y devuelve el audio grabado (null si no se estaba grabando o no hubo nada). */
   stopRecording: () => Promise<Blob | null>;
+}
+
+const CORTO = 512;
+function volumen(buf: Float32Array): number {
+  let s = 0;
+  for (let i = buf.length - CORTO; i < buf.length; i++) s += buf[i] * buf[i];
+  return Math.sqrt(s / CORTO);
 }
 
 /**
@@ -51,7 +60,7 @@ export async function listen(
     const r = detectPitchAmplio(buf, ctx.sampleRate, { minRms: opciones.minRms?.() });
     const now = performance.now();
     const m = r && r.clarity > 0.85 ? freqToMidi(r.freq) : null;
-    onFrame({ midi: m, freq: r?.freq ?? null, clarity: r?.clarity ?? 0, rms: r?.rms ?? 0, time: now });
+    onFrame({ midi: m, freq: r?.freq ?? null, clarity: r?.clarity ?? 0, rms: r?.rms ?? 0, corto: volumen(buf), time: now });
     const ev = tracker.push(m, now);
     if (ev.on !== undefined) onNote?.(ev.on, now);
     else if (ev.off) onNote?.(null, now);

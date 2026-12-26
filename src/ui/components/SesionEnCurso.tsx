@@ -29,12 +29,17 @@ function Paso({ s, item, meta }: { s: SesionGuiada; item: Item; meta: Meta }) {
   };
   const y = (f: () => unknown) => () => { f(); ir(s, s.i + 1); };
   const paso = item.paso !== undefined;
+  const [notaAlLlegar] = useState(() => (item.tema && meta.donde?.[item.tema]?.nota) || '');
   // al tempo con que se llega: moverlo ahora no cambia el aviso
   const [bpm] = useState(() => (item.tema && item.tipo === 'paso' && paso ? tempoDe(meta, item.tema, item.paso!) : null));
   const propio = item.tipo === 'frio' || item.tipo === 'escuchar';
   return (
     <section className="card sesionbar" aria-label="Sesión en curso">
-      <span className="lbl">Paso {s.i + 1} de {s.items.length}</span>
+      <div className="sesionbar-pie">
+        <span className="lbl">Paso {s.i + 1} de {s.items.length}</span>
+        {s.i > 0 && <button onClick={() => ir(s, s.i - 1)}>← Anterior</button>}
+        <button onClick={() => dejar(s)}>Dejar por ahora</button>
+      </div>
       <h2 className="h3like">{item.titulo}</h2>
       <p className="small">{item.que}</p>
       {bpm && <p className="small">Seguís en {bpm} bpm, donde lo dejaste.</p>}
@@ -52,15 +57,14 @@ function Paso({ s, item, meta }: { s: SesionGuiada; item: Item; meta: Meta }) {
         <button className={aca && !propio ? 'primary' : ''} onClick={seguir}>{propio ? 'Saltar' : ultimo ? 'Terminar' : 'Siguiente'}</button>
       </div>
       {deTrabajo(item) && (
-        <label className="block small">
-          Qué quedó para la próxima
-          <input type="text" value={meta.donde?.[item.tema!]?.nota ?? ''} maxLength={MAX_NOTA} placeholder="Ej.: el puente se me va" onChange={(e) => { const nota = e.target.value; setGuardada((g) => (g.meta ? { meta: dejarEn(g.meta, item.tema!, { nota }, s.dia) } : g)); }} />
-        </label>
+        <details className="sesionbar-nota" open={!!notaAlLlegar}>
+          <summary>Anotar algo para la próxima</summary>
+          <label className="small">
+            Qué quedó para la próxima
+            <input type="text" value={meta.donde?.[item.tema!]?.nota ?? ''} maxLength={MAX_NOTA} placeholder="Ej.: el puente se me va" onChange={(e) => { const nota = e.target.value; setGuardada((g) => (g.meta ? { meta: dejarEn(g.meta, item.tema!, { nota }, s.dia) } : g)); }} />
+          </label>
+        </details>
       )}
-      <div className="row sesionbar-pie">
-        {s.i > 0 && <button onClick={() => ir(s, s.i - 1)}>← Anterior</button>}
-        <button onClick={() => dejar(s)}>Dejar por ahora</button>
-      </div>
     </section>
   );
 }

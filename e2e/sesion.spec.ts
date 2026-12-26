@@ -122,6 +122,7 @@ test('sigue donde quedó: el tempo del paso y lo pendiente vuelven al otro día'
   await expect(b).toContainText('My Ideal: la forma');
   await expect(b).not.toContainText('donde lo dejaste');
   await page.locator('.player input[type="range"]').first().fill('84');
+  await b.getByText('Anotar algo para la próxima').click();
   await b.getByLabel('Qué quedó para la próxima').fill('el puente se me va');
   await b.getByRole('button', { name: 'Terminar' }).click();
   await verSesion(page);
