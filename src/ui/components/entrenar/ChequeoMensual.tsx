@@ -9,7 +9,7 @@ import { PulsoPropio } from './PulsoPropio';
 import { Reflejos } from './Reflejos';
 
 const PANTALLA = { eco: Eco, reflejos: Reflejos, lectura: LecturaVista, pulso: PulsoPropio };
-const fecha = (d: number) => new Date(d * 86400000).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
+const fecha = (d: number) => new Date(d * 86400000).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric', year: '2-digit', timeZone: 'UTC' });
 
 /** Las cuatro pruebas, siempre al mismo nivel, una vez por mes. */
 export function ChequeoMensual({ trompeta }: { trompeta: Trompeta }) {

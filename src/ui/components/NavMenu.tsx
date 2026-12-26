@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Entrada } from '../buscador';
+import { usePersistentLibrary } from '../hooks';
 import { GROUPS, pageLabel } from '../nav';
+import { userTunes } from '../repertorioTemas';
 
 /**
  * Menú desplegable de pantallas, en lugar de pestañas: un solo botón con el nombre de la pantalla donde estás; al tocarlo se abre la
@@ -32,6 +35,18 @@ export function NavMenu({ page }: { page: string }) {
     };
   }, [open]);
 
+  // el índice viaja recién al abrir el menú
+  const [lib] = usePersistentLibrary();
+  const [texto, setTexto] = useState('');
+  const [hallados, setHallados] = useState<Entrada[]>([]);
+  useEffect(() => {
+    if (!open) return setTexto('');
+    let vivo = true;
+    void import('../buscador').then((b) => vivo && setHallados(b.buscarFuncion(texto, userTunes(lib)))).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [open, texto, lib]);
+  const busca = texto.trim() !== '';
+
   const actual = pageLabel(page);
   return (
     <nav className="menuwrap" ref={caja} aria-label="Secciones">
@@ -47,7 +62,13 @@ export function NavMenu({ page }: { page: string }) {
       </button>
       {open && (
         <div id="menu-pantallas" className="menupanel">
-          {GROUPS.map((g) => (
+          <div className="menubuscar">
+            <input type="search" value={texto} placeholder="¿Qué querés hacer?" aria-label="Buscar una función o un tema" onChange={(e) => setTexto(e.target.value)} />
+            {busca && (hallados.length ? (
+              <ul aria-label="Resultados">{hallados.map((h) => <li key={h.titulo}><a href={h.href} onClick={() => setOpen(false)}>{h.titulo}</a></li>)}</ul>
+            ) : <p className="muted small" role="status">Nada con esas palabras. Probá con otra.</p>)}
+          </div>
+          {!busca && GROUPS.map((g) => (
             <div key={g.id} className="menugrupo">
               <p className="menutit">{g.label}</p>
               <ul>

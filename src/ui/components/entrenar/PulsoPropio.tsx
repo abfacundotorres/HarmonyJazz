@@ -76,7 +76,7 @@ export function PulsoPropio({ trompeta, prueba, onFin }: EjercicioProps) {
           {!prueba && (
             <>
               <div className="row">
-                <NumberField label="Tempo" value={bpm} min={40} max={240} onCommit={setBpm} />
+                <span>Tempo <NumberField label="Tempo" value={bpm} min={40} max={240} onCommit={setBpm} /></span>
                 <label>
                   Solo durante
                   <select value={compases} onChange={(e) => setCompases(Number(e.target.value))}>{COMPASES.map((c) => <option key={c} value={c}>{c} compases</option>)}</select>

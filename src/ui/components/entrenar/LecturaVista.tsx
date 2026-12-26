@@ -133,7 +133,7 @@ export function LecturaVista({ trompeta, prueba, onFin }: EjercicioProps) {
           )}
           {!prueba && (
             <div className="row">
-              <NumberField label="Tempo" value={bpm} min={40} max={200} onCommit={setBpm} />
+              <span>Tempo <NumberField label="Tempo" value={bpm} min={40} max={200} onCommit={setBpm} /></span>
               <label className="check"><input type="checkbox" checked={clic} onChange={(e) => setClic(e.target.checked)} /> Clic mientras leo</label>
             </div>
           )}

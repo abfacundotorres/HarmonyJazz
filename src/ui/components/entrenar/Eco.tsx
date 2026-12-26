@@ -155,7 +155,7 @@ export function Eco({ trompeta, prueba, onFin }: EjercicioProps) {
           {res && <NotaPorNota notas={frase.notas} c={res} nombres={revelada} />}
           {res && res.deMas > 0 && <p className="muted small">Y {res.deMas === 1 ? 'una nota' : `${res.deMas} notas`} de más.</p>}
           <div className="row">
-            {!prueba && <button onClick={() => sonar(frase, Math.max(2, intento))}>Oírla de nuevo</button>}
+            {!prueba && <button onClick={() => sonar(frase, fase === 'resultado' ? Math.min(INTENTOS, intento + 1) : intento)}>Oírla de nuevo</button>}
             <button onClick={saltar}>Siguiente frase</button>
             <button onClick={parar}>Parar</button>
           </div>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { corregir } from './corregir';
 import { Ataques } from '../pitch/ataques';
+import { volumen } from '../pitch/mic';
 
 const E = [[60, 0], [62, 1], [64, 2], [67, 4]].map(([midi, start]) => ({ midi, start }));
 const toca = (l: [number, number][], ms = 250, desde = 5000) => l.map(([midi, s]) => ({ midi, t: desde + s * ms }));
@@ -56,6 +57,16 @@ describe('ataques', () => {
     expect(a.notas[0].t).toBe(160);
     expect(a.notas[0].cents).toBeCloseTo(10, 0);
     expect(a.notas[1].fin).not.toBeNull();
+  });
+  it('un corte de audio no es silencio', () => {
+    const b = new Float32Array(1024).fill(0.2);
+    expect(volumen(b, 0)).toBeCloseTo(0.2);
+    b.fill(0, 700);
+    expect(volumen(b, 0.1)).toBeCloseTo(0.2);
+    b.fill(0);
+    expect(volumen(b, 0.17)).toBe(0.17);
+    b.fill(0.0004);
+    expect(volumen(b, 0.2)).toBeLessThan(0.001);
   });
   it('un roce de paso entre dos notas no cuenta', () => {
     expect(correr([[60, 0.2, 200], [61, 0.2, 30], [62, 0.2, 200]]).notas.map((n) => n.midi)).toEqual([60, 62]);

@@ -326,3 +326,15 @@ Sin verificar: fichas con muchos compases (hasta 256: unos 3 000 números de cro
 - `content/semana.ts`: `registrar` compara la meta con el repertorio (los pasos se marcan desde varias pantallas) y guarda en `meta` los días con sesión (`dias`), la fecha de cada paso (`logros`, 0 si no se sabe) y cuánto llevó cada tema terminado (`tardo`). Se ejecuta al abrir Hoy.
 - `revisar`: «trabado» son 5 días de práctica (no de calendario) sin un paso nuevo. El consejo sale, en orden, de la nota propia, los compases donde se mira la grilla, los marcados como flojos o el paso. Se abre sola cada 7 días hasta tocar «Listo». Los umbrales y los consejos son criterio propio.
 - `plazoReal`: desde dos temas terminados, el plazo se calcula con el promedio real; antes valen las tres semanas por tema. `FORMATO` pasó a 3.
+
+## Entrenar: la trompeta contesta
+
+- Plan y auditoría en `docs/PLAN_ENTRENAR.md`. Pantalla `ui/pages/Entrenar.tsx` (`#/entrenar?que=eco|reflejos|lectura|pulso|forma|chequeo&t=<tema>`), componentes en `ui/components/entrenar/`, núcleos puros en `content/` (`eco`, `reflejos`, `lectura`, `pulso`, `reconstruir`, `corregir`, `entrenar`).
+- `pitch/ataques.ts` ve la misma nota repetida (cae y sube el volumen); `NoteTracker` no. `mic.ts` ignora las muestras en cero exacto: son audio perdido, no silencio, y partían una nota tenida en dos.
+- `useTrompeta` da un solo micrófono; `escuchar(null)` mientras suena la app. Los efectos de limpieza dependen de `escuchar`, no del objeto entero: cambia al encenderse y cortaría el ejercicio.
+- `corregir` alinea lo tocado con lo pedido (una nota de más no arrastra al resto) y mide el ritmo contra el tempo propio, con o sin swing: no depende de la demora del equipo.
+- Umbrales por criterio propio: 85 % para dar por buena una frase, 2,5 s para «sin pensar», tolerancia de 0,33 corcheas, 8 cents para llamar corrida a una nota, puntaje de Pulso.
+- `e2e/entrenar.spec.ts` toca las muestras reales de trompeta por un micrófono simulado. Sin verificar: en un celular real, con una trompeta real, con sordina ni con el clic de Lectura entrando por el parlante.
+- Mapa de afinación en el Afinador (`content/afinacion.ts`), Fichas para la jam en Concierto (`content/fichaJam.ts`), buscador en el menú (`ui/buscador.ts`: al sumar una función, agregar su entrada).
+- Claves nuevas `entrenar`, `reflejos` y `formas`; `FORMATO` pasó a 4: los dos equipos tienen que tener esta versión. En la sesión, el ítem `entrenar` va en `extras` desde que se saben las guide tones del tema.
+- En la sesión, Técnica muestra sólo rutina, flexibilidad y pedales; Hoy y Temas sólo la barra y lo del paso.

@@ -22,10 +22,18 @@ export interface MicListener {
 }
 
 const CORTO = 512;
-function volumen(buf: Float32Array): number {
+/**
+ * Volumen de las últimas muestras. Los ceros exactos no cuentan: un micrófono siempre trae algo de ruido, así que son audio que se perdió (el
+ * equipo no llegó a tiempo), y tomarlos por silencio partiría en dos una nota tenida. Si se perdió todo, vale lo de antes.
+ */
+export function volumen(buf: Float32Array, antes: number): number {
   let s = 0;
-  for (let i = buf.length - CORTO; i < buf.length; i++) s += buf[i] * buf[i];
-  return Math.sqrt(s / CORTO);
+  let n = 0;
+  for (let i = Math.max(0, buf.length - CORTO); i < buf.length; i++) if (buf[i] !== 0) {
+    s += buf[i] * buf[i];
+    n++;
+  }
+  return n < CORTO / 8 ? antes : Math.sqrt(s / n);
 }
 
 /**
@@ -53,14 +61,16 @@ export async function listen(
   const tracker = new NoteTracker();
   let raf = 0;
   let stopped = false;
+  let corto = 0;
 
   const tick = () => {
     if (stopped) return;
     analyser.getFloatTimeDomainData(buf);
     const r = detectPitchAmplio(buf, ctx.sampleRate, { minRms: opciones.minRms?.() });
     const now = performance.now();
+    corto = volumen(buf, corto);
     const m = r && r.clarity > 0.85 ? freqToMidi(r.freq) : null;
-    onFrame({ midi: m, freq: r?.freq ?? null, clarity: r?.clarity ?? 0, rms: r?.rms ?? 0, corto: volumen(buf), time: now });
+    onFrame({ midi: m, freq: r?.freq ?? null, clarity: r?.clarity ?? 0, rms: r?.rms ?? 0, corto, time: now });
     const ev = tracker.push(m, now);
     if (ev.on !== undefined) onNote?.(ev.on, now);
     else if (ev.off) onNote?.(null, now);

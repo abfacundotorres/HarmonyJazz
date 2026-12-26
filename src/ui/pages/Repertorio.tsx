@@ -169,6 +169,7 @@ function TemaCard({ t, avance: a, hoy, delMes, enEstudio, diasSinTocar, tempoTem
           {enEstudio && <button onClick={onDejar}>Dejar de estudiarlo</button>}
           <button onClick={() => setRep((r) => tocado(r, t.id, dayNum()))}>Lo toqué hoy</button>
         </div>
+        <p className="small">Entrenarlo: <a href={`#/entrenar?que=forma&t=${encodeURIComponent(t.id)}`}>reconstruir la forma</a> · <a href={`#/entrenar?que=reflejos&t=${encodeURIComponent(t.id)}`}>reflejos con sus acordes</a></p>
       <details className="pasos-det" open={abierto} onToggle={(e) => e.target === e.currentTarget && setAbierto((e.target as HTMLDetailsElement).open)}>
         <summary>Los {PASOS.length} pasos{estado === 'terminado' ? ' (completos)' : ''}</summary>
         {(res.mejorBpm !== null || res.tonalidades.length > 0) && (

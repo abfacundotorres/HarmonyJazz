@@ -327,7 +327,7 @@ export const sanitizeRepertorio: Sanitizer = (raw) => {
   return out;
 };
 
-const TIPOS_ITEM: ReadonlySet<string> = new Set<Item['tipo']>(['forma', 'concierto', 'escuchar', 'primera', 'mental', 'oido', 'calentar', 'frio', 'cargar', 'flojos', 'paso', 'solo', 'set', 'grabar']);
+const TIPOS_ITEM: ReadonlySet<string> = new Set<Item['tipo']>(['forma', 'concierto', 'escuchar', 'primera', 'mental', 'oido', 'entrenar', 'calentar', 'frio', 'cargar', 'flojos', 'paso', 'solo', 'set', 'grabar']);
 /** La sesión guiada: si algo no cierra, se descarta entera (se arma otra con un toque). */
 export const sanitizeSesion: Sanitizer = (raw) => {
   const s = isObj(raw) ? raw.sesion : undefined;

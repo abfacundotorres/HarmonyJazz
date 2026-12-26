@@ -208,6 +208,19 @@ describe('escucha y primera toma', () => {
   });
 });
 
+describe('entrenar en la sesión', () => {
+  const dias = (x: Partial<Contexto>) => Array.from({ length: 24 }, (_, k) => armarSesion(escuchada(), ctx({ tomas, largo: 40, hoy: HOY + k, ...x })).filter((i) => i.tipo === 'entrenar')).flat();
+  it('con las guide tones sabidas alterna Eco y Reflejos sobre el tema; antes no', () => {
+    expect(dias({ rep: { 'u:tema0': av([0, 1, 3]) } })).toEqual([]);
+    expect(new Set(dias({ rep: { 'u:tema0': av([0, 1, 2, 3]) } }).map((i) => i.href))).toEqual(new Set(['#/entrenar?que=eco', '#/entrenar?que=reflejos&t=u%3Atema0']));
+  });
+  it('sin trompeta, un día oído y otro reconstruir la forma', () => {
+    const l = [0, 1].map((k) => armarSesion(escuchada(), ctx({ sinTrompeta: true, hoy: HOY + k, rep: { 'u:tema0': av([0, 3]) } })).pop()!);
+    expect(l.map((i) => i.tipo).sort()).toEqual(['entrenar', 'oido']);
+    expect(l.find((i) => i.tipo === 'entrenar')!.href).toContain('que=forma');
+  });
+});
+
 describe('improvisar y tocar en vivo', () => {
   it('el solo trabaja lo más flojo de las tomas, salvo que ya esté logrado en ese tema', () => {
     const solo = (retos: Record<string, { dia: number }>) => armarSesion(escuchada(), ctx({ largo: 60, retoFlojo: 'final', rep: { 'u:tema0': { ...av([0]), retos } } })).find((i) => i.tipo === 'solo')!;

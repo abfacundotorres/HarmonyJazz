@@ -1653,3 +1653,15 @@ button.grande { min-height: 52px; font-size: 1.05rem; padding-inline: 22px; }
 .formaGrilla .tapado { color: var(--muted); }
 .paletaForma { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin: 8px 0; }
 .paletaForma button { min-height: 48px; }
+.barraAf { position: relative; width: 45%; background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat; }
+.barraAf i { position: absolute; top: 30%; height: 40%; min-width: 2px; background: var(--accent); border-radius: 2px; }
+.barraAf i.bien { background: var(--good); }
+.fichas { list-style: none; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.fichas li { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; break-inside: avoid; }
+.fichas p { margin: 4px 0 0; }
+.menubuscar { grid-column: 1 / -1; }
+.menubuscar input { width: 100%; min-height: 44px; }
+.menubuscar ul { list-style: none; padding: 0; margin: 6px 0 0; }
+.menubuscar li a { display: flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 10px; color: var(--text); }
+.menubuscar li a:hover { background: var(--surface-2); }
+.entrenar label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }

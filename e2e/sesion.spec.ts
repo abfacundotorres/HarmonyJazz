@@ -146,5 +146,10 @@ test('calentar abre la rutina con lo que corresponde al largo de la sesión', as
   await preparar(page, base([0, 3], 40));
   await page.goto('/#/hoy');
   await page.getByRole('button', { name: 'Empezar la sesión' }).click();
+  // a la vista, sólo lo de calentar: ni elegir minutos ni anotar el registro
+  await expect(page.getByRole('heading', { name: 'Flexibilidad: ligaduras por armónicos' })).toBeVisible();
+  await expect(page.getByLabel('Tiempo disponible')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Registro' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ver toda la pantalla de Técnica' }).click();
   await expect(page.getByLabel('Tiempo disponible')).toHaveValue('10');
 });

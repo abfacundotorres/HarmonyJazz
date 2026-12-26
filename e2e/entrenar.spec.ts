@@ -23,6 +23,14 @@ async function conTrompeta(page: Page, azar = 0.3) {
       if (!ctx) {
         ctx = new AudioContext();
         sale = ctx.createMediaStreamDestination();
+        // el ruido de fondo de cualquier micrófono: sin él, los silencios serían ceros exactos, que la app toma por audio perdido
+        const ruido = ctx.createBufferSource();
+        ruido.buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const d = ruido.buffer.getChannelData(0);
+        for (let i = 0, s = 7; i < d.length; i++) d[i] = 0.0008 * ((s = (s * 16807) % 2147483647) / 2147483647 - 0.5);
+        ruido.loop = true;
+        ruido.connect(sale);
+        ruido.start();
       }
       return ctx;
     };
@@ -152,4 +160,34 @@ test.describe('Entrenar', () => {
     await expect(page.getByRole('heading', { name: 'Chequeo mensual' })).toBeVisible();
     expect((await guardado(page, 'entrenar'))?.chequeos).toBeUndefined();
   });
+});
+
+test('el buscador del menú encuentra una función por lo que uno diría, y los temas propios', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('harmonyjazz:library', JSON.stringify({ tunes: [{ id: 'u:abcd', name: 'Prueba', composer: '', key: 'C', mode: 'major', chart: 'Dm7 | G7 | Cmaj7 | A7', tempo: 120, style: 'swing' }] })));
+  await page.goto('/#/hoy');
+  await page.getByRole('button', { name: /menú de pantallas/ }).click();
+  const caja = page.getByLabel('Buscar una función o un tema');
+  await caja.fill('prueba');
+  await expect(page.getByRole('link', { name: 'Tocar Prueba' })).toBeVisible();
+  await caja.fill('en qué tono pido el tema');
+  await page.getByRole('link', { name: 'Fichas para la jam' }).click();
+  // la ficha dice el tono de concierto y el que se lee
+  const ficha = page.locator('.fichas li').first();
+  await expect(ficha).toContainText('Pedilo en C · vos leés en D');
+  await expect(ficha).toContainText('4 compases');
+  await expect(ficha).toContainText('no es la tónica');
+});
+
+test('el mapa de afinación dice qué notas se corren y qué hacer', async ({ page }) => {
+  await page.addInitScript(() => {
+    const d = new Date();
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const f = (midi: number, offset: number) => ({ day, midi, secs: 5, spread: 4, offset });
+    localStorage.setItem('harmonyjazz:longnotes', JSON.stringify({ rows: [58, 60, 65, 74].flatMap((m) => [f(m, m === 60 ? 18 : m === 74 ? -15 : 2), f(m, m === 60 ? 18 : m === 74 ? -15 : 2)]) }));
+  });
+  await page.goto('/#/escucha?mapa=1');
+  const mapa = page.locator('.plegable', { hasText: 'Mapa de afinación' });
+  await expect(mapa.locator('tbody tr')).toHaveCount(4);
+  await expect(mapa.locator('li')).toHaveCount(2);
+  await expect(mapa).toContainText('sacá un poco la bomba del 3.º');
 });

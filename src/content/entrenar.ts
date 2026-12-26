@@ -36,3 +36,12 @@ export function pruebaQueToca(e: Entrenar): Prueba {
   const ultimo = (p: Prueba) => (e.hist ?? []).reduce((a, t) => (t.que === p ? Math.max(a, t.d) : a), -1);
   return PRUEBAS.map(([p]) => p).filter((p) => p !== 'pulso').reduce((a, p) => (ultimo(p) < ultimo(a) ? p : a));
 }
+/** «Eco 3 veces (72 a 85 %), Reflejos una vez (60 %)» en los últimos siete días; vacío si no hubo. */
+export function resumenSemana(e: Entrenar, hoy: number): string {
+  return PRUEBAS.flatMap(([p, nombre]) => {
+    const l = (e.hist ?? []).filter((t) => t.que === p && t.d > hoy - 7 && t.d <= hoy);
+    if (!l.length) return [];
+    const [a, b] = [l[0].pct, l[l.length - 1].pct];
+    return [`${nombre} ${l.length === 1 ? 'una vez' : `${l.length} veces`} (${l.length === 1 || a === b ? b : `${a} a ${b}`} %)`];
+  }).join(', ');
+}
