@@ -28,6 +28,7 @@ La app ya cubre acompañamiento, transcripción, separación de pistas, repaso e
 
 ## Auditoría del plan
 - **Se sacó** el tutor con IA (pide un servidor o una clave paga), sumar estilos de acompañamiento (hay 19 y los nuevos no se pueden juzgar sin oírlos), medir el cansancio del labio (no hay forma seria de hacerlo con un micrófono), rachas y puntos (decisión previa) e importar `irealb://` (decisión previa).
+- **También quedó afuera** el ciclo automático de tonalidades (ya está: «Recorrer las 12 tonalidades de corrido»), y el medidor de timbre y la exportación de la pista a audio, por aportar menos a tocar en una jam.
 - **Riesgo: el micrófono se equivoca.** Se prueba con las muestras reales de trompeta de la app entrando por un micrófono simulado, no sólo con tonos. Los umbrales son amplios y siempre se puede repetir o saltar.
 - **Riesgo: la demora del celular.** Ninguna nota de ritmo depende del instante absoluto: se compara contra el primer ataque propio o contra el promedio de la propia serie.
 - **Riesgo: más pantallas, más confusión.** Todo entra en **una** pantalla nueva, «Entrenar». Hoy no suma botones y la sesión no suma pasos: los reemplaza.

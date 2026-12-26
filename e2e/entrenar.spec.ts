@@ -39,7 +39,9 @@ async function conTrompeta(page: Page, azar = 0.3) {
       await Promise.all(Object.entries(muestras).map(async ([m, f]) => {
         listas[Number(m)] ??= await c.decodeAudioData(await (await fetch(`./samples/trumpet/${f}.mp3`)).arrayBuffer());
       }));
-      return sale.stream.clone();
+      const s = sale.stream.clone();
+      (window as unknown as { mics: MediaStream[] }).mics = [...((window as unknown as { mics?: MediaStream[] }).mics ?? []), s];
+      return s;
     };
     w.tocar = async (l) => {
       const c = abrir();
@@ -103,6 +105,11 @@ test.describe('Entrenar', () => {
     const g = await guardado(page, 'reflejos');
     expect(g[p.id].n).toBe(1);
     expect(Object.keys(g)).toHaveLength(2);
+    // al volver a la lista el micrófono queda apagado
+    const vivos = () => page.evaluate(() => (window as unknown as { mics: MediaStream[] }).mics.flatMap((s) => s.getTracks()).filter((t) => t.readyState === 'live').length);
+    expect(await vivos()).toBe(1);
+    await page.getByRole('link', { name: /Todos los ejercicios/ }).click();
+    await expect.poll(vivos).toBe(0);
   });
 
   test('Lectura: ocho compases leídos bien dan puntaje alto y queda anotada una sola vez', async ({ page }) => {

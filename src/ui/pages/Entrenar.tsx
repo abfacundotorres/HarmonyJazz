@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { type Entrenar as Guardado, type Prueba, pruebaQueToca, sumarTanda, tocaChequeo } from '../../content/entrenar';
 import type { Progression } from '../../content/progressions';
 import { dayNum } from '../../state/progress';
@@ -44,6 +44,11 @@ export function Entrenar() {
     return prog ? [{ ...t, prog }] : [];
   }), [lib]);
   const que = LISTA.find((x) => x.id === query.get('que'))?.id;
+  const { apagar } = trompeta;
+  // en la lista no se escucha nada: el micrófono se apaga
+  useEffect(() => {
+    if (!que) apagar();
+  }, [que, apagar]);
   const tema = query.get('t') ?? '';
   const fin = (p: Prueba) => (pct: number, n?: number) => setG((e) => sumarTanda(e, { d: dayNum(), que: p, pct, ...(n ? { n } : {}) }));
 
